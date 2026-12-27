@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { deleteTask, type TaskFields } from '../../data/tasks'
+import type { TaskFields } from '../../data/tasks'
 import type { Category, Task } from '../../data/types'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { DialogActions } from '../../ui/DialogActions'
 import { Field, inputClass, NOT_BLANK } from '../../ui/Field'
-import { saved } from '../../ui/toast'
 
 interface Props {
   task: Task | undefined
@@ -13,6 +12,7 @@ interface Props {
   onClose: () => void
   /** Vraća je li spremljeno; dijalog se zatvara tek tada. */
   onSave: (changes: TaskFields) => Promise<boolean>
+  onDelete: () => Promise<boolean>
 }
 
 export function TaskDialog({ task, ...props }: Props) {
@@ -23,10 +23,11 @@ export function TaskDialog({ task, ...props }: Props) {
   )
 }
 
-function TaskForm({ task, categories, onClose, onSave }: Props & { task: Task }) {
+function TaskForm({ task, categories, onClose, onSave, onDelete }: Props & { task: Task }) {
   const [title, setTitle] = useState(task.title)
   const [categoryId, setCategoryId] = useState(task.categoryId)
   const [date, setDate] = useState(task.date ?? '')
+  const [time, setTime] = useState(task.time ?? '')
   const [note, setNote] = useState(task.note ?? '')
 
   return (
@@ -34,7 +35,13 @@ function TaskForm({ task, categories, onClose, onSave }: Props & { task: Task })
       className="grid gap-4"
       onSubmit={async (e) => {
         e.preventDefault()
-        const changes = { title: title.trim(), categoryId, date: date || undefined, note: note.trim() || undefined }
+        const changes = {
+          title: title.trim(),
+          categoryId,
+          date: date || undefined,
+          time: (date && time) || undefined,
+          note: note.trim() || undefined,
+        }
         if (await onSave(changes)) onClose()
       }}
     >
@@ -58,13 +65,23 @@ function TaskForm({ task, categories, onClose, onSave }: Props & { task: Task })
           </div>
         )}
       </Field>
+      <Field label={date ? 'Vrijeme (neobavezno)' : 'Vrijeme (prvo odaberi datum)'}>
+        {(id) => (
+          <div className="flex gap-2">
+            {/* Bez datuma nema ni vremena; vraćanjem datuma prije spremanja vraća se i ono. */}
+            <input id={id} type="time" disabled={!date} className={`${inputClass} disabled:opacity-60`} value={date && time} onChange={(e) => setTime(e.target.value)} />
+            {date && time && <Button className="flex-none px-3.5" onClick={() => setTime('')}>Bez vremena</Button>}
+          </div>
+        )}
+      </Field>
       <Field label="Bilješka">
         {(id) => <textarea id={id} rows={2} className={`${inputClass} resize-none`} value={note} onChange={(e) => setNote(e.target.value)} />}
       </Field>
       <DialogActions
         submit="Spremi"
         onCancel={onClose}
-        onDelete={async () => { if (await saved(deleteTask(task.id))) onClose() }}
+        undoable
+        onDelete={async () => { if (await onDelete()) onClose() }}
       />
     </form>
   )

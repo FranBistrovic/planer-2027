@@ -131,7 +131,7 @@
   }
 
   /* Izvorno polje je nevidljivo preko cijele površine i otvara birač vremena. */
-  .window-time input {
+  .time-overlay {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -141,7 +141,7 @@
     cursor: pointer;
   }
 
-  .window-time input::-webkit-calendar-picker-indicator {
+  .time-overlay::-webkit-calendar-picker-indicator {
     position: absolute;
     inset: 0;
     width: 100%;

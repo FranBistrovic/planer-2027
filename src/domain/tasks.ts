@@ -1,9 +1,9 @@
-import type { Task } from '../data/types'
+import type { PlannerEvent, Task } from '../data/types'
 import { formatShort, type DateStr } from './dates'
 
 type Dated = Pick<Task, 'date' | 'doneDate'>
 
-/** Zaostalost se računa, nikad ne sprema. */
+/** Zaostalost se računa, nikad ne sprema. Vrijeme na nju ne utječe. */
 export const isOverdue = (task: Dated, today: DateStr) => !task.doneDate && !!task.date && task.date < today
 
 /**
@@ -15,14 +15,48 @@ export function isShownOn(task: Dated, date: DateStr, today: DateStr) {
   return date === today && !task.doneDate && (!task.date || task.date < today)
 }
 
+export type Entry =
+  | { kind: 'task'; id: string; task: Task }
+  | { kind: 'event'; id: string; event: PlannerEvent }
+
+// Veće od svakog datuma i vremena: ono što ih nema dolazi iza.
+const LAST = '~'
+
 /**
- * Po datumu (zaostale su zato prve), a bez datuma na kraju. Kvačica ne utječe
- * na redoslijed, da obaveza ne pobjegne ispod prsta.
+ * Redoslijed u kategoriji: zaostale iz ranijih dana, zatim događaji i obaveze s
+ * vremenom zajedno, pa bez vremena (bez datuma zadnje), a gotove na dnu.
+ * `isDone` smije kasniti za podacima, da se kvačica vidi prije premještanja.
  */
-export function tasksForDay(tasks: Task[], date: DateStr, today: DateStr): Task[] {
-  return tasks
-    .filter((t) => isShownOn(t, date, today))
-    .sort((a, b) => (a.date ?? '9999-99').localeCompare(b.date ?? '9999-99') || a.createdAt - b.createdAt)
+export function orderEntries(
+  tasks: Task[],
+  events: PlannerEvent[],
+  date: DateStr,
+  isDone: (task: Task) => boolean = (t) => !!t.doneDate,
+): Entry[] {
+  const rows = [
+    ...events.map((event) => ({
+      entry: { kind: 'event', id: event.id, event } as Entry,
+      key: event.startTime ? [1, event.startTime, '', 0] : [2, '', '', 0],
+    })),
+    ...tasks.map((task) => {
+      const late = !!task.date && task.date < date
+      const time = task.time ?? LAST
+      const day = task.date ?? LAST
+      return {
+        entry: { kind: 'task', id: task.id, task } as Entry,
+        key: isDone(task) ? [3, time, day, task.createdAt]
+          : late ? [0, day, time, task.createdAt]
+          : task.time ? [1, time, day, task.createdAt]
+          : [2, day, '', task.createdAt],
+      }
+    }),
+  ]
+  return rows
+    .sort((a, b) => {
+      const i = a.key.findIndex((value, k) => value !== b.key[k])
+      return i < 0 ? 0 : a.key[i] < b.key[i] ? -1 : 1
+    })
+    .map((row) => row.entry)
 }
 
 /** Poruka kad obaveza nakon izmjene više nije na prikazanom danu. */

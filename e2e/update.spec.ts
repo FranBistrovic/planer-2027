@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { serveApp } from './server'
 
@@ -41,6 +42,8 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
         const categoryId = categories.result.find((c) => c.name === 'Faks').id
         const date = '2027-01-14'
         tx.objectStore('tasks').put({ id: 't', title: 'Stari zapis', categoryId, date, createdAt: 1, updatedAt: 1 })
+        tx.objectStore('tasks').put({ id: 't2', title: 'Stara gotova', categoryId, date, note: 'x', doneDate: date, createdAt: 2, updatedAt: 2 })
+        tx.objectStore('tasks').put({ id: 't3', title: 'Stara bez datuma', categoryId, createdAt: 3, updatedAt: 3 })
         tx.objectStore('dayNotes').put({ date, text: 'Stara bilješka', updatedAt: 1 })
         tx.objectStore('drinks').put({ id: 'd', date, ml: 700, createdAt: 1, updatedAt: 1 })
         tx.objectStore('sleep').put({ date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 })
@@ -55,8 +58,12 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
   app.publish({ root: 'dist' })
   await page.reload() // stara verzija iz predmemorije pronalazi novu
   await page.getByRole('button', { name: 'Osvježi' }).click()
+  // Stara verzija prikazuje iste podatke, pa prvo treba potvrditi da radi nova.
+  const script = /assets\/index-[^"]+\.js/.exec(await readFile('dist/index.html', 'utf8'))![0]
+  await expect(page.locator(`script[src$="${script}"]`)).toHaveCount(1)
 
   await expect(page.getByRole('button', { name: /^Uredi: Stari zapis/ })).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Gotovo: Stara gotova' })).toBeChecked()
   await expect(page.getByRole('textbox', { name: 'Bilješka' })).toHaveValue('Stara bilješka')
   await expect(page.getByRole('region', { name: 'San', exact: true })).toContainText('7 h 30 min')
   await expect(page.getByRole('region', { name: 'Tekućina' })).toContainText('700 / 2.000 ml')

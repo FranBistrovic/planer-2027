@@ -5,7 +5,7 @@ import { db } from '../src/data/db'
 import { addDrink, listDrinks, undoLastDrink } from '../src/data/drinks'
 import { listEventsForDay } from '../src/data/events'
 import { deleteSleep, saveSleep } from '../src/data/sleep'
-import { addTask, deleteTask, listTasksForDay, updateTask } from '../src/data/tasks'
+import { addTask, deleteTask, listTasksForDay, restoreTask, updateTask } from '../src/data/tasks'
 import { addWorkout, deleteWorkout, listWorkouts, updateWorkout } from '../src/data/workouts'
 
 beforeEach(async () => {
@@ -32,6 +32,28 @@ describe('obaveze', () => {
 
     await deleteTask(id)
     expect(await db.tasks.count()).toBe(0)
+  })
+
+  it('vrijeme postoji samo uz datum', async () => {
+    const id = await addTask({ title: 'a', categoryId: 'k', date: DAY, time: '14:30' })
+    expect((await db.tasks.get(id))?.time).toBe('14:30')
+    await updateTask(id, { date: '2027-01-20' })
+    expect((await db.tasks.get(id))?.time).toBe('14:30')
+    await updateTask(id, { date: undefined })
+    const task = await db.tasks.get(id)
+    expect(task).not.toHaveProperty('date')
+    expect(task).not.toHaveProperty('time')
+    const undated = await addTask({ title: 'b', categoryId: 'k', time: '10:00' })
+    expect(await db.tasks.get(undated)).not.toHaveProperty('time')
+  })
+
+  it('poništeno brisanje vraća obavezu sa svim poljima', async () => {
+    const id = await addTask({ title: 'a', categoryId: 'k', date: DAY, time: '14:30', note: 'x' })
+    await updateTask(id, { doneDate: DAY })
+    const before = (await db.tasks.get(id))!
+    await deleteTask(id)
+    await restoreTask(before)
+    expect(await db.tasks.get(id)).toEqual({ ...before, updatedAt: expect.any(Number) })
   })
 })
 

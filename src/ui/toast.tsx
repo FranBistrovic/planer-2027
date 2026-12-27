@@ -1,18 +1,28 @@
 import { useSyncExternalStore } from 'react'
+import { Icon } from './icons'
 
-let message = ''
-let timer: ReturnType<typeof setTimeout>
+interface Toast {
+  id: number
+  text: string
+  undo?: () => void
+}
+
+let toasts: Toast[] = []
+let nextId = 0
 const listeners = new Set<() => void>()
 
-function set(next: string) {
-  message = next
+function set(next: Toast[]) {
+  toasts = next
   listeners.forEach((notify) => notify())
 }
 
-export function showToast(text: string) {
-  set(text)
-  clearTimeout(timer)
-  timer = setTimeout(() => set(''), 3500)
+const dismiss = (id: number) => set(toasts.filter((t) => t.id !== id))
+
+/** Obična poruka zamjenjuje prethodnu, a ona s "Poništi" ostaje svojih nekoliko sekundi. */
+export function showToast(text: string, undo?: () => void) {
+  const id = nextId++
+  set([...toasts.filter((t) => t.undo), { id, text, undo }])
+  setTimeout(() => dismiss(id), undo ? 7000 : 3500)
 }
 
 /** Javlja ako spremanje nije uspjelo. Vraća je li uspjelo. */
@@ -33,10 +43,23 @@ const subscribe = (listener: () => void) => {
 }
 
 export function Toaster() {
-  const text = useSyncExternalStore(subscribe, () => message)
+  const shown = useSyncExternalStore(subscribe, () => toasts)
   return (
-    <div role="status">
-      {text && <p className="rounded-nav bg-ink px-[18px] py-3 text-center text-solid">{text}</p>}
+    <div role="status" className="grid justify-items-center gap-2">
+      {shown.map(({ id, text, undo }) => (
+        <div key={id} className="flex min-h-12 items-center gap-2 rounded-nav bg-ink pr-2 pl-[18px] text-solid">
+          <p className={undo ? '' : 'py-3 pr-2.5 text-center'}>{text}</p>
+          {undo && (
+            <button
+              type="button"
+              className="flex min-h-11 items-center gap-1.5 rounded-button px-3 font-semibold whitespace-nowrap underline underline-offset-4 focus-visible:-outline-offset-2 focus-visible:outline-current"
+              onClick={() => { dismiss(id); undo() }}
+            >
+              <Icon name="undo" className="size-[18px]" />Poništi
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   )
 }

@@ -11,10 +11,11 @@ export async function openDay(page: Page, hash: string, title: string) {
   await expect(heading(page)).toHaveText(title)
 }
 
-export async function addTask(page: Page, category: string, title: string) {
+export async function addTask(page: Page, category: string, title: string, time?: string) {
   await page.getByRole('button', { name: `Dodaj u ${category}` }).click()
   await page.getByRole('textbox', { name: `Nova obaveza u kategoriji ${category}` }).fill(title)
-  await page.keyboard.press('Enter')
+  if (time) await page.getByLabel('Vrijeme nove obaveze (neobavezno)').fill(time)
+  await page.getByRole('button', { name: 'Spremi obavezu' }).click()
   await expect(group(page, category).getByRole('button', { name: `Uredi: ${title}` })).toBeVisible()
 }
 

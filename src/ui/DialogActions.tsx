@@ -1,23 +1,25 @@
 import { useState } from 'react'
 import { Button } from './Button'
+import { Icon } from './icons'
 
 interface Props {
   submit: string
   onCancel: () => void
-  /** Prvi dodir traži potvrdu, tek drugi briše. */
   onDelete?: () => void
+  /** Briše na prvi dodir, za ono što se nakon brisanja može vratiti. Inače drugi dodir potvrđuje. */
+  undoable?: boolean
 }
 
-export function DialogActions({ submit, onCancel, onDelete }: Props) {
+export function DialogActions({ submit, onCancel, onDelete, undoable }: Props) {
   const [confirming, setConfirming] = useState(false)
   return (
-    <div className="mt-1 flex justify-end gap-2">
+    <div className="mt-1 flex flex-wrap justify-end gap-2">
       {onDelete && (
         <Button
-          variant="plain"
-          className={`mr-auto ${confirming ? 'px-3 shadow-hairline' : 'pr-3'}`}
-          onClick={() => (confirming ? onDelete() : setConfirming(true))}
+          className="mr-auto grid-flow-col gap-[7px] pr-3.5 pl-[11px]"
+          onClick={() => (undoable || confirming ? onDelete() : setConfirming(true))}
         >
+          <Icon name="trash" className="size-[18px] text-accent" />
           {confirming ? 'Potvrdi brisanje' : 'Obriši'}
         </Button>
       )}

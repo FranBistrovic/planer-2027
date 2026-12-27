@@ -1,26 +1,29 @@
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DayData } from '../../data/day'
-import { addTask, updateTask } from '../../data/tasks'
+import { addTask, deleteTask, restoreTask, updateTask } from '../../data/tasks'
 import type { Task } from '../../data/types'
 import { today as currentDay } from '../../domain/dates'
-import { isOverdue, isShownOn, movedMessage } from '../../domain/tasks'
+import { isOverdue, isShownOn, movedMessage, orderEntries } from '../../domain/tasks'
 import { Button } from '../../ui/Button'
 import { GlassCard } from '../../ui/GlassCard'
 import { categoryIconName, Icon } from '../../ui/icons'
 import { saved, showToast } from '../../ui/toast'
 import { CategoryDialog } from './CategoryDialog'
-import { CategoryGroup } from './CategoryGroup'
+import { CategoryGroup, EMPTY_DRAFT, type Draft } from './CategoryGroup'
 import { assignColumns, type Columns } from './columns'
 import { TaskDialog } from './TaskDialog'
 
 const wide = matchMedia('(min-width: 1700px)')
+/** Koliko kvačica stoji na mjestu prije nego obaveza klizne na dno. */
+const SETTLE_MS = 600
+
 const subscribeWide = (onChange: () => void) => {
   wide.addEventListener('change', onChange)
   return () => wide.removeEventListener('change', onChange)
 }
 
 export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayData, 'date' | 'today' | 'categories' | 'tasks' | 'events'>) {
-  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [editing, setEditing] = useState<Task>()
   const [creating, setCreating] = useState(false)
 
@@ -30,33 +33,57 @@ export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayDa
   const [roomy, setRoomy] = useState(empty)
   if (empty && !roomy) setRoomy(true)
 
-  const groups = categories.map((category) => ({
-    category,
-    tasks: tasks.filter((t) => t.categoryId === category.id),
-    events: events.filter((e) => e.categoryId === category.id),
-  }))
+  // Upravo dodirnute obaveze zadržavaju mjesto dok se niz dodira ne smiri, pa se
+  // popis ne pomiče ispod prsta kad ih se označava više zaredom.
+  const [held, setHeld] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(settle.current), [])
+  const isDone = (t: Task) => held.get(t.id) ?? !!t.doneDate
+
+  const groups = categories.map((category) => {
+    const own = tasks.filter((t) => t.categoryId === category.id)
+    return {
+      category,
+      tasks: own,
+      entries: orderEntries(own, events.filter((e) => e.categoryId === category.id), date, isDone),
+    }
+  })
   const isUsed = (g: (typeof groups)[number]) =>
-    roomy || g.tasks.length > 0 || g.events.length > 0 || drafts[g.category.id] !== undefined
+    roomy || g.entries.length > 0 || drafts[g.category.id] !== undefined
   const visible = groups.filter(isUsed)
 
   const count = useSyncExternalStore(subscribeWide, () => (wide.matches ? 3 : 2))
   const columns = useRef<Columns>({})
   columns.current = assignColumns(
-    visible.map((g) => ({ id: g.category.id, size: 1.4 + g.tasks.length + g.events.length })),
+    visible.map((g) => ({ id: g.category.id, size: 1.4 + g.entries.length })),
     count,
     columns.current,
   )
 
   /** Otvara brzi unos. Ostali otvoreni unosi ostaju samo ako u njima nešto piše. */
-  const setDraft = (id: string, text: string | undefined) =>
+  const setDraft = (id: string, draft: Draft | undefined) =>
     setDrafts((current) => {
-      const next = Object.fromEntries(Object.entries(current).filter(([key, t]) => key !== id && t.trim()))
-      return text === undefined ? next : { ...next, [id]: text }
+      const next = Object.fromEntries(Object.entries(current).filter(([key, d]) => key !== id && d.title.trim()))
+      return draft ? { ...next, [id]: draft } : next
     })
 
-  async function add(categoryId: string, title: string) {
-    setDraft(categoryId, '')
-    if (!(await saved(addTask({ title, categoryId, date })))) setDraft(categoryId, title)
+  async function add(categoryId: string, draft: Draft) {
+    setDraft(categoryId, EMPTY_DRAFT)
+    const { title, time } = draft
+    if (!(await saved(addTask({ title, categoryId, date, time: time || undefined })))) setDraft(categoryId, draft)
+  }
+
+  function toggle(task: Task) {
+    setHeld((current) => (current.has(task.id) ? current : new Map(current).set(task.id, !!task.doneDate)))
+    clearTimeout(settle.current)
+    settle.current = setTimeout(() => setHeld(new Map()), SETTLE_MS)
+    void change(task, { doneDate: task.doneDate ? undefined : currentDay() })
+  }
+
+  async function remove(task: Task) {
+    const ok = await saved(deleteTask(task.id))
+    if (ok) showToast('Obaveza je obrisana', () => { void saved(restoreTask(task)) })
+    return ok
   }
 
   async function change(task: Task, changes: Partial<Task>) {
@@ -81,16 +108,16 @@ export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayDa
 
       <div className="flex items-start gap-3">
         {Array.from({ length: count }, (_, column) => (
-          <div key={column} className="grid min-w-0 flex-1 gap-3">
+          <div key={column} className="grid min-w-0 flex-1 grid-cols-1 gap-3">
             {visible.filter((g) => columns.current[g.category.id] === column).map((g) => (
               <CategoryGroup
                 key={g.category.id}
                 {...g}
                 today={today}
                 draft={drafts[g.category.id]}
-                onDraft={(text) => setDraft(g.category.id, text)}
-                onAdd={(title) => add(g.category.id, title)}
-                onToggle={(t) => change(t, { doneDate: t.doneDate ? undefined : currentDay() })}
+                onDraft={(draft) => setDraft(g.category.id, draft)}
+                onAdd={(draft) => add(g.category.id, draft)}
+                onToggle={toggle}
                 onEdit={setEditing}
               />
             ))}
@@ -105,7 +132,7 @@ export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayDa
             data-add={category.id}
             aria-label={`Dodaj u ${category.name}`}
             className={chip}
-            onClick={() => setDraft(category.id, '')}
+            onClick={() => setDraft(category.id, EMPTY_DRAFT)}
           >
             <Icon name={categoryIconName(category.icon)} className="size-[18px] text-accent" />{category.name}
           </Button>
@@ -120,8 +147,9 @@ export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayDa
         categories={categories}
         onClose={() => setEditing(undefined)}
         onSave={(changes) => change(editing!, changes)}
+        onDelete={() => remove(editing!)}
       />
-      <CategoryDialog open={creating} onClose={() => setCreating(false)} onCreated={(id) => setDraft(id, '')} />
+      <CategoryDialog open={creating} onClose={() => setCreating(false)} onCreated={(id) => setDraft(id, EMPTY_DRAFT)} />
     </GlassCard>
   )
 }

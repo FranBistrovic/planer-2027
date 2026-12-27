@@ -79,6 +79,8 @@ export interface Task extends Stamped {
   title: string
   categoryId: string
   date?: DateStr
+  /** Samo uz `date`. */
+  time?: TimeStr
   note?: string
   doneDate?: DateStr
   createdAt: Timestamp

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { addTask, group, heading, layoutProblems, NOW, openDay, TODAY } from './helpers'
 import { nonPurplePixels, textContrasts } from './pixels'
 
@@ -35,8 +35,6 @@ test('brzi unos, kvačica, uređivanje i brisanje ostaju nakon osvježavanja', a
 
   await page.getByRole('button', { name: 'Uredi: Izmijenjena' }).click()
   await dialog.getByRole('button', { name: 'Obriši' }).click()
-  await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Potvrdi brisanje' }).click()
   await expect(dialog).toBeHidden()
   await page.reload()
   await expect(page.getByText('1 od 1 gotovo')).toBeVisible()
@@ -71,6 +69,138 @@ test('zaostale, bez datuma i premještanje na drugi dan', async ({ page }) => {
   await expect(heading(page)).toHaveText('Petak, 15. siječnja')
   await expect(page.getByRole('button', { name: 'Uredi: Jednom' })).toBeVisible()
   await expect(page.getByText('Stara')).toHaveCount(0)
+})
+
+const rows = (page: Page, category: string) =>
+  group(page, category).getByRole('listitem').getByRole('button').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')!.replace('Uredi: ', '')))
+
+test('vrijeme obaveze: brzi unos, uređivanje, uklanjanje i veza s datumom', async ({ page }) => {
+  await page.getByRole('button', { name: 'Dodaj u Faks' }).click()
+  const time = page.getByLabel('Vrijeme nove obaveze (neobavezno)')
+  await page.keyboard.type('Predavanje')
+  await time.fill('14:30')
+  await page.getByRole('button', { name: 'Ukloni vrijeme' }).click()
+  await expect(time).toHaveValue('')
+  await time.fill('09:15')
+  expect((await layoutProblems(page))).toEqual({ small: [], overflow: 0 })
+  await page.getByRole('button', { name: 'Spremi obavezu' }).click()
+  const row = page.getByRole('button', { name: 'Uredi: Predavanje' })
+  await expect(row).toHaveText('09:15Predavanje')
+  // Sljedeća obaveza ne nasljeđuje vrijeme.
+  await expect(time).toHaveValue('')
+  await page.reload()
+  await expect(row).toHaveText('09:15Predavanje')
+
+  const dialog = page.getByRole('dialog', { name: 'Obaveza' })
+  const editTime = dialog.getByLabel('Vrijeme')
+  await row.click()
+  await expect(editTime).toHaveValue('09:15')
+  await editTime.fill('10:45')
+  await dialog.getByRole('button', { name: 'Spremi' }).click()
+  await expect(row).toHaveText('10:45Predavanje')
+  await row.click()
+  await dialog.getByRole('button', { name: 'Bez vremena' }).click()
+  await dialog.getByRole('button', { name: 'Spremi' }).click()
+  await expect(row).toHaveText('Predavanje')
+
+  await row.click()
+  await editTime.fill('11:00')
+  await dialog.getByRole('button', { name: 'Bez datuma' }).click()
+  await expect(editTime).toBeDisabled()
+  await expect(editTime).toHaveValue('')
+  await dialog.getByRole('button', { name: 'Spremi' }).click()
+  await expect(row).toHaveText('PredavanjeBez datuma')
+  await page.reload()
+  await row.click()
+  await expect(editTime).toBeDisabled()
+  await dialog.getByLabel(/^Datum/).fill('2027-01-14')
+  await expect(editTime).toHaveValue('')
+})
+
+test('redoslijed po vremenu, a gotova nakon kratke stanke klizne na dno', async ({ page }) => {
+  await openDay(page, '#/dan/2027-01-13', 'Srijeda, 13. siječnja')
+  await addTask(page, 'Faks', 'Od jučer')
+  await openDay(page, TODAY, 'Četvrtak, 14. siječnja')
+  await addTask(page, 'Faks', 'Bez vremena')
+  await addTask(page, 'Faks', 'Popodne', '16:00')
+  await addTask(page, 'Faks', 'Ujutro', '08:30')
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const open = indexedDB.open('planer-2027')
+    open.onsuccess = () => {
+      const tx = open.result.transaction(['categories', 'events'], 'readwrite')
+      const all = tx.objectStore('categories').getAll()
+      all.onsuccess = () => {
+        const categoryId = all.result.find((c) => c.name === 'Faks').id
+        tx.objectStore('events').put({ id: 'e', title: 'Događaj', date: '2027-01-14', startTime: '12:00', categoryId, excludedDates: [], updatedAt: 1 })
+      }
+      tx.oncomplete = () => { open.result.close(); resolve() }
+    }
+  }))
+  await page.reload()
+  await expect(group(page, 'Faks').getByRole('listitem')).toHaveText([/^Od jučer/, '08:30Ujutro', '12:00Događaj', '16:00Popodne', 'Bez vremena'])
+  const x = await group(page, 'Faks').getByText(/^(08:30|12:00|16:00)$/).evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().x)))
+  expect(new Set(x).size).toBe(1)
+
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (...args) {
+      ;(window as unknown as { slid: string[] }).slid = [...((window as unknown as { slid?: string[] }).slid ?? []), this.textContent!]
+      return animate.apply(this, args)
+    }
+  })
+  // Sat ide u malim koracima, da stanka ne ovisi o brzini računala.
+  await page.clock.pauseAt(new Date(NOW.getTime() + 3_600_000))
+  const tick = async (title: string) => {
+    const checkbox = page.getByRole('checkbox', { name: `Gotovo: ${title}` })
+    const before = await checkbox.getAttribute('aria-checked')
+    await checkbox.click()
+    await expect.poll(async () => {
+      await page.clock.runFor(10)
+      return checkbox.getAttribute('aria-checked')
+    }).not.toBe(before)
+  }
+  await tick('Ujutro')
+  await page.clock.runFor(400)
+  await tick('Popodne')
+  await page.clock.runFor(300)
+  // Dok se označava više zaredom, ništa se ne pomiče.
+  expect(await rows(page, 'Faks')).toEqual(['Od jučer, zaostalo', 'Ujutro, 08:30', 'Popodne, 16:00', 'Bez vremena'])
+  await page.clock.runFor(400)
+  await expect.poll(() => rows(page, 'Faks')).toEqual(['Od jučer, zaostalo', 'Bez vremena', 'Ujutro, 08:30', 'Popodne, 16:00'])
+  expect(await page.evaluate(() => (window as unknown as { slid: string[] }).slid)).toContain('08:30Ujutro')
+
+  await tick('Ujutro')
+  await page.clock.runFor(1000)
+  await expect.poll(() => rows(page, 'Faks')).toEqual(['Od jučer, zaostalo', 'Ujutro, 08:30', 'Bez vremena', 'Popodne, 16:00'])
+})
+
+test('obrisana obaveza može se vratiti nekoliko sekundi, i s drugog ekrana', async ({ page }) => {
+  await addTask(page, 'Faks', 'Prva', '09:00')
+  await addTask(page, 'Faks', 'Druga')
+  const dialog = page.getByRole('dialog', { name: 'Obaveza' })
+  const undo = page.getByRole('status').getByRole('button', { name: 'Poništi' })
+  const remove = async (title: string) => {
+    await page.getByRole('button', { name: `Uredi: ${title}` }).click()
+    await dialog.getByRole('button', { name: 'Obriši' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText('Obaveza je obrisana').last()).toBeVisible()
+  }
+  await remove('Prva')
+  expect((await layoutProblems(page)).small).toEqual([])
+  await page.getByRole('link', { name: 'Tjedan', exact: true }).click()
+  await undo.click()
+  await expect(page.getByText('Obaveza je obrisana')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Dan', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Uredi: Prva' })).toHaveText('09:00Prva')
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Uredi: Prva' })).toHaveText('09:00Prva')
+
+  await remove('Druga')
+  await page.clock.runFor(8000)
+  await expect(page.getByText('Obaveza je obrisana')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Uredi: Prva' })).toBeVisible()
+  await expect(page.getByText('Druga')).toHaveCount(0)
 })
 
 test('nova kategorija s ikonom i nijansom', async ({ page }) => {
@@ -128,9 +258,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await openDay(page, TODAY, 'Četvrtak, 14. siječnja')
     await addTask(page, 'Faks', 'Gotova obaveza')
     await page.getByRole('checkbox', { name: 'Gotovo: Gotova obaveza' }).click()
-    await addTask(page, 'Posao', 'Obična obaveza')
+    await addTask(page, 'Posao', 'Obična obaveza', '14:30')
+    await addTask(page, 'Posao', 'Bez vremena')
     await page.reload()
-    await expect(page.getByText('1 od 3 gotovo, zaostalo: 1')).toBeVisible()
+    await expect(page.getByText('1 od 4 gotovo, zaostalo: 1')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
 
     const check = async (name: string) => {
@@ -139,6 +270,9 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(nonPurplePixels(await page.screenshot({ path, scale: 'css' })), name).toEqual([])
       expect(await layoutProblems(page), name).toEqual({ small: [], overflow: 0 })
     }
+    await page.getByRole('button', { name: 'Dodaj u Posao' }).click()
+    await page.keyboard.type('Još jedna')
+    await page.getByLabel('Vrijeme nove obaveze (neobavezno)').fill('18:00')
     await check('Dan-obaveze')
     await page.getByRole('button', { name: 'Uredi: Obična obaveza' }).click()
     await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-dijalog-obaveza.png`, scale: 'css' })
@@ -146,5 +280,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Nova kategorija' }).click()
     await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-dijalog-kategorija.png`, scale: 'css' })
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Uredi: Bez vremena' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Obriši' }).click()
+    await expect(page.getByText('Obaveza je obrisana')).toBeVisible()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-Dan-obrisano.png`, scale: 'css' })
+    // Samo poruka: tekst koji ona prekriva ne može se mjeriti.
+    const message = (await textContrasts(page)).filter((t) => ['Obaveza je obrisana', 'Poništi'].includes(t.text))
+    expect(message.length).toBeGreaterThanOrEqual(2)
+    expect(message.filter((t) => !(t.worst >= 4.5))).toEqual([])
+    expect(await layoutProblems(page)).toEqual({ small: [], overflow: 0 })
   })
 }

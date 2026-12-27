@@ -5,6 +5,7 @@ import type { DateStr } from '../../domain/dates'
 import { ARC, arcPoint, handlePosition, isOnArc, moveHandle, pointPosition, type Handle, type SkyTimes } from '../../domain/sky'
 import { formatDuration, goalText, sleepMinutes, toMinutes, toTime } from '../../domain/sleep'
 import { Icon } from '../../ui/icons'
+import { openPicker } from '../../ui/openPicker'
 import { saved as savedOk } from '../../ui/toast'
 
 /** Položaj mjeseca i sunca dok ništa nije upisano; ne sprema se. */
@@ -301,16 +302,11 @@ function TimeInput({ label, value, onChange, onClear }: TimeInputProps) {
     <input
       ref={input}
       type="time"
+      className="time-overlay"
       aria-label={label}
       defaultValue={value}
       onChange={(e) => { if (e.target.value) onChange(e.target.value) }}
-      onClick={(e) => {
-        try {
-          e.currentTarget.showPicker()
-        } catch {
-          // Preglednik birač otvara sam ili ga nema; upis tipkovnicom radi svejedno.
-        }
-      }}
+      onClick={openPicker}
       onBlur={(e) => {
         if (e.target.value) return
         e.target.value = value
