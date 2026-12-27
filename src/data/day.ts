@@ -4,12 +4,13 @@ import { db } from './db'
 import { listDrinks } from './drinks'
 import { listEventsForDay } from './events'
 import { useLive } from './live'
+import { loadDayMedications } from './medications'
 import { listTasksForDay } from './tasks'
 import { listWorkouts } from './workouts'
 
 /** Sve što ekran Dan prikazuje, učitano odjednom da se dijelovi ne pojavljuju jedan po jedan. */
 async function loadDay(date: DateStr, today: DateStr) {
-  const [settings, categories, tasks, events, sleep, drinks, workouts, note] = await Promise.all([
+  const [settings, categories, tasks, events, sleep, drinks, workouts, note, medications] = await Promise.all([
     db.settings.get('settings'),
     listCategories(),
     listTasksForDay(date, today),
@@ -18,6 +19,7 @@ async function loadDay(date: DateStr, today: DateStr) {
     listDrinks(date),
     listWorkouts(date),
     db.dayNotes.get(date),
+    loadDayMedications(date, today),
   ])
   return {
     date,
@@ -32,6 +34,7 @@ async function loadDay(date: DateStr, today: DateStr) {
     drinks,
     workouts,
     note: note?.text ?? '',
+    medications,
   }
 }
 

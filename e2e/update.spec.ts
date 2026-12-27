@@ -67,7 +67,19 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Bilješka' })).toHaveValue('Stara bilješka')
   await expect(page.getByRole('region', { name: 'San', exact: true })).toContainText('7 h 30 min')
   await expect(page.getByRole('region', { name: 'Tekućina' })).toContainText('700 / 2.000 ml')
-  expect(await page.evaluate(dump)).toEqual(before)
+  const empty = { medications: [], medicationPlans: [], medicationIntakes: [] }
+  expect(await page.evaluate(dump)).toEqual({ ...empty, ...before })
+
+  // Nove tablice odmah rade, a stari zapisi i dalje ostaju netaknuti.
+  await page.getByRole('link', { name: 'Postavke' }).click()
+  await page.getByRole('button', { name: 'Dodaj lijek' }).click()
+  await page.getByLabel('Naziv').fill('Lijek A')
+  await page.getByRole('radio', { name: 'Po potrebi' }).check()
+  await page.getByRole('button', { name: 'Spremi' }).click()
+  await expect(page.getByRole('button', { name: 'Uredi lijek: Lijek A' })).toBeVisible()
+  const after = await page.evaluate(dump)
+  expect(after.medications).toHaveLength(1)
+  expect({ ...after, ...empty }).toEqual({ ...empty, ...before })
 })
 
 test('Provjeri ažuriranje: najnovija, bez interneta, nova verzija', async ({ page, context }) => {

@@ -8,6 +8,11 @@ export interface Choice<T> {
   style?: CSSProperties
 }
 
+const optionClass =
+  'relative grid min-h-[46px] min-w-[46px] cursor-pointer place-items-center rounded-button shadow-hairline has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring'
+const accentClass = 'px-3 has-checked:bg-accent has-checked:text-on-accent'
+const inputClass = 'absolute inset-0 size-full cursor-pointer appearance-none opacity-0'
+
 interface Props<T> {
   legend: string
   name: string
@@ -29,8 +34,8 @@ export function Choices<T extends string | number>({ legend, name, choices, valu
           <label
             key={c.value}
             style={c.style}
-            className={`relative grid min-h-[46px] min-w-[46px] cursor-pointer place-items-center rounded-button shadow-hairline has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring ${
-              swatch ? '*:[svg]:pointer-events-none *:[svg]:opacity-0 has-checked:*:[svg]:opacity-100' : 'px-3 has-checked:bg-accent has-checked:text-on-accent'
+            className={`${optionClass} ${
+              swatch ? '*:[svg]:pointer-events-none *:[svg]:opacity-0 has-checked:*:[svg]:opacity-100' : accentClass
             }`}
           >
             <input
@@ -39,12 +44,41 @@ export function Choices<T extends string | number>({ legend, name, choices, valu
               aria-label={c.label}
               checked={c.value === value}
               onChange={() => onChange(c.value)}
-              className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0"
+              className={inputClass}
             />
             {c.content}
           </label>
         ))}
         {children}
+      </div>
+    </fieldset>
+  )
+}
+
+interface MultiProps<T> extends Pick<Props<T>, 'legend' | 'choices'> {
+  values: T[]
+  /** Odabrane vrijednosti, uvijek redom kojim su ponuđene. */
+  onChange: (values: T[]) => void
+}
+
+/** Izbor više mogućnosti dodirom. */
+export function MultiChoices<T extends string | number>({ legend, choices, values, onChange }: MultiProps<T>) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-1.5 text-[15px] text-muted">{legend}</legend>
+      <div className="flex flex-wrap items-center gap-[7px]">
+        {choices.map((c) => (
+          <label key={c.value} className={`${optionClass} ${accentClass}`}>
+            <input
+              type="checkbox"
+              aria-label={c.label}
+              checked={values.includes(c.value)}
+              onChange={(e) => onChange(choices.map((o) => o.value).filter((v) => (v === c.value ? e.target.checked : values.includes(v))))}
+              className={inputClass}
+            />
+            {c.content}
+          </label>
+        ))}
       </div>
     </fieldset>
   )

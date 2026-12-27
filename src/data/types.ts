@@ -104,6 +104,51 @@ export interface Cover extends Stamped {
   mime: string
 }
 
+export interface Medication extends Stamped {
+  id: string
+  name: string
+  note?: string
+  createdAt: Timestamp
+}
+
+export type DayPart = 'morning' | 'noon' | 'afternoon' | 'evening'
+
+export interface MedicationSlot {
+  part: DayPart
+  time?: TimeStr
+}
+
+/**
+ * Raspored koji vrijedi od dana `from` do sljedećeg zapisa istog lijeka. Promjena
+ * dodaje novi zapis, pa prošli dani ostaju kakvi su bili.
+ */
+export interface MedicationPlan extends Stamped {
+  medicationId: string
+  from: DateStr
+  state: 'active' | 'paused' | 'archived'
+  /** "Po potrebi" (`asNeeded`) nema doba dana, dane ni razdoblje. */
+  kind: 'scheduled' | 'asNeeded'
+  /** Slobodan tekst, npr. "1 tableta". */
+  amount?: string
+  slots: MedicationSlot[]
+  /** 0 = ponedjeljak. Bez polja vrijedi svaki dan. */
+  days?: number[]
+  start: DateStr
+  end?: DateStr
+}
+
+export interface MedicationIntake extends Stamped {
+  id: string
+  medicationId: string
+  date: DateStr
+  /** Nema ga kod uzimanja po potrebi. */
+  part?: DayPart
+  time?: TimeStr
+  /** Količina kakva je bila pri uzimanju. */
+  amount?: string
+  createdAt: Timestamp
+}
+
 export interface Settings extends Stamped {
   id: 'settings'
   name?: string

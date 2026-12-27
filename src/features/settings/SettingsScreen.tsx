@@ -3,6 +3,7 @@ import { Button } from '../../ui/Button'
 import { EmptyState } from '../../ui/EmptyState'
 import { GlassCard } from '../../ui/GlassCard'
 import { ScreenHeader } from '../../ui/ScreenHeader'
+import { MedicationSettings } from './MedicationSettings'
 import { checkForUpdate, type UpdateResult } from '../../ui/updates'
 
 const MESSAGES: Record<UpdateResult | 'checking', string> = {
@@ -17,7 +18,8 @@ export function SettingsScreen() {
   return (
     <>
       <ScreenHeader title="Postavke" />
-      <GlassCard className="flex flex-1 flex-col p-4">
+      <GlassCard className="flex flex-1 flex-col gap-3 p-4">
+        <MedicationSettings />
         <AppVersion />
         <EmptyState icon="settings" title="Ostale postavke stižu uskoro" text="Tema zasad prati izgled uređaja, svijetli ili tamni." />
       </GlassCard>

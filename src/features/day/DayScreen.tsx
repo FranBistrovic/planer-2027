@@ -2,11 +2,13 @@ import { useEffect, useRef } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { useDay, type DayData } from '../../data/day'
 import { addDays, formatDay, isDateStr } from '../../domain/dates'
+import { hasMedications } from '../../domain/medications'
 import { greeting } from '../../domain/greeting'
 import { GlassCard } from '../../ui/GlassCard'
 import { ScreenHeader } from '../../ui/ScreenHeader'
 import { useHour, useToday } from '../../ui/useToday'
 import { DayNote } from './DayNote'
+import { MedicationCard } from './MedicationCard'
 import { SleepWindow } from './SleepWindow'
 import { TaskBoard } from './TaskBoard'
 import { WaterCard } from './WaterCard'
@@ -76,8 +78,9 @@ export function DayScreen() {
         }}
       />
       {day && (
-        <div key={day.date} className="day-grid flex-1">
+        <div key={day.date} className="day-grid flex-1" data-medications={hasMedications(day.medications) ? '' : undefined}>
           <TaskBoard {...day} />
+          {hasMedications(day.medications) && <MedicationCard date={day.date} today={today} {...day.medications} />}
           <SleepWindow date={day.date} saved={day.sleep} goal={day.sleepGoalMin} />
           <WaterCard date={day.date} drinks={day.drinks} goal={day.waterGoalMl} />
           <GlassCard className="flex flex-col px-4 pt-2 pb-3.5 [grid-area:more]">

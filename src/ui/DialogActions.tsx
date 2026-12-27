@@ -6,11 +6,12 @@ interface Props {
   submit: string
   onCancel: () => void
   onDelete?: () => void
+  deleteLabel?: string
   /** Briše na prvi dodir, za ono što se nakon brisanja može vratiti. Inače drugi dodir potvrđuje. */
   undoable?: boolean
 }
 
-export function DialogActions({ submit, onCancel, onDelete, undoable }: Props) {
+export function DialogActions({ submit, onCancel, onDelete, deleteLabel = 'Obriši', undoable }: Props) {
   const [confirming, setConfirming] = useState(false)
   return (
     <div className="mt-1 flex flex-wrap justify-end gap-2">
@@ -20,7 +21,7 @@ export function DialogActions({ submit, onCancel, onDelete, undoable }: Props) {
           onClick={() => (undoable || confirming ? onDelete() : setConfirming(true))}
         >
           <Icon name="trash" className="size-[18px] text-accent" />
-          {confirming ? 'Potvrdi brisanje' : 'Obriši'}
+          {confirming ? 'Potvrdi brisanje' : deleteLabel}
         </Button>
       )}
       <Button variant="plain" className="px-3" onClick={onCancel}>Odustani</Button>

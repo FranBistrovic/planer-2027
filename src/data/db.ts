@@ -1,7 +1,7 @@
 import { Dexie, type Table } from 'dexie'
 import { defaultCategories, defaultSettings } from './defaults'
 import type {
-  Book, Category, Cover, DayNote, Drink, ImportBackup, PlannerEvent, Settings, Sleep, Task, Workout,
+  Book, Category, Cover, DayNote, Drink, ImportBackup, Medication, MedicationIntake, MedicationPlan, PlannerEvent, Settings, Sleep, Task, Workout,
 } from './types'
 
 /**
@@ -18,6 +18,9 @@ export class PlannerDb extends Dexie {
   declare tasks: Table<Task, string>
   declare books: Table<Book, string>
   declare covers: Table<Cover, string>
+  declare medications: Table<Medication, string>
+  declare medicationPlans: Table<MedicationPlan, [medicationId: string, from: string]>
+  declare medicationIntakes: Table<MedicationIntake, string>
   declare settings: Table<Settings, string>
   declare importBackup: Table<ImportBackup, string>
 
@@ -35,6 +38,12 @@ export class PlannerDb extends Dexie {
       covers: 'bookId',
       settings: 'id',
       importBackup: 'id',
+    })
+    // Tablice iz ranijih verzija ostaju kakve jesu.
+    this.version(2).stores({
+      medications: 'id',
+      medicationPlans: '[medicationId+from]',
+      medicationIntakes: 'id, date, medicationId',
     })
     // Samo pri stvaranju baze, u istoj transakciji.
     this.on('populate', (tx) => {

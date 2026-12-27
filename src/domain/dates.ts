@@ -22,6 +22,12 @@ export function toDateStr(d: Date): DateStr {
 
 export const today = (): DateStr => toDateStr(new Date())
 
+/** Trenutačno lokalno vrijeme "HH:mm". */
+export function timeNow(): string {
+  const now = new Date()
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}`
+}
+
 export function isDateStr(value: string | undefined): value is DateStr {
   return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && toDateStr(toDate(...parts(value))) === value
 }

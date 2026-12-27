@@ -147,7 +147,22 @@
     box-shadow: var(--card-shadow);
   }
 
+  /* Isti izgled bez zamućenja, za kartice iznad granice od četiri zamućena sloja. */
+  .glass-still {
+    border-radius: var(--r-card);
+    background: var(--glass);
+    box-shadow: var(--card-shadow);
+  }
+
+  :root[data-solid] .glass-still {
+    background: var(--solid);
+  }
+
   @media (prefers-reduced-transparency: reduce) {
+    .glass-still {
+      background: var(--solid);
+    }
+
     .glass {
       background: var(--solid);
       -webkit-backdrop-filter: none;

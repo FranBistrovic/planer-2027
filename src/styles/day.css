@@ -23,6 +23,19 @@
     }
   }
 
+  /* S karticom lijekova; bez nje nema ni praznog retka. */
+  .day-grid[data-medications] {
+    grid-template-rows: 1fr auto auto auto;
+    grid-template-areas: "tasks tasks" "medications medications" "sleep water" "sleep more";
+  }
+
+  @media (orientation: landscape) {
+    .day-grid[data-medications] {
+      grid-template-rows: auto auto 1fr auto;
+      grid-template-areas: "tasks sleep" "tasks water" "tasks more" "medications more";
+    }
+  }
+
   .window {
     grid-area: sleep;
     container-type: inline-size;
