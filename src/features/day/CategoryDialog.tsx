@@ -6,6 +6,7 @@ import { Dialog } from '../../ui/Dialog'
 import { DialogActions } from '../../ui/DialogActions'
 import { Field, inputClass, NOT_BLANK } from '../../ui/Field'
 import { CATEGORY_ICONS, Icon, type IconName } from '../../ui/icons'
+import { ShadeChoices } from '../../ui/ShadeChoices'
 import { saved } from '../../ui/toast'
 
 interface Props {
@@ -13,8 +14,6 @@ interface Props {
   onClose: () => void
   onCreated: (id: string) => void
 }
-
-const SHADES: Shade[] = [1, 2, 3, 4, 5, 6]
 
 export function CategoryDialog(props: Props) {
   return (
@@ -49,19 +48,7 @@ function CategoryForm({ onClose, onCreated }: Props) {
           <input id={id} data-autofocus className={inputClass} value={name} onChange={(e) => setName(e.target.value)} required pattern={NOT_BLANK} maxLength={24} autoComplete="off" />
         )}
       </Field>
-      <Choices
-        legend="Nijansa"
-        name="shade"
-        swatch
-        value={shade}
-        onChange={setShade}
-        choices={SHADES.map((n) => ({
-          value: n,
-          label: `Nijansa ${n} od 6`,
-          content: <Icon name="check" />,
-          style: { background: `var(--n${n})`, color: `var(--g${n})` },
-        }))}
-      />
+      <ShadeChoices legend="Nijansa" value={shade} onChange={setShade} />
       <Choices
         legend="Ikona"
         name="icon"

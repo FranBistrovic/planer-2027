@@ -13,6 +13,7 @@ import { pendingNote, saveNote } from '../src/data/notes'
 import { saveName } from '../src/data/settings'
 import { saveSleep } from '../src/data/sleep'
 import { addTask, updateTask } from '../src/data/tasks'
+import { saveWish } from '../src/data/wishes'
 import { addWorkout } from '../src/data/workouts'
 import { formatMoment } from '../src/domain/dates'
 
@@ -66,6 +67,10 @@ async function fillAll() {
   // Veće od jednog dijela pri pretvorbi, sa svim vrijednostima bajta i neparnom duljinom.
   const image = Uint8Array.from({ length: 100_001 }, (_, i) => (i * 7) % 256)
   await db.covers.add({ bookId: 'b2', data: image.buffer, mime: 'image/jpeg', updatedAt: 1 })
+  await saveWish(undefined, { kind: 'travel', title: 'Samo naslov', shade: 1 })
+  await saveWish(undefined, {
+    kind: 'thing', title: 'Sve čćđšž', note: 'prvi\ndrugi', url: 'https://example.com/a?b=c', priceCents: 123_456, shade: 6, fulfilledDate: DAY,
+  }, { data: image.slice(0, 50_001).buffer, mime: 'image/jpeg' })
   const scheduled = await saveMedication({
     name: 'Lijek A', note: 'uz doručak', kind: 'scheduled', amount: '1 tableta',
     slots: [{ part: 'morning', time: '08:00' }, { part: 'evening' }], days: [0, 3], start: '2026-12-01', end: '2027-12-31',
@@ -123,6 +128,8 @@ describe('sve tablice', () => {
     const image = new Uint8Array((await db.covers.get('b2'))!.data)
     expect(image).toHaveLength(100_001)
     expect(image.every((value, i) => value === (i * 7) % 256)).toBe(true)
+    const [wishImage] = await db.wishImages.toArray()
+    expect(new Uint8Array(wishImage.data)).toEqual(image.slice(0, 50_001))
   })
 
   it('prazan planer također se može spremiti i vratiti', async () => {
@@ -190,6 +197,10 @@ describe('neispravna datoteka', () => {
     ['nepoznato stanje knjige', (r) => { r.data.books[0].status = 'x' }],
     ['nula stranica', (r) => { r.data.bookPages[0].pages = 0 }],
     ['oštećena slika', (r) => { r.data.covers[0].data = '***' }],
+    ['oštećena slika želje', (r) => { r.data.wishImages[0].data = '***' }],
+    ['nepoznat dio želja', (r) => { r.data.wishes[0].kind = 'x' }],
+    ['necijela cijena', (r) => { r.data.wishes[0].priceCents = 1.5 }],
+    ['poveznica koja nije web-adresa', (r) => { r.data.wishes[0].url = 'javascript:alert(1)' }],
     ['dvostruki ključ', (r) => { r.data.drinks.push(r.data.drinks[0]) }],
     ['dvostruki složeni ključ', (r) => { r.data.medicationPlans.push(r.data.medicationPlans[0]) }],
     ['bez postavki', (r) => { r.data.settings = [] }],
@@ -248,7 +259,7 @@ describe('stanje prije uvoza', () => {
     const { settings: [settings], categories } = await dump()
     // Prije sheme 4 kategorija Faks nije imala oznaku.
     const unmarked = categories.map((c) => { const { isStudy: _, ...rest } = c as Record<string, unknown>; return rest })
-    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals', 'bookPages']
+    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals', 'bookPages', 'wishes', 'wishImages']
     const data = Object.fromEntries(BACKUP_TABLES.filter((t) => !newer.includes(t)).map((t) => [t, []])) as TableData
     Object.assign(data, {
       settings: [{ ...settings, sleepGoalMin: 450, waterGoalMl: 1800 }], categories: unmarked, dayNotes: [{ date: DAY, text: 'staro', updatedAt: 1 }],
@@ -260,7 +271,7 @@ describe('stanje prije uvoza', () => {
       ...data,
       categories,
       settings: [settings],
-      medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [],
+      medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], wishImages: [],
       goals: [{ from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: expect.any(Number) }],
     })
   })
@@ -282,7 +293,7 @@ describe('stanje prije uvoza', () => {
   })
 })
 
-it.each([1, 2, 3, 4])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
+it.each([1, 2, 3, 4, 5])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
   // Doslovne datoteke objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
   const stamp = { createdAt: 1, updatedAt: 1 }
   const data = {
@@ -310,6 +321,8 @@ it.each([1, 2, 3, 4])('kopija sheme %i uvozi se bez gubitka', async (schemaVersi
   const marked = { id: 'f', name: 'Faks', shade: 1, icon: 'cap', order: 1, isTraining: false, isStudy: true, updatedAt: 1 }
   const own = data.categories
   if (schemaVersion >= 4) Object.assign(data, { categories: [...own, marked] })
+  const books = [{ id: 'b', title: 'b', status: 'reading', totalPages: 90, coverShade: 1, quotes: ['c'], ...stamp }]
+  if (schemaVersion >= 5) Object.assign(data, { books, bookPages: [{ id: 'p', bookId: 'b', date: DAY, pages: 40, ...stamp }] })
   await fillAll()
   await importBackup(parsed(JSON.stringify({ app: 'planer-2027', schemaVersion, exportedAt: 1, data })))
   const { categories, ...rest } = await dump()
@@ -318,10 +331,10 @@ it.each([1, 2, 3, 4])('kopija sheme %i uvozi se bez gubitka', async (schemaVersi
   expect(categories.filter((c) => 'isStudy' in c)).toMatchObject([{ name: 'Faks', order: 1, isStudy: true }])
   const { categories: _, ...others } = data
   expect(rest).toEqual({
-    medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [],
+    medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], wishImages: [],
     ...others,
-    // Prema ranijem modelu sve su knjige bile na polici.
-    books: [{ ...data.books[0], status: 'read' }],
+    // Prije sheme 5 sve su knjige bile na polici.
+    books: schemaVersion >= 5 ? books : [{ ...data.books[0], status: 'read' }],
     covers: [{ ...data.covers[0], data: new Uint8Array([1, 2, 3]).buffer }],
     settings: [settings],
     goals,

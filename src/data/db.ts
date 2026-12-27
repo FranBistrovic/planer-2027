@@ -2,7 +2,7 @@ import { Dexie, type Table } from 'dexie'
 import { defaultCategories, defaultGoals, defaultSettings, shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
 import type {
   Book, BookPages, Category, Cover, DayNote, Drink, Goals, ImportBackup, Medication, MedicationIntake, MedicationPlan, Mood, PlannerEvent, Settings, Sleep, Steps,
-  Task, Workout,
+  Task, Wish, WishImage, Workout,
 } from './types'
 
 /**
@@ -26,6 +26,8 @@ export class PlannerDb extends Dexie {
   declare steps: Table<Steps, string>
   declare moods: Table<Mood, string>
   declare goals: Table<Goals, string>
+  declare wishes: Table<Wish, string>
+  declare wishImages: Table<WishImage, string>
   declare settings: Table<Settings, string>
   declare importBackup: Table<ImportBackup, string>
 
@@ -70,6 +72,10 @@ export class PlannerDb extends Dexie {
     }).upgrade(async (tx) => {
       const books = tx.table('books')
       await books.bulkPut((await books.toArray()).map(shelved))
+    })
+    this.version(6).stores({
+      wishes: 'id',
+      wishImages: 'wishId',
     })
     // Samo pri stvaranju baze, u istoj transakciji.
     this.on('populate', (tx) => {

@@ -9,6 +9,7 @@ import { SelfCareScreen } from './features/selfcare/SelfCareScreen'
 import { SettingsScreen } from './features/settings/SettingsScreen'
 import { StudyScreen } from './features/study/StudyScreen'
 import { WeekScreen } from './features/week/WeekScreen'
+import { WishesScreen } from './features/wishes/WishesScreen'
 import { Button } from './ui/Button'
 import { Sidebar } from './ui/Sidebar'
 import { SoonScreen } from './ui/SoonScreen'
@@ -54,7 +55,7 @@ const router = createHashRouter([
       { path: '/self-care/:date?', element: <SelfCareScreen /> },
       { path: '/raspolozenje/:month?', element: <MoodScreen /> },
       { path: '/knjiznica/:id?', element: <LibraryScreen /> },
-      { path: '/zelje/:id?', element: <SoonScreen title="Želje" icon="star" text="Putovanja i stvari koje želiš, sa slikama i cijenom." /> },
+      { path: '/zelje/:id?', element: <WishesScreen /> },
       { path: '/novac/:month?', element: <SoonScreen title="Novac" icon="wallet" text="Troškovi i prihodi po mjesecima." /> },
       { path: '/postavke', element: <SettingsScreen /> },
       { path: '*', element: <Navigate to="/dan" replace /> },

@@ -37,7 +37,7 @@ for (const [part, screens] of [EMPTY.slice(0, 5), EMPTY.slice(5)].entries()) {
       await page.goto(hash)
       await expect(heading(page)).toHaveText(title)
       // Sadržaj ovih ekrana dolazi iz baze nakon naslova.
-      const content = { Tjedan: '.week-grid', Raspoloženje: '.mood-day', Knjižnica: '.empty-shelf' }[name as string]
+      const content = { Tjedan: '.week-grid', Raspoloženje: '.mood-day', Knjižnica: '.empty-shelf', Želje: '.empty-wishes' }[name as string]
       if (content) await expect(page.locator(content).first()).toBeVisible()
       await look(page, info, name)
     }
@@ -212,6 +212,46 @@ test('popunjena Knjižnica, knjiga i dijalozi', ALL, async ({ page }, info) => {
   await look(page, info, 'dijalog-knjiga-slika', { dialog: true })
 })
 
+test('popunjene Želje, želja i dijalozi', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  await page.goto('#/zelje')
+  const photo = page.locator('.wish-photo').first()
+  await expect(photo).toBeVisible()
+  await look(page, info, 'Zelje-popunjene')
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await look(page, info, 'Zelje-dno')
+  await page.getByRole('button', { name: 'Dodaj stvar' }).click()
+  await look(page, info, 'dijalog-želja', { dialog: true })
+  await closeDialog(page)
+
+  for (const [id, title, name] of [['z4', 'Fjordovi u Norveškoj', 'slika'], ['z8', 'Gradski bicikl', 'uspravna'], ['z1', 'Vikend u Beču', 'ostvarena']]) {
+    await page.goto(`#/zelje/${id}`)
+    await expect(heading(page)).toHaveText(title)
+    await look(page, info, `Zelja-${name}`)
+  }
+  await page.getByRole('button', { name: 'Uredi' }).click()
+  await look(page, info, 'dijalog-želja-ostvarena', { dialog: true })
+  await closeDialog(page)
+  await page.goto('#/zelje/z4')
+  await expect(photo).toBeVisible()
+  await page.getByRole('button', { name: 'Uredi' }).click()
+  await look(page, info, 'dijalog-želja-slika', { dialog: true })
+  await closeDialog(page)
+
+  await page.goto('#/zelje')
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const open = indexedDB.open('planer-2027')
+    open.onsuccess = () => {
+      const tx = open.result.transaction('wishes', 'readwrite')
+      for (const id of ['z1', 'z2', 'z3', 'z4', 'z10']) tx.objectStore('wishes').delete(id)
+      tx.oncomplete = () => { open.result.close(); resolve() }
+    }
+  }))
+  await page.reload()
+  await expect(region(page, 'Putovanja').getByRole('button')).toBeVisible()
+  await look(page, info, 'Zelje-jedan-dio')
+})
+
 test('Postavke: lijekovi i kopija', ALL, async ({ page }, info) => {
   // Bez dijeljenja, kao na laptopu.
   await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
@@ -328,6 +368,7 @@ test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', {
     ['Mjesec', '#/mjesec/2027-08', '.month-item'], ['Godina', '#/godina/2027', '.year-day'],
     ['Tjedan', '#/tjedan/2027-01-11', '.week-block'], ['Raspoloženje', '#/raspolozenje/2027-01', '.mood-face'], ['Faks', '#/faks', 'main li'],
     ['Knjižnica', '#/knjiznica', '.shelf'], ['Knjiga', '#/knjiznica/k4', '.quote'],
+    ['Želje', '#/zelje', '.wish-photo'], ['Želja', '#/zelje/z4', '.wish-photo'],
   ]) {
     await page.goto(hash)
     await expect(page.locator(ready).first()).toBeAttached()

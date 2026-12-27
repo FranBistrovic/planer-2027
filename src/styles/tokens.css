@@ -80,6 +80,10 @@
   --cover-edge: inset 0 0 0 1px rgb(255 255 255 / .14);
   --ledge: linear-gradient(#C9B8EA 0 3px, #A48BD6);
 
+  /* Tekst na vlastitoj slici želje, isti u obje teme */
+  --photo-shade: linear-gradient(transparent, rgb(18 13 30 / .2) 22px, rgb(18 13 30 / .62) 60px, rgb(18 13 30 / .78));
+  --photo-ink: #fff;
+
   /* Voćnjak: jedina prigušena zelena u aplikaciji; krošnje, nebo i voda ostaju ljubičasti. */
   --o-sky: linear-gradient(180deg, #CDBBEE 0, #E6DBF7 48%, #F6F1FD 100%);
   --o-star: transparent;

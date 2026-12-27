@@ -1,0 +1,213 @@
+@layer components {
+  .wish-board {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .wish-board.is-thing {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .wish-tile {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: var(--r-group);
+    box-shadow: var(--cover-shadow);
+    text-align: left;
+    /* Naslov se smanjuje zajedno s pločicom. */
+    container-type: inline-size;
+  }
+
+  .wish-tile.is-travel {
+    aspect-ratio: 3 / 2;
+  }
+
+  .wish-tile::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--cover-edge);
+  }
+
+  .wish-tile .wish-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .wish-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: .42;
+  }
+
+  .wish-art .is-filled {
+    fill: currentColor;
+    stroke: none;
+  }
+
+  .wish-caption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 20px 14px 12px;
+  }
+
+  /* Tamni prijelaz: naslov je čitljiv i na sasvim bijeloj fotografiji. */
+  .has-photo .wish-caption {
+    padding-top: 64px;
+    background: var(--photo-shade);
+    color: var(--photo-ink);
+  }
+
+  .wish-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    font-size: clamp(17px, 9.6cqw, 25px);
+    font-weight: 600;
+    line-height: 1.16;
+    letter-spacing: -.01em;
+    overflow-wrap: break-word;
+    -webkit-hyphens: auto;
+    hyphens: auto;
+  }
+
+  .is-travel .wish-title {
+    font-size: clamp(19px, 7.4cqw, 27px);
+  }
+
+  .has-photo .wish-title {
+    -webkit-line-clamp: 2;
+    font-size: 17.5px;
+  }
+
+  .wish-price {
+    display: block;
+    margin-top: 3px;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .wish-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 11px 0 8px;
+    border-radius: 14px;
+    background: var(--solid);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 550;
+  }
+
+  .wish-preview .wish-caption {
+    padding: 14px 10px 8px;
+  }
+
+  .wish-preview .has-photo .wish-caption {
+    padding-top: 40px;
+  }
+
+  .wish-preview .wish-title {
+    -webkit-line-clamp: 2;
+    font-size: 14px;
+  }
+
+  .empty-wishes {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+
+  .empty-wishes .wish-tile {
+    width: 112px;
+    margin-right: -14px;
+    rotate: -7deg;
+  }
+
+  .empty-wishes .wish-tile.is-travel {
+    z-index: 1;
+    width: 158px;
+    margin: 0;
+    rotate: none;
+    box-shadow: 0 0 0 3px var(--solid), var(--cover-shadow);
+  }
+
+  .empty-wishes .wish-tile:last-child {
+    margin: 0 0 0 -14px;
+    rotate: 7deg;
+  }
+
+  .wish-page {
+    display: grid;
+    align-items: start;
+    gap: 14px;
+  }
+
+  .wish-page > .glass-still .wish-photo {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 56dvh;
+    margin: auto;
+    border-radius: var(--r-nav);
+  }
+
+  .wish-info {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    align-items: start;
+    gap: 24px;
+    padding: 20px;
+  }
+
+  .has-photo .wish-info {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 22px 22px;
+  }
+
+  @media (orientation: landscape) {
+    .wish-board {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .wish-board.is-thing {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .wish-page.has-photo {
+      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+    }
+
+    .wish-page > .glass-still .wish-photo {
+      max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 78px);
+    }
+  }
+
+  @media (orientation: landscape) and (min-width: 1300px) {
+    .wish-board.is-thing {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+}

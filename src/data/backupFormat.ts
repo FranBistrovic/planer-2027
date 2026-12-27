@@ -2,6 +2,7 @@ import type { Table } from 'dexie'
 import { z } from 'zod'
 import { addDays } from '../domain/dates'
 import { MAX_STEPS } from '../domain/steps'
+import { isWebUrl } from '../domain/wishes'
 import type { PlannerDb } from './db'
 import { shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
 import type { Book, Category, Timestamp } from './types'
@@ -55,6 +56,7 @@ const VERSIONS: { version: number; tables: TableName[]; upgrade?: (data: TableDa
     tables: ['bookPages'],
     upgrade: (data) => { data.books = (data.books as Book[]).map(shelved) },
   },
+  { version: 6, tables: ['wishes', 'wishImages'] },
 ]
 export const BACKUP_VERSION = VERSIONS.at(-1)!.version
 
@@ -111,6 +113,11 @@ const RECORDS = {
   }),
   bookPages: record({ id, bookId: id, date, pages, ...stamps }),
   covers: record({ bookId: id, data: bytes, mime: text, updatedAt: timestamp }),
+  wishes: record({
+    id, kind: z.enum(['travel', 'thing']), title: text, note: text.optional(), url: text.refine(isWebUrl).optional(),
+    priceCents: z.int().min(0).optional(), shade, fulfilledDate: date.optional(), ...stamps,
+  }),
+  wishImages: record({ wishId: id, data: bytes, mime: text, updatedAt: timestamp }),
   medications: record({ id, name: text, note: text.optional(), ...stamps }),
   medicationPlans: record({
     medicationId: id, from: date, state: z.enum(['active', 'paused', 'archived']), kind: z.enum(['scheduled', 'asNeeded']),
@@ -133,7 +140,7 @@ const RECORDS = {
 export const BACKUP_TABLES = Object.keys(RECORDS) as TableName[]
 
 const KEYS: Partial<Record<TableName, string[]>> = {
-  sleep: ['date'], dayNotes: ['date'], covers: ['bookId'], medicationPlans: ['medicationId', 'from'],
+  sleep: ['date'], dayNotes: ['date'], covers: ['bookId'], wishImages: ['wishId'], medicationPlans: ['medicationId', 'from'],
   steps: ['date'], moods: ['date'], goals: ['from'],
 }
 /** Polja primarnog ključa. */

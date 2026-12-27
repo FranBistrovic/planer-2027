@@ -7,6 +7,9 @@ export type Timestamp = number
 export type Shade = 1 | 2 | 3 | 4 | 5 | 6
 export type Theme = 'sustav' | 'svijetla' | 'tamna'
 
+/** Vraća točno ono što je promjena zamijenila, a ne i ono što je upisano poslije nje. */
+export type Undo = () => Promise<void>
+
 /** `updatedAt` imaju svi zapisi, radi kasnije sinkronizacije. */
 interface Stamped {
   updatedAt: Timestamp
@@ -113,10 +116,33 @@ export interface BookPages extends Stamped {
   createdAt: Timestamp
 }
 
-export interface Cover extends Stamped {
-  bookId: string
+export interface StoredImage {
   data: ArrayBuffer
   mime: string
+}
+
+export interface Cover extends StoredImage, Stamped {
+  bookId: string
+}
+
+export interface Wish extends Stamped {
+  id: string
+  /** Putovanja ili Stvari. */
+  kind: 'travel' | 'thing'
+  title: string
+  note?: string
+  /** Samo http i https. */
+  url?: string
+  priceCents?: number
+  /** Nijansa pločice bez slike. */
+  shade: Shade
+  /** Postoji samo ako je želja ostvarena. */
+  fulfilledDate?: DateStr
+  createdAt: Timestamp
+}
+
+export interface WishImage extends StoredImage, Stamped {
+  wishId: string
 }
 
 export interface Medication extends Stamped {

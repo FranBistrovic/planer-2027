@@ -91,8 +91,8 @@ const boxes = (page: Page, selector: string, fullPage: boolean) =>
 /** Crteži voćnjaka, jedino mjesto s prigušenom zelenom. */
 export const orchardBoxes = (page: Page, fullPage = false) => boxes(page, '.orchard-art', fullPage)
 
-/** Vlastite slike korica smiju biti bilo koje boje. */
-export const photoBoxes = (page: Page, fullPage = false) => boxes(page, '.cover-photo', fullPage)
+/** Vlastite slike korica i želja smiju biti bilo koje boje. */
+export const photoBoxes = (page: Page, fullPage = false) => boxes(page, '.cover-photo, .wish-photo', fullPage)
 
 /** Ondje boja izvan ljubičaste smije biti samo prigušena. */
 const MUTED = 45

@@ -58,10 +58,10 @@ export async function look(page: Page, info: TestInfo, name: string, { dialog, f
 
 const TODAY = '2027-01-14'
 
-/** Fotografija korica: namjerno zelena, jer je to jedina dopuštena boja izvan palete. */
-function photo(): string {
-  const png = new PNG({ width: 60, height: 90 })
-  for (let i = 0; i < png.data.length; i += 4) png.data.set([40, 90 + (i / png.data.length) * 90, 60, 255], i)
+/** Vlastita slika: namjerno zelena, jer samo slike smiju biti izvan palete. */
+function photo(width: number, height: number, white = false): string {
+  const png = new PNG({ width, height })
+  for (let i = 0; i < png.data.length; i += 4) png.data.set(white ? [255, 255, 255, 255] : [40, 90 + (i / png.data.length) * 90, 60, 255], i)
   return PNG.sync.write(png).toString('base64')
 }
 
@@ -146,5 +146,27 @@ export const FULL: Data = {
     { id: 'p4', bookId: 'k4', date: '2027-01-08', pages: 60 },
     { id: 'p5', bookId: 'k4', date: '2027-01-09', pages: 52 },
   ],
-  covers: [{ bookId: 'k4', data: photo(), mime: 'image/png' }],
+  covers: [{ bookId: 'k4', data: photo(60, 90), mime: 'image/png' }],
+  wishes: [
+    { id: 'z1', kind: 'travel', title: 'Vikend u Beču', shade: 1, priceCents: 32_000, note: 'Muzeji i stare kavane.', fulfilledDate: '2027-01-09' },
+    { id: 'z2', kind: 'travel', title: 'Skijanje s ekipom', shade: 4, priceCents: 68_000 },
+    { id: 'z3', kind: 'travel', title: 'Pješice kroz Škotsku, od Glasgowa do Fort Williama i natrag', shade: 5, priceCents: 90_000 },
+    {
+      id: 'z4', kind: 'travel', title: 'Fjordovi u Norveškoj', shade: 3, priceCents: 125_000, url: 'https://www.example.com/fjordovi',
+      note: 'Najbolje krajem svibnja, kad su slapovi najjači.\nVlak pa brod.',
+    },
+    { id: 'z10', kind: 'travel', title: 'Dva tjedna na otoku', shade: 2 },
+    { id: 'z5', kind: 'thing', title: 'Stolna lampa', shade: 2, priceCents: 8990, fulfilledDate: '2026-12-24' },
+    { id: 'z6', kind: 'thing', title: 'Slušalice', shade: 6, priceCents: 19_999 },
+    { id: 'z7', kind: 'thing', title: 'Tečaj keramike četvrtkom navečer', shade: 3, priceCents: 14_000 },
+    { id: 'z8', kind: 'thing', title: 'Gradski bicikl', shade: 4, priceCents: 54_900 },
+    { id: 'z9', kind: 'thing', title: 'Akustična gitara', shade: 1 },
+  ],
+  wishImages: [
+    // Sasvim bijela slika: naslov mora ostati čitljiv i na njoj.
+    { wishId: 'z2', data: photo(90, 60, true), mime: 'image/png' },
+    { wishId: 'z4', data: photo(900, 600), mime: 'image/png' },
+    { wishId: 'z5', data: photo(60, 60), mime: 'image/png' },
+    { wishId: 'z8', data: photo(600, 800), mime: 'image/png' },
+  ],
 }

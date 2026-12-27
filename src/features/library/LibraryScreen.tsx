@@ -1,15 +1,17 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useCovers, useLibrary } from '../../data/books'
-import type { Book, BookPages, Shade } from '../../data/types'
+import type { Book, BookPages } from '../../data/types'
 import { booksCount, finishedInYear, matchesBook, shelfByYear, sortByRating, sumPages } from '../../domain/books'
 import { formatFull, formatShort, type DateStr } from '../../domain/dates'
 import { Button } from '../../ui/Button'
 import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
+import { storedUrl } from '../../ui/imageUrl'
 import { ScreenHeader } from '../../ui/ScreenHeader'
+import { nextShade } from '../../ui/ShadeChoices'
 import { useToday } from '../../ui/useToday'
-import { BookCover, coverUrl } from './BookCover'
+import { BookCover } from './BookCover'
 import { BookDialog, type BookTarget } from './BookDialog'
 import { BookScreen } from './BookScreen'
 import { PagesDialog } from './PagesDialog'
@@ -24,7 +26,7 @@ export function LibraryScreen() {
   // Slike se čekaju, da se umjesto njih nakratko ne pojave nacrtane korice.
   if (!library || !covers) return <ScreenHeader title="Knjižnica" />
 
-  const image = (bookId: string) => coverUrl(covers.get(bookId))
+  const image = (bookId: string) => storedUrl(`korice-${bookId}`, covers.get(bookId))
   if (id === undefined) return <Library {...library} image={image} today={today} />
   const book = library.books.find((b) => b.id === id)
   if (!book) return <Navigate to="/knjiznica" replace />
@@ -53,7 +55,7 @@ function Library({ books, pages, image, today }: Props) {
   }, [])
   const leave = () => { kept.scroll = scrollY }
 
-  const add = (status: Book['status']) => setAdding({ status, coverShade: ((books.length % 6) + 1) as Shade })
+  const add = (status: Book['status']) => setAdding({ status, coverShade: nextShade(books.length) })
   const entries = (bookId: string) => pages.filter((p) => p.bookId === bookId)
   const cover = (book: Book) => <BookCover title={book.title} author={book.author} shade={book.coverShade} image={image(book.id)} />
   const dialogs = (

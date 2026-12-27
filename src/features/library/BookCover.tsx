@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import type { CoverImage } from '../../data/books'
-import type { Cover, Shade } from '../../data/types'
+import type { Shade } from '../../data/types'
 import { coverArt } from '../../domain/books'
 
 const ART: ReactNode[] = [
@@ -45,19 +44,4 @@ export function BookCover({ title, author, shade, image, blank }: Props) {
       )}
     </span>
   )
-}
-
-export const imageUrl = ({ data, mime }: CoverImage) => URL.createObjectURL(new Blob([data], { type: mime }))
-
-const urls = new Map<string, { updatedAt: number; url: string }>()
-
-/** Adresa spremljene slike. Ista slika uvijek dobiva istu, pa se pri povratku na ekran ne učitava ponovno. */
-export function coverUrl(cover: Cover | undefined): string | undefined {
-  if (!cover) return undefined
-  const known = urls.get(cover.bookId)
-  if (known?.updatedAt === cover.updatedAt) return known.url
-  if (known) URL.revokeObjectURL(known.url)
-  const url = imageUrl(cover)
-  urls.set(cover.bookId, { updatedAt: cover.updatedAt, url })
-  return url
 }

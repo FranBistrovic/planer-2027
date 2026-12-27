@@ -52,7 +52,7 @@ export async function put(page: Page, data: Data) {
             ...(table === 'events' && { excludedDates: [] }),
             updatedAt: 1,
             ...row,
-            ...(table === 'covers' && { data: Uint8Array.from(atob(row.data as string), (c) => c.charCodeAt(0)).buffer }),
+            ...(['covers', 'wishImages'].includes(table) && { data: Uint8Array.from(atob(row.data as string), (c) => c.charCodeAt(0)).buffer }),
           }))
         }
       }

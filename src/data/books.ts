@@ -2,12 +2,9 @@ import type { DateStr } from '../domain/dates'
 import { isComplete, sumPages } from '../domain/books'
 import { db } from './db'
 import { useLive } from './live'
-import type { Book, BookPages, Cover } from './types'
+import type { Book, BookPages, StoredImage, Undo } from './types'
 
 export type BookFields = Pick<Book, 'title' | 'author' | 'status' | 'totalPages' | 'finishedDate' | 'coverShade'>
-export type CoverImage = Pick<Cover, 'data' | 'mime'>
-/** Vraća točno ono što je promjena zamijenila, a ne i ono što je upisano poslije nje. */
-export type Undo = () => Promise<void>
 
 const tables = [db.books, db.bookPages, db.covers]
 const inOne = <T>(work: () => Promise<T>): Promise<T> => db.transaction('rw', tables, work)
@@ -40,7 +37,7 @@ export const useCovers = () => useLive('korice', async () => new Map((await db.c
  * Nova knjiga ili izmjena postojeće. `cover`: nova slika, `null` je uklanja, a bez
  * polja ostaje kakva jest. Vraća spremljenu knjigu.
  */
-export function saveBook(id: string | undefined, fields: BookFields, today: DateStr, cover?: CoverImage | null): Promise<Book> {
+export function saveBook(id: string | undefined, fields: BookFields, today: DateStr, cover?: StoredImage | null): Promise<Book> {
   return inOne(async () => {
     const now = Date.now()
     const old = id === undefined ? undefined : await getBook(id)

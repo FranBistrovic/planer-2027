@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { Undo } from '../data/types'
 import { Icon } from './icons'
 
 interface Toast {
@@ -38,6 +39,14 @@ export async function saved(write: Promise<unknown>): Promise<boolean> {
     showToast('Spremanje nije uspjelo. Pokušaj ponovno.')
     return false
   }
+}
+
+/** Sprema promjenu i nudi "Poništi". Vraća je li uspjelo. */
+export async function withUndo<T>(work: Promise<T>, undoOf: (result: T) => Undo, message: (result: T) => string): Promise<boolean> {
+  if (!(await saved(work))) return false
+  const result = await work
+  showToast(message(result), () => { void saved(undoOf(result)()) })
+  return true
 }
 
 const subscribe = (listener: () => void) => {

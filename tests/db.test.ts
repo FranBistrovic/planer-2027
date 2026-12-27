@@ -38,6 +38,8 @@ describe('baza', () => {
       moods: 'date',
       goals: 'from',
       bookPages: 'id, bookId',
+      wishes: 'id',
+      wishImages: 'wishId',
     })
   })
 
@@ -61,7 +63,7 @@ describe('baza', () => {
     }
   })
 
-  it.each([1, 2, 3, 4])('prijelaz s objavljene verzije %i čuva svaki zapis', async (version) => {
+  it.each([1, 2, 3, 4, 5])('prijelaz s objavljene verzije %i čuva svaki zapis', async (version) => {
     // Doslovne sheme objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
     const old = new Dexie(NAME)
     old.version(1).stores({
@@ -92,6 +94,7 @@ describe('baza', () => {
       })
     }
     if (version >= 4) old.version(4).stores({})
+    if (version >= 5) old.version(5).stores({ bookPages: 'id, bookId' })
     const date = '2027-01-14'
     const records: Record<string, object> = {
       sleep: { date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 },
@@ -121,6 +124,12 @@ describe('baza', () => {
         goals: { from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 },
       })
     }
+    if (version >= 5) {
+      Object.assign(records, {
+        books: { id: 'b', title: 'b', status: 'reading', totalPages: 90, coverShade: 1, quotes: ['c'], createdAt: 1, updatedAt: 1 },
+        bookPages: { id: 'p', bookId: 'b', date, pages: 40, createdAt: 1, updatedAt: 1 },
+      })
+    }
     // Verzija 4 već ima označenu kategoriju Faks.
     const marked = { id: 'f', name: 'Faks', shade: 1, icon: 'cap', order: 1, isTraining: false, isStudy: true, updatedAt: 1 }
     await old.open()
@@ -131,12 +140,12 @@ describe('baza', () => {
 
     db = new PlannerDb(NAME)
     await db.open()
-    expect(db.verno).toBe(5)
+    expect(db.verno).toBe(6)
     // Ciljevi samo mijenjaju mjesto: vlastite vrijednosti ostaju iste i vrijede za sve dotadašnje dane.
     records.settings = { id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 }
     records.goals = { from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 }
-    // Dosadašnje knjige sve su bile na polici.
-    records.books = { ...records.books, status: 'read' }
+    // Knjige bez stanja, iz verzija prije 5, sve su bile na polici.
+    if (version < 5) records.books = { ...records.books, status: 'read' }
     // Bez kategorije Faks stvara se nova, na kraju popisa.
     const [own, study, ...rest] = (await db.categories.toArray()).sort((a, b) => a.order - b.order)
     expect([own, rest]).toEqual([records.categories, []])

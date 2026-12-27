@@ -52,7 +52,9 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
         tx.objectStore('steps').put({ date, count: 4200, updatedAt: 1 })
         tx.objectStore('moods').put({ date, score: 4, updatedAt: 1 })
         tx.objectStore('events').put({ id: 'e', title: 'Stari događaj', categoryId, date, excludedDates: [], updatedAt: 1 })
-        tx.objectStore('books').put({ id: 'b', title: 'Stara knjiga', coverShade: 2, quotes: ['citat'], createdAt: 1, updatedAt: 1 })
+        tx.objectStore('books').put({ id: 'b', title: 'Stara knjiga', status: 'read', coverShade: 2, quotes: ['citat'], createdAt: 1, updatedAt: 1 })
+        tx.objectStore('bookPages').put({ id: 'p', bookId: 'b', date, pages: 40, createdAt: 1, updatedAt: 1 })
+        tx.objectStore('covers').put({ bookId: 'b', data: new Uint8Array([1, 2, 3]).buffer, mime: 'image/jpeg', updatedAt: 1 })
         const settings = tx.objectStore('settings').get('settings')
         settings.onsuccess = () => tx.objectStore('settings').put({ ...settings.result, name: 'Test' })
         tx.objectStore('sleep').put({ date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 })
@@ -76,12 +78,8 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
   await expect(page.getByRole('textbox', { name: 'Bilješka' })).toHaveValue('Stara bilješka')
   await expect(page.getByRole('region', { name: 'San', exact: true })).toContainText('7 h 30 min')
   await expect(page.getByRole('region', { name: 'Tekućina' })).toContainText('700 / 1.800 ml')
-  // Dosadašnje knjige ostaju na polici, a unosi stranica su nova, prazna tablica.
-  const migrated = {
-    ...before,
-    books: (before.books as object[]).map((b) => ({ ...b, status: 'read' })),
-    bookPages: [],
-  }
+  // Nove su samo prazne tablice želja.
+  const migrated = { ...before, wishes: [], wishImages: [] }
   expect(await page.evaluate(dump)).toEqual(migrated)
 
   // Stari se zapisi vide na novom ekranu, a novi unos ih ne mijenja.
@@ -95,6 +93,11 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
   await expect(page.getByRole('link', { name: /^Četvrtak, 14\. siječnja.*: Dobro$/ })).toBeVisible()
   await page.getByRole('link', { name: 'Knjižnica' }).click()
   await expect(page.getByRole('region', { name: 'Polica' }).getByRole('link', { name: 'Stara knjiga' })).toBeVisible()
+  await page.getByRole('link', { name: 'Želje' }).click()
+  await page.getByRole('button', { name: 'Dodaj putovanje' }).click()
+  await page.getByLabel('Naslov').fill('Nova želja')
+  await page.getByRole('dialog').getByRole('button', { name: 'Spremi' }).click()
+  await expect(page.getByRole('region', { name: 'Putovanja' }).getByRole('link', { name: 'Nova želja' })).toBeVisible()
   await page.getByRole('link', { name: 'Postavke' }).click()
   await page.getByRole('button', { name: 'Dodaj lijek' }).click()
   await page.getByLabel('Naziv').fill('Lijek A')
@@ -103,7 +106,8 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
   await expect(page.getByRole('button', { name: 'Uredi lijek: Lijek A' })).toBeVisible()
   const after = await page.evaluate(dump)
   expect(after.medications).toHaveLength(1)
-  const unchanged = { medications: [], medicationPlans: [] }
+  expect(after.wishes).toMatchObject([{ kind: 'travel', title: 'Nova želja' }])
+  const unchanged = { medications: [], medicationPlans: [], wishes: [] }
   expect({ ...after, ...unchanged }).toEqual(migrated)
 })
 
