@@ -65,6 +65,12 @@ export function formatShort(date: DateStr, reference: DateStr): string {
   return `${d}. ${m}.${y === parts(reference)[0] ? '' : ` ${y}.`}`
 }
 
+/** Trenutak prema lokalnom satu: "14. siječnja 2027. u 10:00". */
+export function formatMoment(timestamp: number): string {
+  const d = new Date(timestamp)
+  return `${d.getDate()}. ${MONTHS_GENITIVE[d.getMonth()]} ${d.getFullYear()}. u ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export function formatMonth(month: string): string {
   const [y, m] = parts(month)
   return `${MONTHS[m - 1]} ${y}.`

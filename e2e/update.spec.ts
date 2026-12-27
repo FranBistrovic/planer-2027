@@ -75,7 +75,7 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
   await page.getByRole('button', { name: 'Dodaj lijek' }).click()
   await page.getByLabel('Naziv').fill('Lijek A')
   await page.getByRole('radio', { name: 'Po potrebi' }).check()
-  await page.getByRole('button', { name: 'Spremi' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Spremi' }).click()
   await expect(page.getByRole('button', { name: 'Uredi lijek: Lijek A' })).toBeVisible()
   const after = await page.evaluate(dump)
   expect(after.medications).toHaveLength(1)

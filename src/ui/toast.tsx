@@ -25,6 +25,9 @@ export function showToast(text: string, undo?: () => void) {
   setTimeout(() => dismiss(id), undo ? 7000 : 3500)
 }
 
+/** Nakon zamjene svih podataka staro "Poništi" više ne smije ništa vratiti. */
+export const clearUndo = () => set(toasts.filter((t) => !t.undo))
+
 /** Javlja ako spremanje nije uspjelo. Vraća je li uspjelo. */
 export async function saved(write: Promise<unknown>): Promise<boolean> {
   try {
