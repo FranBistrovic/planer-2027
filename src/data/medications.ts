@@ -28,16 +28,27 @@ export interface MedicationWithPlan {
   medication: Medication
   /** Zadnji raspored. */
   plan: MedicationPlan
+  /** Ima li ijedno upisano uzimanje; tada se može samo arhivirati. */
+  hasIntakes: boolean
   /** Raspored je vrijedio i prije današnjeg dana, a ti se dani više ne mijenjaju. */
   hasPast: boolean
 }
 
 async function listMedications(today: DateStr): Promise<MedicationWithPlan[]> {
-  const [medications, plans] = await Promise.all([db.medications.toArray(), db.medicationPlans.toArray()])
+  const [medications, plans, recorded] = await Promise.all([
+    db.medications.toArray(),
+    db.medicationPlans.toArray(),
+    db.medicationIntakes.orderBy('medicationId').uniqueKeys(),
+  ])
   return medications
     .map((medication) => {
       const own = plans.filter((p) => p.medicationId === medication.id)
-      return { medication, plan: latestPlan(own)!, hasPast: own.some((p) => p.from < today) }
+      return {
+        medication,
+        plan: latestPlan(own)!,
+        hasIntakes: recorded.includes(medication.id),
+        hasPast: own.some((p) => p.from < today),
+      }
     })
     .filter((m) => m.plan)
     .sort((a, b) => a.medication.name.localeCompare(b.medication.name, 'hr'))
@@ -78,17 +89,42 @@ export function setMedicationState(id: string, state: MedicationPlan['state']): 
   })
 }
 
+export interface DeletedMedication {
+  medication: Medication
+  plans: MedicationPlan[]
+}
+
+/** Briše samo lijek bez ijednog zapisa. Vraća obrisano, za poništavanje, ili `undefined` ako zapis postoji. */
+export function deleteMedication(id: string): Promise<DeletedMedication | undefined> {
+  return db.transaction('rw', db.medications, db.medicationPlans, db.medicationIntakes, async () => {
+    const medication = await db.medications.get(id)
+    if (!medication || (await db.medicationIntakes.where('medicationId').equals(id).count())) return undefined
+    const plans = await plansOf(id)
+    await db.medications.delete(id)
+    await db.medicationPlans.bulkDelete(plans.map((p) => [id, p.from]))
+    return { medication, plans }
+  })
+}
+
+export function restoreMedication({ medication, plans }: DeletedMedication): Promise<void> {
+  return db.transaction('rw', db.medications, db.medicationPlans, async () => {
+    const updatedAt = Date.now()
+    await db.medications.put({ ...medication, updatedAt })
+    await db.medicationPlans.bulkPut(plans.map((p) => ({ ...p, updatedAt })))
+  })
+}
+
 type Slot = Pick<MedicationIntake, 'medicationId' | 'date' | 'part'>
 
 const slotId = ({ medicationId, date, part }: Slot) => `${medicationId}:${date}:${part}`
 
 /** Najviše jedan zapis po danu i dobu dana: ponovljen dodir ne mijenja postojeći. */
-export function markDose({ medication, part, time, amount }: Dose, date: DateStr): Promise<void> {
+export function markDose({ medication, part, amount }: Dose, date: DateStr): Promise<void> {
   return db.transaction('rw', db.medicationIntakes, async () => {
     const slot = { medicationId: medication.id, date, part }
     if (await db.medicationIntakes.get(slotId(slot))) return
-    // Za prošli dan trenutačno vrijeme bilo bi netočno, pa vrijedi planirano ili nikakvo.
-    await addIntake(slot, date === currentDay() ? timeNow() : time, amount)
+    // Za prošli dan stvarno vrijeme nije poznato, a planirano se nikad ne sprema umjesto njega.
+    await addIntake(slot, date === currentDay() ? timeNow() : undefined, amount)
   })
 }
 

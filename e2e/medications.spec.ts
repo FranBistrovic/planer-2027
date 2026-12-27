@@ -64,9 +64,13 @@ test('kartica se pojavljuje tek s lijekom; dodir, dvostruki dodir, ispravak i po
 test('prošli i budući dan', async ({ page }) => {
   await addMedication(page, { name: 'Lijek A', parts: ['Ujutro', 'Navečer'], times: { Ujutro: '08:00' }, start: '2027-01-12' })
   await openDay(page, '#/dan/2027-01-13', 'Srijeda, 13. siječnja')
+  // Planirano vrijeme ne postaje stvarno, ni dodirom ni kao ponuđeno u obrascu.
+  const morning = card(page).getByRole('button', { name: 'Vrijeme uzimanja: Lijek A, ujutro' })
+  await morning.click()
+  await expect(dialog(page).getByLabel('Vrijeme uzimanja')).toHaveValue('')
+  await dialog(page).getByRole('button', { name: 'Odustani' }).click()
   await card(page).getByRole('checkbox', { name: 'Uzeto: Lijek A, ujutro' }).click()
-  await expect(card(page).getByText('uzeto u 08:00')).toBeVisible()
-  // Bez planiranog vremena ne izmišlja se nikakvo; može se dopuniti.
+  await expect(morning).toHaveAccessibleName('Vrijeme uzimanja: Lijek A, ujutro, uzeto')
   await card(page).getByRole('checkbox', { name: 'Uzeto: Lijek A, navečer' }).click()
   await card(page).getByRole('button', { name: 'Vrijeme uzimanja: Lijek A, navečer, uzeto', exact: true }).click()
   await dialog(page).getByLabel('Vrijeme uzimanja').fill('21:30')
@@ -80,7 +84,36 @@ test('prošli i budući dan', async ({ page }) => {
   await expect(card(page)).toHaveCount(0)
 })
 
+test('brisanje: samo bez zapisa, uz poništavanje', async ({ page }) => {
+  await addMedication(page, { name: 'Lijek A', parts: ['Ujutro'] })
+  const row = page.getByRole('button', { name: 'Uredi lijek: Lijek A' })
+  await row.click()
+  await dialog(page).getByRole('button', { name: 'Obriši' }).click()
+  await expect(dialog(page)).toBeHidden()
+  await expect(row).toHaveCount(0)
+  await page.getByRole('button', { name: 'Poništi' }).click()
+  await expect(row).toBeVisible()
+
+  await page.getByRole('button', { name: 'Arhiviraj: Lijek A' }).click()
+  await expect(page.getByRole('button', { name: 'Obriši: Lijek A' })).toBeVisible()
+  await page.getByRole('button', { name: 'Vrati: Lijek A' }).click()
+  await showToday(page)
+  await card(page).getByRole('checkbox', { name: 'Uzeto: Lijek A, ujutro' }).click()
+  await expect(card(page).getByText(/uzeto u/)).toBeVisible()
+
+  await page.goto('#/postavke')
+  await row.click()
+  await expect(dialog(page).getByRole('button', { name: 'Spremi' })).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'Obriši' })).toHaveCount(0)
+  await dialog(page).getByRole('button', { name: 'Odustani' }).click()
+  await page.getByRole('button', { name: 'Arhiviraj: Lijek A' }).click()
+  await expect(page.getByRole('button', { name: 'Vrati: Lijek A' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Obriši: Lijek A' })).toHaveCount(0)
+})
+
 test('po potrebi: zapis s vremenom, zadnji put, prošli dan i brisanje', async ({ page }) => {
+  // Lijek po rasporedu tih dana nije na redu; onaj po potrebi svejedno je dostupan.
+  await addMedication(page, { name: 'Lijek D', parts: ['Ujutro'], days: ['Pon'] })
   await addMedication(page, { name: 'Lijek C' })
   await showToday(page)
   const record = card(page).getByRole('button', { name: 'Zabilježi uzimanje: Lijek C' })

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../src/data/db'
 import {
-  deleteIntake, loadDayMedications, markDose, recordAsNeeded, restoreIntake, saveMedication, setDoseTime,
+  deleteIntake, deleteMedication, loadDayMedications, markDose, recordAsNeeded, restoreIntake, restoreMedication, saveMedication, setDoseTime,
   setIntakeTime, setMedicationState, type MedicationFields,
 } from '../src/data/medications'
 import { addDays, today, type DateStr } from '../src/domain/dates'
@@ -134,14 +134,15 @@ describe('uzimanje', () => {
     expect((await dose(DAY)).intake).not.toHaveProperty('time')
   })
 
-  it('prošli dan dobiva planirano vrijeme, a ne trenutačno', async () => {
+  it('prošli dan sprema samo uzeto, bez planiranog i trenutačnog vremena', async () => {
     await add({ start: YESTERDAY, slots: [{ part: 'morning', time: '08:00' }, { part: 'evening' }] })
     const { parts } = await load(YESTERDAY)
     for (const p of parts) await markDose(p.doses[0], YESTERDAY)
-    const [morning, evening] = (await load(YESTERDAY)).parts.map((p) => p.doses[0].intake)
-    expect(morning).toMatchObject({ time: '08:00' })
-    expect(evening).toBeDefined()
-    expect(evening).not.toHaveProperty('time')
+    const intakes = await db.medicationIntakes.toArray()
+    expect(intakes).toHaveLength(2)
+    for (const i of intakes) expect(i).not.toHaveProperty('time')
+    await setDoseTime(await dose(YESTERDAY), YESTERDAY, '08:25')
+    expect((await dose(YESTERDAY)).intake).toMatchObject({ time: '08:25' })
   })
 
   it('označeno ostaje vidljivo i s tadašnjom količinom nakon promjene istog dana', async () => {
@@ -152,6 +153,29 @@ describe('uzimanje', () => {
     expect((await dose(DAY)).amount).toBe('1 tableta')
     await setMedicationState(id, 'archived')
     expect(await rows(DAY)).toEqual(['morning Lijek A'])
+  })
+})
+
+describe('brisanje lijeka', () => {
+  it('bez zapisa briše lijek i sve njegove rasporede, a može se vratiti', async () => {
+    const id = await add({ amount: '1 tableta' })
+    const other = await add({ name: 'Lijek B' })
+    setNow(TOMORROW)
+    await add({ slots: [{ part: 'evening' }] }, id)
+    const deleted = (await deleteMedication(id))!
+    expect((await db.medications.toArray()).map((m) => m.id)).toEqual([other])
+    expect((await db.medicationPlans.toArray()).map((p) => p.medicationId)).toEqual([other])
+    await restoreMedication(deleted)
+    expect(await rows(DAY)).toEqual(['morning Lijek A', 'morning Lijek B'])
+    expect(await rows(TOMORROW)).toEqual(['morning Lijek B', 'evening Lijek A'])
+  })
+
+  it('sa zapisom ne briše ništa', async () => {
+    const id = await add()
+    await markDose(await dose(DAY), DAY)
+    expect(await deleteMedication(id)).toBeUndefined()
+    expect(await db.medications.count()).toBe(1)
+    expect((await dose(DAY)).intake).toBeDefined()
   })
 })
 
@@ -168,6 +192,15 @@ describe('po potrebi', () => {
     setNow(DAY, '14:20:00')
     await recordAsNeeded(id, DAY, '14:20')
     expect((await item(DAY)).intakes.map((i) => i.time)).toEqual(['10:00', '14:20'])
+  })
+
+  it('dostupan je i na dan kad nijedan lijek nije u rasporedu', async () => {
+    await add({ days: [0] })
+    await add({ name: 'Lijek B', kind: 'asNeeded', slots: [] })
+    const day = await load(DAY)
+    expect(day.parts).toEqual([])
+    expect(hasMedications(day)).toBe(true)
+    expect(day.asNeeded).toMatchObject([{ medication: { name: 'Lijek B' }, available: true }])
   })
 
   it('zadnje uzimanje ovisi o datumu i vremenu, ne o redoslijedu upisa', async () => {

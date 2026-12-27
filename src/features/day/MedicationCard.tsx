@@ -189,8 +189,7 @@ interface FormProps {
 
 function IntakeForm({ editing, date, today, onClose, onRemove }: FormProps) {
   const intake = editing.kind === 'dose' ? editing.dose.intake : editing.intake
-  const planned = editing.kind === 'dose' ? editing.dose.time : undefined
-  const [time, setTime] = useState(intake ? intake.time ?? '' : date === today ? timeNow() : planned ?? '')
+  const [time, setTime] = useState(intake ? intake.time ?? '' : date === today ? timeNow() : '')
   // Vrijeme iz rasporeda za prošli dan možda se više ne zna, a po potrebi je uvijek poznato.
   const required = editing.kind === 'asNeeded'
   const [saving, setSaving] = useState(false)

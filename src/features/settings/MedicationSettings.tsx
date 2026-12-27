@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import { saveMedication, setMedicationState, useMedications, type MedicationWithPlan } from '../../data/medications'
+import {
+  deleteMedication, restoreMedication, saveMedication, setMedicationState, useMedications, type MedicationWithPlan,
+} from '../../data/medications'
 import type { DayPart, MedicationPlan } from '../../data/types'
 import type { DateStr } from '../../domain/dates'
 import { DAY_PARTS, describePlan, partLabel, WEEKDAYS_SHORT } from '../../domain/medications'
@@ -9,8 +11,18 @@ import { Dialog } from '../../ui/Dialog'
 import { DialogActions } from '../../ui/DialogActions'
 import { Field, inputClass, NOT_BLANK } from '../../ui/Field'
 import { Icon } from '../../ui/icons'
-import { saved } from '../../ui/toast'
+import { saved, showToast } from '../../ui/toast'
 import { useToday } from '../../ui/useToday'
+
+/** Vraća je li lijek obrisan. */
+async function remove(id: string): Promise<boolean> {
+  const deletion = deleteMedication(id)
+  if (!(await saved(deletion))) return false
+  const deleted = await deletion
+  if (deleted) showToast('Lijek je obrisan', () => { void saved(restoreMedication(deleted)) })
+  else showToast('Lijek ima zapise, pa se može samo arhivirati')
+  return !!deleted
+}
 
 export function MedicationSettings() {
   const today = useToday()
@@ -60,6 +72,9 @@ export function MedicationSettings() {
             {archived.map((m) => (
               <Row key={m.medication.id} item={m} today={today}>
                 <Button aria-label={`Vrati: ${m.medication.name}`} className="px-3 text-[15px]" onClick={() => setState(m, 'active')}>Vrati</Button>
+                {!m.hasIntakes && (
+                  <Button aria-label={`Obriši: ${m.medication.name}`} className="px-3 text-[15px]" onClick={() => void remove(m.medication.id)}>Obriši</Button>
+                )}
               </Row>
             ))}
           </ul>
@@ -212,7 +227,12 @@ function MedicationForm({ item, today, onClose }: { item: MedicationWithPlan | u
         {(id) => <textarea id={id} rows={2} className={`${inputClass} resize-none`} value={note} onChange={(e) => setNote(e.target.value)} />}
       </Field>
       <p role="alert" className="text-[15px] empty:hidden">{problem}</p>
-      <DialogActions submit="Spremi" onCancel={onClose} />
+      <DialogActions
+        submit="Spremi"
+        onCancel={onClose}
+        undoable
+        onDelete={item && !item.hasIntakes ? async () => { if (await remove(item.medication.id)) onClose() } : undefined}
+      />
     </form>
   )
 }
