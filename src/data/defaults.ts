@@ -1,4 +1,4 @@
-import type { Book, Category, Goals, Settings, Shade, Timestamp } from './types'
+import type { Book, Category, Goals, MoneyCategory, MoneyKind, Settings, Shade, Timestamp } from './types'
 
 const CATEGORIES: [name: string, icon: string, shade: Shade][] = [
   ['Faks', 'cap', 1],
@@ -25,6 +25,24 @@ export function defaultCategories(now: Timestamp): Category[] {
     updatedAt: now,
   }))
 }
+
+const MONEY_CATEGORIES: [kind: MoneyKind, name: string, icon: string, shade: Shade][] = [
+  ['expense', 'Hrana', 'cart', 3],
+  ['expense', 'Izlasci', 'fork', 5],
+  ['expense', 'Stan i računi', 'home', 1],
+  ['expense', 'Prijevoz', 'bus', 4],
+  ['expense', 'Faks', 'cap', 2],
+  ['expense', 'Odjeća', 'bag', 6],
+  ['expense', 'Zdravlje', 'cross', 4],
+  ['expense', 'Ostalo', 'dots', 5],
+  ['income', 'Plaća', 'case', 2],
+  ['income', 'Stipendija', 'cap', 4],
+  ['income', 'Poklon', 'gift', 5],
+  ['income', 'Ostalo', 'dots', 6],
+]
+
+export const defaultMoneyCategories = (now: Timestamp): MoneyCategory[] =>
+  MONEY_CATEGORIES.map(([kind, name, icon, shade], order) => ({ id: crypto.randomUUID(), kind, name, icon, shade, order, updatedAt: now }))
 
 export function defaultSettings(now: Timestamp): Settings {
   return {

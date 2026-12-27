@@ -169,4 +169,14 @@ export const FULL: Data = {
     { wishId: 'z5', data: photo(60, 60), mime: 'image/png' },
     { wishId: 'z8', data: photo(600, 800), mime: 'image/png' },
   ],
+  moneyEntries: ([
+    ['2026-12-01', 'Plaća', 42_000], ['2026-12-03', 'Stan i računi', -26_000, 'Najam'], ['2026-12-10', 'Hrana', -9640], ['2026-12-15', 'Stipendija', 20_000],
+    ['2026-12-18', 'Odjeća', -11_990, 'Zimske čizme'], ['2026-12-21', 'Ostalo', -14_500], ['2026-12-31', 'Hrana', -7815],
+    ['2027-01-01', 'Plaća', 46_000, 'Prosinac'], ['2027-01-03', 'Stan i računi', -26_000, 'Najam'], ['2027-01-04', 'Hrana', -4285, 'Tjedna kupnja'],
+    ['2027-01-05', 'Stan i računi', -3890, 'Internet i mobitel'], ['2027-01-07', 'Prijevoz', -1725, 'Mjesečna karta'], ['2027-01-08', 'Faks', -2460, 'Skripta i kopiranje'],
+    ['2027-01-09', 'Izlasci', -1850, 'Kino i dulja bilješka koja u uskom stupcu ide u drugi red'], ['2027-01-11', 'Stipendija', 20_000], ['2027-01-11', 'Hrana', -3812, 'Tjedna kupnja'],
+    ['2027-01-12', 'Zdravlje', -1290], ['2027-01-13', 'Izlasci', -1240, 'Ručak s ekipom'], ['2027-01-13', 'Odjeća', -2999], [TODAY, 'Poklon', 5000],
+    [TODAY, 'Hrana', -675], [TODAY, 'Izlasci', -320, 'Kava'],
+  ] as [string, string, number, string?][]).map(([date, category, cents, note]) => (
+    { date, category, kind: cents > 0 ? 'income' : 'expense', amountCents: Math.abs(cents), ...(note && { note }) })),
 }

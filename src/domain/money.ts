@@ -24,3 +24,10 @@ export function formatAmount(cents: number): string {
 }
 
 export const formatEuro = (cents: number) => `${formatAmount(cents)}\u00a0€`
+
+/** Iznos u Novcu, uvijek s dvije decimale: "1.250,00 €". Minus ima samo negativan iznos. */
+export const formatMoney = (cents: number) =>
+  `${cents < 0 ? '−' : ''}${formatNumber(Math.floor(Math.abs(cents) / 100))},${String(Math.abs(cents) % 100).padStart(2, '0')}\u00a0€`
+
+/** Iznos s predznakom i kad je pozitivan; nula ga nema. */
+export const formatSigned = (cents: number) => `${cents > 0 ? '+' : ''}${formatMoney(cents)}`

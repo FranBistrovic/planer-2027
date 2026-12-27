@@ -145,6 +145,30 @@ export interface WishImage extends StoredImage, Stamped {
   wishId: string
 }
 
+export type MoneyKind = 'expense' | 'income'
+
+export interface MoneyEntry extends Stamped {
+  id: string
+  /** Ista kao vrsta kategorije. */
+  kind: MoneyKind
+  /** Uvijek pozitivan; predznak određuje vrsta. */
+  amountCents: number
+  date: DateStr
+  categoryId: string
+  note?: string
+  createdAt: Timestamp
+}
+
+/** Zasebne od kategorija obaveza i događaja. */
+export interface MoneyCategory extends Stamped {
+  id: string
+  name: string
+  kind: MoneyKind
+  icon: string
+  shade: Shade
+  order: number
+}
+
 export interface Medication extends Stamped {
   id: string
   name: string

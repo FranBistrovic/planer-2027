@@ -40,6 +40,8 @@ describe('baza', () => {
       bookPages: 'id, bookId',
       wishes: 'id',
       wishImages: 'wishId',
+      moneyEntries: 'id, date, categoryId',
+      moneyCategories: 'id',
     })
   })
 
@@ -59,11 +61,11 @@ describe('baza', () => {
     expect(await db.goals.toArray()).toMatchObject([{ from: '0001-01-01', sleepGoalMin: 480, waterGoalMl: 2000, stepGoal: 10_000 }])
 
     for (const table of db.tables) {
-      if (!['categories', 'settings', 'goals'].includes(table.name)) expect(await table.count()).toBe(0)
+      if (!['categories', 'settings', 'goals', 'moneyCategories'].includes(table.name)) expect(await table.count()).toBe(0)
     }
   })
 
-  it.each([1, 2, 3, 4, 5])('prijelaz s objavljene verzije %i čuva svaki zapis', async (version) => {
+  it.each([1, 2, 3, 4, 5, 6])('prijelaz s objavljene verzije %i čuva svaki zapis', async (version) => {
     // Doslovne sheme objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
     const old = new Dexie(NAME)
     old.version(1).stores({
@@ -95,6 +97,7 @@ describe('baza', () => {
     }
     if (version >= 4) old.version(4).stores({})
     if (version >= 5) old.version(5).stores({ bookPages: 'id, bookId' })
+    if (version >= 6) old.version(6).stores({ wishes: 'id', wishImages: 'wishId' })
     const date = '2027-01-14'
     const records: Record<string, object> = {
       sleep: { date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 },
@@ -130,6 +133,12 @@ describe('baza', () => {
         bookPages: { id: 'p', bookId: 'b', date, pages: 40, createdAt: 1, updatedAt: 1 },
       })
     }
+    if (version >= 6) {
+      Object.assign(records, {
+        wishes: { id: 'z', kind: 'thing', title: 'z', url: 'https://example.com/', priceCents: 1250, shade: 3, createdAt: 1, updatedAt: 1 },
+        wishImages: { wishId: 'z', data: new Uint8Array([4, 5]).buffer, mime: 'image/jpeg', updatedAt: 1 },
+      })
+    }
     // Verzija 4 već ima označenu kategoriju Faks.
     const marked = { id: 'f', name: 'Faks', shade: 1, icon: 'cap', order: 1, isTraining: false, isStudy: true, updatedAt: 1 }
     await old.open()
@@ -140,7 +149,7 @@ describe('baza', () => {
 
     db = new PlannerDb(NAME)
     await db.open()
-    expect(db.verno).toBe(6)
+    expect(db.verno).toBe(7)
     // Ciljevi samo mijenjaju mjesto: vlastite vrijednosti ostaju iste i vrijede za sve dotadašnje dane.
     records.settings = { id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 }
     records.goals = { from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 }
@@ -151,7 +160,9 @@ describe('baza', () => {
     expect([own, rest]).toEqual([records.categories, []])
     expect(study).toMatchObject({ name: 'Faks', icon: 'cap', order: 1, isStudy: true, isTraining: false })
     if (version >= 4) expect(study).toEqual(marked)
-    for (const { name } of db.tables.filter((t) => t.name !== 'categories')) expect(await db.table(name).toArray(), name).toEqual(records[name] ? [records[name]] : [])
+    // Kategorije novca stvara sama migracija.
+    expect(await db.moneyCategories.count()).toBe(12)
+    for (const { name } of db.tables.filter((t) => !['categories', 'moneyCategories'].includes(t.name))) expect(await db.table(name).toArray(), name).toEqual(records[name] ? [records[name]] : [])
   })
 
   it('prijelaz na verziju 4 označava samo prvu kategoriju Faks, a ostalo ne mijenja', async () => {
@@ -174,6 +185,7 @@ describe('baza', () => {
 
     db = new PlannerDb(NAME)
     expect(await db.categories.count()).toBe(7)
+    expect(await db.moneyCategories.count()).toBe(12)
     expect((await db.categories.get(first.id))?.name).toBe('Preimenovano')
     expect((await db.dayNotes.get('2027-01-14'))?.text).toBe('bilješka')
   })

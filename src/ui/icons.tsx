@@ -21,6 +21,10 @@ const ICONS = {
   search: <><circle cx="10.8" cy="10.8" r="6.3" /><path d="M15.5 15.5L20 20" /></>,
   photo: <><rect x="3.5" y="5" width="17" height="14" rx="3" /><circle cx="8.7" cy="10" r="1.6" /><path d="M4 17l5-4 3.5 2.6L16 12l4.4 4" /></>,
   gift: <><rect x="4" y="9" width="16" height="4" rx="1.2" /><path d="M5.500 13v7h13v-7M12 9v11M12 9C8 9 6.500 7.500 7 6c.7-2 4.200-1.500 5 3 .8-4.500 4.300-5 5-3 .5 1.500-1 3-5 3" /></>,
+  fork: <path d="M7 4v5a2.500 2.500 0 005 0V4M9.500 4v16M17 20v-6.500h-2.500V8c0-2.500 1-4 2.500-4z" />,
+  bus: <><rect x="4.500" y="4" width="15" height="13.500" rx="3" /><path d="M4.500 11.500h15M8 17.500V20M16 17.500V20M8 14.500h.2M15.800 14.500h.2" /></>,
+  bag: <path d="M5.500 8.500h13l1 11.500h-15zM9 11V7.500a3 3 0 016 0V11" />,
+  dots: <><circle cx="12" cy="12" r="8.500" /><path d="M8 12h.1M12 12h.1M16 12h.1" /></>,
   external: <path d="M10 5.500H6.500a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2V14M13.500 4.500h6v6M19.500 4.500L11 13" />,
   close: <path d="M7 7l10 10M17 7L7 17" />,
   clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
@@ -49,6 +53,13 @@ export const CATEGORY_ICONS: [key: IconName, label: string][] = [
   ['star', 'Zvijezda'], ['heart', 'Srce'], ['home', 'Kuća'], ['plane', 'Avion'], ['cart', 'Kolica'],
   ['note', 'Nota'], ['cap', 'Studentska kapa'], ['case', 'Aktovka'], ['book', 'Knjiga'],
   ['ticket', 'Ulaznica'], ['dumbbell', 'Uteg'], ['cake', 'Torta'], ['cross', 'Križ'],
+]
+
+/** Ikone za kategorije novca. */
+export const MONEY_ICONS: [key: IconName, label: string][] = [
+  ['cart', 'Kolica'], ['fork', 'Pribor'], ['home', 'Kuća'], ['bus', 'Autobus'], ['cap', 'Studentska kapa'], ['bag', 'Torba'],
+  ['cross', 'Križ'], ['case', 'Aktovka'], ['gift', 'Dar'], ['ticket', 'Ulaznica'], ['book', 'Knjiga'], ['plane', 'Avion'],
+  ['dumbbell', 'Uteg'], ['heart', 'Srce'], ['note', 'Nota'], ['dots', 'Tri točke'],
 ]
 
 const isIconName = (name: string): name is IconName => Object.hasOwn(ICONS, name)

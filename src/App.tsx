@@ -5,6 +5,7 @@ import { YearScreen } from './features/calendar/YearScreen'
 import { DayScreen } from './features/day/DayScreen'
 import { LibraryScreen } from './features/library/LibraryScreen'
 import { MoodScreen } from './features/selfcare/MoodScreen'
+import { MoneyScreen } from './features/money/MoneyScreen'
 import { SelfCareScreen } from './features/selfcare/SelfCareScreen'
 import { SettingsScreen } from './features/settings/SettingsScreen'
 import { StudyScreen } from './features/study/StudyScreen'
@@ -12,7 +13,6 @@ import { WeekScreen } from './features/week/WeekScreen'
 import { WishesScreen } from './features/wishes/WishesScreen'
 import { Button } from './ui/Button'
 import { Sidebar } from './ui/Sidebar'
-import { SoonScreen } from './ui/SoonScreen'
 import { Toaster } from './ui/toast'
 import { UpdatePrompt } from './ui/UpdatePrompt'
 
@@ -56,7 +56,7 @@ const router = createHashRouter([
       { path: '/raspolozenje/:month?', element: <MoodScreen /> },
       { path: '/knjiznica/:id?', element: <LibraryScreen /> },
       { path: '/zelje/:id?', element: <WishesScreen /> },
-      { path: '/novac/:month?', element: <SoonScreen title="Novac" icon="wallet" text="Troškovi i prihodi po mjesecima." /> },
+      { path: '/novac/:month?', element: <MoneyScreen /> },
       { path: '/postavke', element: <SettingsScreen /> },
       { path: '*', element: <Navigate to="/dan" replace /> },
     ],

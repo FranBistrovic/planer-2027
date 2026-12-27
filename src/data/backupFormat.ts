@@ -4,7 +4,7 @@ import { addDays } from '../domain/dates'
 import { MAX_STEPS } from '../domain/steps'
 import { isWebUrl } from '../domain/wishes'
 import type { PlannerDb } from './db'
-import { shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
+import { defaultMoneyCategories, shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
 import type { Book, Category, Timestamp } from './types'
 
 /** Sve tablice osim stanja prije uvoza, koje ostaje samo na uređaju. */
@@ -57,6 +57,11 @@ const VERSIONS: { version: number; tables: TableName[]; upgrade?: (data: TableDa
     upgrade: (data) => { data.books = (data.books as Book[]).map(shelved) },
   },
   { version: 6, tables: ['wishes', 'wishImages'] },
+  {
+    version: 7,
+    tables: ['moneyEntries', 'moneyCategories'],
+    upgrade: (data) => { data.moneyCategories = defaultMoneyCategories(Date.now()) },
+  },
 ]
 export const BACKUP_VERSION = VERSIONS.at(-1)!.version
 
@@ -70,6 +75,7 @@ const amount = z.number().nonnegative()
 const text = z.string()
 const shade = z.literal([1, 2, 3, 4, 5, 6])
 const part = z.enum(['morning', 'noon', 'afternoon', 'evening'])
+const moneyKind = z.enum(['expense', 'income'])
 const stamps = { createdAt: timestamp, updatedAt: timestamp }
 
 const bytes = z.string().transform((value, context) => {
@@ -118,6 +124,10 @@ const RECORDS = {
     priceCents: z.int().min(0).optional(), shade, fulfilledDate: date.optional(), ...stamps,
   }),
   wishImages: record({ wishId: id, data: bytes, mime: text, updatedAt: timestamp }),
+  moneyEntries: record({
+    id, kind: moneyKind, amountCents: z.int().min(1), date, categoryId: id, note: text.optional(), ...stamps,
+  }),
+  moneyCategories: record({ id, name: text, kind: moneyKind, icon: text, shade, order: z.number(), updatedAt: timestamp }),
   medications: record({ id, name: text, note: text.optional(), ...stamps }),
   medicationPlans: record({
     medicationId: id, from: date, state: z.enum(['active', 'paused', 'archived']), kind: z.enum(['scheduled', 'asNeeded']),

@@ -1,8 +1,8 @@
 import { Dexie, type Table } from 'dexie'
-import { defaultCategories, defaultGoals, defaultSettings, shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
+import { defaultCategories, defaultGoals, defaultMoneyCategories, defaultSettings, shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
 import type {
-  Book, BookPages, Category, Cover, DayNote, Drink, Goals, ImportBackup, Medication, MedicationIntake, MedicationPlan, Mood, PlannerEvent, Settings, Sleep, Steps,
-  Task, Wish, WishImage, Workout,
+  Book, BookPages, Category, Cover, DayNote, Drink, Goals, ImportBackup, Medication, MedicationIntake, MedicationPlan, MoneyCategory, MoneyEntry, Mood, PlannerEvent, Settings,
+  Sleep, Steps, Task, Wish, WishImage, Workout,
 } from './types'
 
 /**
@@ -28,6 +28,8 @@ export class PlannerDb extends Dexie {
   declare goals: Table<Goals, string>
   declare wishes: Table<Wish, string>
   declare wishImages: Table<WishImage, string>
+  declare moneyEntries: Table<MoneyEntry, string>
+  declare moneyCategories: Table<MoneyCategory, string>
   declare settings: Table<Settings, string>
   declare importBackup: Table<ImportBackup, string>
 
@@ -77,10 +79,17 @@ export class PlannerDb extends Dexie {
       wishes: 'id',
       wishImages: 'wishId',
     })
+    this.version(7).stores({
+      moneyEntries: 'id, date, categoryId',
+      moneyCategories: 'id',
+    }).upgrade(async (tx) => {
+      await tx.table('moneyCategories').bulkAdd(defaultMoneyCategories(Date.now()))
+    })
     // Samo pri stvaranju baze, u istoj transakciji.
     this.on('populate', (tx) => {
       const now = Date.now()
       tx.table('categories').bulkAdd(defaultCategories(now))
+      tx.table('moneyCategories').bulkAdd(defaultMoneyCategories(now))
       tx.table('settings').add(defaultSettings(now))
       tx.table('goals').add(defaultGoals(now))
     })

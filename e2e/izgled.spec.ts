@@ -37,7 +37,7 @@ for (const [part, screens] of [EMPTY.slice(0, 5), EMPTY.slice(5)].entries()) {
       await page.goto(hash)
       await expect(heading(page)).toHaveText(title)
       // Sadržaj ovih ekrana dolazi iz baze nakon naslova.
-      const content = { Tjedan: '.week-grid', Raspoloženje: '.mood-day', Knjižnica: '.empty-shelf', Želje: '.empty-wishes' }[name as string]
+      const content = { Tjedan: '.week-grid', Raspoloženje: '.mood-day', Knjižnica: '.empty-shelf', Želje: '.empty-wishes', Novac: '.money-purse' }[name as string]
       if (content) await expect(page.locator(content).first()).toBeVisible()
       await look(page, info, name)
     }
@@ -252,6 +252,36 @@ test('popunjene Želje, želja i dijalozi', ALL, async ({ page }, info) => {
   await look(page, info, 'Zelje-jedan-dio')
 })
 
+test('popunjen Novac i dijalozi', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  await page.goto('#/novac')
+  await expect(region(page, 'Unosi').getByRole('button').first()).toBeVisible()
+  await look(page, info, 'Novac-popunjen')
+  await page.getByRole('button', { name: 'Dodaj trošak' }).click()
+  await dialog(page).getByRole('radio', { name: 'Izlasci' }).check()
+  await look(page, info, 'dijalog-trošak', { dialog: true })
+  await closeDialog(page)
+  await page.getByRole('button', { name: 'Kategorije' }).click()
+  await look(page, info, 'dijalog-kategorije-novca', { dialog: true })
+  await dialog(page).getByRole('button', { name: 'Uredi kategoriju: Hrana' }).click()
+  await look(page, info, 'dijalog-kategorija-novca', { dialog: true })
+  await dialog(page).getByRole('button', { name: 'Obriši' }).click()
+  await expect(dialog(page)).toContainText('Zamjenska kategorija')
+  await look(page, info, 'dijalog-zamjena', { dialog: true })
+  await closeDialog(page)
+  await page.goto('#/novac/2026-12')
+  await expect(region(page, 'Pregled mjeseca')).toContainText('više nego što je primljeno')
+  await look(page, info, 'Novac-minus')
+  await page.goto('#/novac/2027-02')
+  await expect(page.getByText('Mjesec još nema unosa')).toBeVisible()
+  await look(page, info, 'Novac-prazan-mjesec')
+  // Najveći iznosi ostaju u jednom retku i unutar kartice.
+  await put(page, { moneyEntries: [{ id: 'v', kind: 'expense', category: 'Stan i računi', amountCents: 1_000_000_000, date: '2027-02-01' }] })
+  await expect(region(page, 'Pregled mjeseca')).toContainText('−10.000.000,00 €')
+  expect(await page.locator('.money dd').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([])
+  await look(page, info, 'Novac-najveći')
+})
+
 test('Postavke: lijekovi i kopija', ALL, async ({ page }, info) => {
   // Bez dijeljenja, kao na laptopu.
   await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
@@ -368,7 +398,7 @@ test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', {
     ['Mjesec', '#/mjesec/2027-08', '.month-item'], ['Godina', '#/godina/2027', '.year-day'],
     ['Tjedan', '#/tjedan/2027-01-11', '.week-block'], ['Raspoloženje', '#/raspolozenje/2027-01', '.mood-face'], ['Faks', '#/faks', 'main li'],
     ['Knjižnica', '#/knjiznica', '.shelf'], ['Knjiga', '#/knjiznica/k4', '.quote'],
-    ['Želje', '#/zelje', '.wish-photo'], ['Želja', '#/zelje/z4', '.wish-photo'],
+    ['Želje', '#/zelje', '.wish-photo'], ['Želja', '#/zelje/z4', '.wish-photo'], ['Novac', '#/novac', '.money-entries button'],
   ]) {
     await page.goto(hash)
     await expect(page.locator(ready).first()).toBeAttached()

@@ -1,0 +1,208 @@
+@layer components {
+  .money {
+    display: grid;
+    grid-template: "overview overview" "spending entries" / minmax(0, 5fr) minmax(0, 6fr);
+    align-items: start;
+    gap: 14px;
+  }
+
+  .money-overview {
+    grid-area: overview;
+    padding: 12px 20px 20px;
+  }
+
+  .money-spending {
+    grid-area: spending;
+    padding: 10px 16px;
+  }
+
+  .money-entries {
+    grid-area: entries;
+    padding: 10px 16px 6px;
+  }
+
+  .money-totals {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 12px 20px;
+  }
+
+  .money-totals dt {
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .money-totals dd {
+    font-size: 21px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.01em;
+    white-space: nowrap;
+  }
+
+  .money-totals > :first-child dd {
+    font-size: 40px;
+    line-height: 1.15;
+    letter-spacing: -.03em;
+  }
+
+  .money-totals dd.is-long {
+    font-size: 16px;
+  }
+
+  .money-totals > :first-child dd.is-long {
+    font-size: 28px;
+  }
+
+  .money-row {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 11px;
+    padding-inline: 2px;
+  }
+
+  .money-share {
+    grid-column: 2 / -1;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 4px;
+  }
+
+  .money-share > span {
+    flex: 1;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--active);
+  }
+
+  .money-share i {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    box-shadow: var(--hairline);
+  }
+
+  .money-share small {
+    min-width: 36px;
+    color: var(--muted);
+    font-size: 13.5px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .money-amount {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1.5px solid var(--field);
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: -.02em;
+  }
+
+  .money-amount:focus-within {
+    border-color: var(--ring);
+    box-shadow: 0 1px 0 var(--ring);
+  }
+
+  .money-amount > span {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .money-amount input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 56px;
+    outline: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .money-amount input::placeholder {
+    color: var(--muted);
+    font-weight: 450;
+    opacity: 1;
+  }
+
+  .money-tiles {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .money-tiles label {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-height: 78px;
+    padding: 9px 3px 7px;
+    border-radius: var(--r-nav);
+    box-shadow: var(--hairline);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.15;
+    text-align: center;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .money-tiles input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    appearance: none;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .money-tiles label:has(:checked) {
+    background: var(--active);
+    box-shadow: inset 0 0 0 2px var(--accent);
+    font-weight: 600;
+  }
+
+  .money-tiles label:has(:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (orientation: portrait) and (max-width: 790px) {
+    .money {
+      gap: 12px;
+    }
+
+    .money-spending, .money-entries {
+      padding-inline: 12px;
+    }
+
+    .money-totals dd {
+      font-size: 19px;
+    }
+
+    .money-totals > :first-child dd {
+      font-size: 35px;
+    }
+  }
+
+  @media (orientation: landscape) {
+    .money {
+      grid-template: "overview entries" "spending entries" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .money-totals {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .money-totals > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+}

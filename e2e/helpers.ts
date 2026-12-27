@@ -33,7 +33,7 @@ export const layoutProblems = (page: Page) =>
   }))
 
 type Row = Record<string, unknown>
-/** Zapisi po tablicama. `category` je naziv početne kategorije, a ID i vremena dodaju se sami. Slika je base64. */
+/** Zapisi po tablicama. `category` je naziv početne kategorije (za novac one iste vrste), a ID i vremena dodaju se sami. Slika je base64. */
 export type Data = Record<string, Row[]>
 
 /** Upisuje zapise izravno u otvorenu bazu, pa osvježi stranicu. */
@@ -41,14 +41,17 @@ export async function put(page: Page, data: Data) {
   await page.evaluate((data) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open('planer-2027')
     open.onsuccess = () => {
-      const tx = open.result.transaction([...new Set(['categories', ...Object.keys(data)])], 'readwrite')
+      const tx = open.result.transaction([...new Set(['categories', 'moneyCategories', ...Object.keys(data)])], 'readwrite')
       const all = tx.objectStore('categories').getAll()
-      all.onsuccess = () => {
+      const money = tx.objectStore('moneyCategories').getAll()
+      money.onsuccess = () => {
         for (const [table, rows] of Object.entries(data)) {
           const store = tx.objectStore(table)
           rows.forEach(({ category, ...row }, i) => store.put({
             ...(store.keyPath === 'id' && { id: `${table}${i}`, createdAt: i }),
-            ...(category !== undefined && { categoryId: all.result.find((c) => c.name === category).id }),
+            ...(category !== undefined && {
+              categoryId: (table === 'moneyEntries' ? money.result.filter((c) => c.kind === row.kind) : all.result).find((c) => c.name === category).id,
+            }),
             ...(table === 'events' && { excludedDates: [] }),
             updatedAt: 1,
             ...row,

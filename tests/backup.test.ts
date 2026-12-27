@@ -7,6 +7,7 @@ import { addCategory, listCategories } from '../src/data/categories'
 import { db } from '../src/data/db'
 import { addDrink } from '../src/data/drinks'
 import { markDose, recordAsNeeded, saveMedication, setMedicationState } from '../src/data/medications'
+import { addMoneyCategory, saveEntry } from '../src/data/money'
 import { setMood, setMoodText } from '../src/data/moods'
 import { saveSteps } from '../src/data/steps'
 import { pendingNote, saveNote } from '../src/data/notes'
@@ -71,6 +72,11 @@ async function fillAll() {
   await saveWish(undefined, {
     kind: 'thing', title: 'Sve čćđšž', note: 'prvi\ndrugi', url: 'https://example.com/a?b=c', priceCents: 123_456, shade: 6, fulfilledDate: DAY,
   }, { data: image.slice(0, 50_001).buffer, mime: 'image/jpeg' })
+  await addMoneyCategory('expense', { name: 'Vlastita čćđšž', icon: 'heart', shade: 2 })
+  for (const kind of ['expense', 'income'] as const) {
+    const category = (await db.moneyCategories.toArray()).filter((c) => c.kind === kind).at(-1)!
+    await saveEntry(undefined, { kind, amountCents: 123_456, date: DAY, categoryId: category.id, note: kind === 'income' ? 'prvi "redak"' : undefined })
+  }
   const scheduled = await saveMedication({
     name: 'Lijek A', note: 'uz doručak', kind: 'scheduled', amount: '1 tableta',
     slots: [{ part: 'morning', time: '08:00' }, { part: 'evening' }], days: [0, 3], start: '2026-12-01', end: '2027-12-31',
@@ -201,6 +207,10 @@ describe('neispravna datoteka', () => {
     ['nepoznat dio želja', (r) => { r.data.wishes[0].kind = 'x' }],
     ['necijela cijena', (r) => { r.data.wishes[0].priceCents = 1.5 }],
     ['poveznica koja nije web-adresa', (r) => { r.data.wishes[0].url = 'javascript:alert(1)' }],
+    ['nepoznata vrsta unosa', (r) => { r.data.moneyEntries[0].kind = 'x' }],
+    ['necijeli iznos', (r) => { r.data.moneyEntries[0].amountCents = 0.5 }],
+    ['iznos nula', (r) => { r.data.moneyEntries[0].amountCents = 0 }],
+    ['kategorija novca bez naziva', (r) => { delete r.data.moneyCategories[0].name }],
     ['dvostruki ključ', (r) => { r.data.drinks.push(r.data.drinks[0]) }],
     ['dvostruki složeni ključ', (r) => { r.data.medicationPlans.push(r.data.medicationPlans[0]) }],
     ['bez postavki', (r) => { r.data.settings = [] }],
@@ -259,7 +269,7 @@ describe('stanje prije uvoza', () => {
     const { settings: [settings], categories } = await dump()
     // Prije sheme 4 kategorija Faks nije imala oznaku.
     const unmarked = categories.map((c) => { const { isStudy: _, ...rest } = c as Record<string, unknown>; return rest })
-    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals', 'bookPages', 'wishes', 'wishImages']
+    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals', 'bookPages', 'wishes', 'wishImages', 'moneyEntries', 'moneyCategories']
     const data = Object.fromEntries(BACKUP_TABLES.filter((t) => !newer.includes(t)).map((t) => [t, []])) as TableData
     Object.assign(data, {
       settings: [{ ...settings, sleepGoalMin: 450, waterGoalMl: 1800 }], categories: unmarked, dayNotes: [{ date: DAY, text: 'staro', updatedAt: 1 }],
@@ -271,7 +281,8 @@ describe('stanje prije uvoza', () => {
       ...data,
       categories,
       settings: [settings],
-      medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], wishImages: [],
+      medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], wishImages: [], moneyEntries: [],
+      moneyCategories: expect.objectContaining({ length: 12 }),
       goals: [{ from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: expect.any(Number) }],
     })
   })
@@ -293,7 +304,7 @@ describe('stanje prije uvoza', () => {
   })
 })
 
-it.each([1, 2, 3, 4, 5])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
+it.each([1, 2, 3, 4, 5, 6])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
   // Doslovne datoteke objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
   const stamp = { createdAt: 1, updatedAt: 1 }
   const data = {
@@ -323,16 +334,26 @@ it.each([1, 2, 3, 4, 5])('kopija sheme %i uvozi se bez gubitka', async (schemaVe
   if (schemaVersion >= 4) Object.assign(data, { categories: [...own, marked] })
   const books = [{ id: 'b', title: 'b', status: 'reading', totalPages: 90, coverShade: 1, quotes: ['c'], ...stamp }]
   if (schemaVersion >= 5) Object.assign(data, { books, bookPages: [{ id: 'p', bookId: 'b', date: DAY, pages: 40, ...stamp }] })
+  if (schemaVersion >= 6) {
+    Object.assign(data, {
+      wishes: [{ id: 'z', kind: 'thing', title: 'z', url: 'https://example.com/', priceCents: 1250, shade: 3, ...stamp }],
+      wishImages: [{ wishId: 'z', data: 'BAU=', mime: 'image/jpeg', updatedAt: 1 }],
+    })
+  }
   await fillAll()
   await importBackup(parsed(JSON.stringify({ app: 'planer-2027', schemaVersion, exportedAt: 1, data })))
-  const { categories, ...rest } = await dump()
+  const { categories, moneyCategories, ...rest } = await dump()
+  // Samo početne kategorije novca, kao i pri migraciji baze.
+  expect(moneyCategories).toHaveLength(12)
+  expect(moneyCategories).not.toContainEqual(expect.objectContaining({ name: 'Vlastita čćđšž' }))
   // Bez kategorije Faks stvara se nova, kao i pri migraciji baze.
   expect(categories.filter((c) => !('isStudy' in c))).toEqual(own)
   expect(categories.filter((c) => 'isStudy' in c)).toMatchObject([{ name: 'Faks', order: 1, isStudy: true }])
   const { categories: _, ...others } = data
   expect(rest).toEqual({
-    medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], wishImages: [],
+    medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], moneyEntries: [],
     ...others,
+    wishImages: schemaVersion >= 6 ? [{ wishId: 'z', data: new Uint8Array([4, 5]).buffer, mime: 'image/jpeg', updatedAt: 1 }] : [],
     // Prije sheme 5 sve su knjige bile na polici.
     books: schemaVersion >= 5 ? books : [{ ...data.books[0], status: 'read' }],
     covers: [{ ...data.covers[0], data: new Uint8Array([1, 2, 3]).buffer }],
