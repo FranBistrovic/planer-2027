@@ -19,6 +19,7 @@
   --active: rgb(107 70 184 / .13);
   --shade: rgb(60 36 116 / .13);
   --ring: #4A2F86;
+  --holiday: #5B38A6;
   --field: color-mix(in srgb, var(--ink) 50%, var(--solid));
 
   /* 6 nijansi kategorija (--nN) i boja ikone na njima (--gN) */
@@ -161,6 +162,7 @@
     --active: rgb(183 156 240 / .17);
     --shade: rgb(6 3 14 / .36);
     --ring: #D8CAF2;
+    --holiday: #C9B5F5;
     --water-top: #B79CF0;
     --n1: #56399A;
     --n2: #6B46B8;
@@ -220,6 +222,7 @@
   --active: rgb(183 156 240 / .17);
   --shade: rgb(6 3 14 / .36);
   --ring: #D8CAF2;
+  --holiday: #C9B5F5;
   --water-top: #B79CF0;
   --n1: #56399A;
   --n2: #6B46B8;

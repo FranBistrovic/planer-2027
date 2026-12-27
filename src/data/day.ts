@@ -3,7 +3,7 @@ import { goalsOn } from '../domain/orchard'
 import { listCategories } from './categories'
 import { db } from './db'
 import { listDrinks } from './drinks'
-import { listEventsForDay } from './events'
+import { listEventsForDay, listTrained } from './events'
 import { useLive } from './live'
 import { loadDayMedications } from './medications'
 import { listTasksForDay } from './tasks'
@@ -26,6 +26,7 @@ async function loadDay(date: DateStr, today: DateStr) {
     db.moods.get(date),
     db.goals.toArray(),
   ])
+  const trained = await listTrained(events.map((o) => o.event.id))
   return {
     date,
     today,
@@ -34,6 +35,8 @@ async function loadDay(date: DateStr, today: DateStr) {
     categories,
     tasks,
     events,
+    /** Pojavljivanja za koja je trening već zapisan. */
+    trained,
     sleep,
     drinks,
     workouts,

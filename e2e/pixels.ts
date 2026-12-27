@@ -11,6 +11,9 @@ const luminance = ([r, g, b]: Rgb) => 0.2126 * LINEAR[r] + 0.7152 * LINEAR[g] + 
 
 const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 
+/** Traženi kontrast običnog teksta. */
+const ENOUGH = 4.5
+
 /** Najmanji kontrast svakog teksta prema stvarno iscrtanoj pozadini ispod njega. */
 export async function textContrasts(page: Page) {
   const texts = await page.evaluate(() => {
@@ -26,26 +29,53 @@ export async function textContrasts(page: Page) {
       canvas.fillStyle = getComputedStyle(element).color
       canvas.fillRect(0, 0, 1, 1)
       const [r, g, b] = canvas.getImageData(0, 0, 1, 1).data
+      // Odrezani dio teksta ne vidi se, pa se ne mjeri ono što stoji na njegovu mjestu.
+      const clips: DOMRect[] = []
+      for (let e: Element | null = element; e; e = e.parentElement) {
+        if (getComputedStyle(e).overflowX === 'hidden') clips.push(e.getBoundingClientRect())
+      }
       for (const box of range.getClientRects()) {
-        found.push({ text: node.textContent!.trim(), rgb: [r, g, b], x: box.x, y: box.y, w: box.width, h: box.height })
+        const x = Math.max(box.left, ...clips.map((c) => c.left))
+        const y = Math.max(box.top, ...clips.map((c) => c.top))
+        const w = Math.min(box.right, ...clips.map((c) => c.right)) - x
+        const h = Math.min(box.bottom, ...clips.map((c) => c.bottom)) - y
+        if (w > 0 && h > 0) found.push({ text: node.textContent!.trim(), rgb: [r, g, b], x, y, w, h })
       }
     }
     return found
   })
-  const style = await page.addStyleTag({ content: '* { color: transparent !important; transition: none !important }' })
-  const png = PNG.sync.read(await page.screenshot({ scale: 'css' }))
-  await style.evaluate((e) => (e as Element).remove())
+  const inColor = async (color: string) => {
+    const style = await page.addStyleTag({ content: `* { color: ${color} !important; transition: none !important }` })
+    const png = PNG.sync.read(await page.screenshot({ scale: 'css' }))
+    await style.evaluate((e) => (e as Element).remove())
+    return png
+  }
+  const png = await inColor('transparent')
 
-  return texts.map(({ text, rgb, x, y, w, h }) => {
+  /** Najmanji kontrast na pikselima pravokutnika koji prolaze `counts`. */
+  const worstOf = ({ rgb, x, y, w, h }: (typeof texts)[number], counts: (i: number) => boolean) => {
     const ink = luminance(rgb)
     let worst = Infinity
     for (let py = Math.max(0, Math.ceil(y)); py < Math.min(png.height, y + h); py++) {
       for (let px = Math.max(0, Math.ceil(x)); px < Math.min(png.width, x + w); px++) {
         const i = (py * png.width + px) * 4
-        worst = Math.min(worst, contrast(ink, luminance([png.data[i], png.data[i + 1], png.data[i + 2]])))
+        if (counts(i)) worst = Math.min(worst, contrast(ink, luminance([png.data[i], png.data[i + 1], png.data[i + 2]])))
       }
     }
-    return { text, worst }
+    return worst
+  }
+  const whole = texts.map((t) => worstOf(t, () => true))
+  if (whole.every((worst) => worst >= ENOUGH)) return texts.map(({ text }, k) => ({ text, worst: whole[k] }))
+
+  // Uglovi pravokutnika oko broja u krugu nisu ispod slova, pa se sporni tekst mjeri samo
+  // ondje gdje slova stvarno jesu: gdje se crni i bijeli tekst razlikuju, kakva god bila pozadina.
+  const black = await inColor('black')
+  const white = await inColor('white')
+  const isInk = (i: number) => Math.abs(white.data[i] - black.data[i]) > 48
+  return texts.map((t, k) => {
+    const worst = whole[k] >= ENOUGH ? whole[k] : worstOf(t, isInk)
+    // Bez ijednog nađenog slova vrijedi cijeli pravokutnik.
+    return { text: t.text, worst: worst === Infinity ? whole[k] : worst }
   })
 }
 

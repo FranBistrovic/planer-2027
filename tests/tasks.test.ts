@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { PlannerEvent, Task } from '../src/data/types'
+import type { Task } from '../src/data/types'
 import { formatShort } from '../src/domain/dates'
 import { greeting } from '../src/domain/greeting'
-import { isOverdue, isShownOn, movedMessage, orderEntries } from '../src/domain/tasks'
+import type { Occurrence } from '../src/domain/recurrence'
+import { isOverdue, isShownOn, movedMessage, orderEntries, type Entry } from '../src/domain/tasks'
 import { assignColumns } from '../src/features/day/columns'
 
 let order = 0
@@ -10,6 +11,9 @@ const task = (title: string, date?: string, doneDate?: string): Task =>
   ({ id: title, title, categoryId: 'k', date, doneDate, createdAt: ++order, updatedAt: 1 })
 const titles = (tasks: Task[], date: string, today: string) => 
   orderEntries(tasks.filter((t) => isShownOn(t, date, today)), [], date).map((e) => e.id)
+
+/** Događaj u popisu nosi i datum pojavljivanja; ovdje je dovoljan naziv. */
+const ids = (entries: Entry[]) => entries.map((e) => (e.kind === 'event' ? e.occurrence.event.id : e.id))
 
 describe('obaveze na danu', () => {
   const tasks = [
@@ -41,8 +45,11 @@ describe('obaveze na danu', () => {
 
   describe('redoslijed u kategoriji', () => {
     const timed = (title: string, time: string, date = '2027-01-14', doneDate?: string): Task => ({ ...task(title, date, doneDate), time })
-    const event = (id: string, startTime?: string): PlannerEvent =>
-      ({ id, title: id, date: '2027-01-14', startTime, categoryId: 'k', excludedDates: [], updatedAt: 1 })
+    const event = (id: string, startTime?: string): Occurrence => ({
+      event: { id, title: id, date: '2027-01-14', startTime, categoryId: 'k', excludedDates: [], updatedAt: 1 },
+      start: '2027-01-14',
+      end: '2027-01-14',
+    })
     const list = [
       task('bez vremena', '2027-01-14'),
       timed('u 14', '14:00'),
@@ -56,7 +63,7 @@ describe('obaveze na danu', () => {
     const events = [event('događaj u 20', '20:30'), event('cijeli dan'), event('događaj u 9', '09:00')]
 
     it('zaostale, događaji i obaveze s vremenom zajedno, bez vremena, gotove', () => {
-      expect(orderEntries(list, events, '2027-01-14').map((e) => e.id)).toEqual([
+      expect(ids(orderEntries(list, events, '2027-01-14'))).toEqual([
         'zaostala starija', 'zaostala u 7', 'zaostala u 18',
         'događaj u 9', 'u 9:05', 'u 14', 'događaj u 20',
         'cijeli dan', 'bez vremena', 'bez datuma',
@@ -66,14 +73,14 @@ describe('obaveze na danu', () => {
 
     it('na prošlom danu njegove obaveze i dalje idu po vremenu', () => {
       const own = [task('bez', '2027-01-13'), timed('u 18', '18:00', '2027-01-13'), timed('u 7', '07:00', '2027-01-13')]
-      expect(orderEntries(own, [event('u podne', '12:00')], '2027-01-13').map((e) => e.id)).toEqual(['u 7', 'u podne', 'u 18', 'bez'])
+      expect(ids(orderEntries(own, [event('u podne', '12:00')], '2027-01-13'))).toEqual(['u 7', 'u podne', 'u 18', 'bez'])
     })
 
     it('kvačica premješta tek kad to dopusti `isDone`', () => {
       const ticked = list.map((t) => (t.id === 'u 9:05' ? { ...t, doneDate: '2027-01-14' } : t))
-      const before = orderEntries(list, events, '2027-01-14').map((e) => e.id)
-      expect(orderEntries(ticked, events, '2027-01-14', (t) => t.id !== 'u 9:05' && !!t.doneDate).map((e) => e.id)).toEqual(before)
-      expect(orderEntries(ticked, events, '2027-01-14').map((e) => e.id).slice(-2)).toEqual(['gotova u 8', 'u 9:05'])
+      const before = ids(orderEntries(list, events, '2027-01-14'))
+      expect(ids(orderEntries(ticked, events, '2027-01-14', (t) => t.id !== 'u 9:05' && !!t.doneDate))).toEqual(before)
+      expect(ids(orderEntries(ticked, events, '2027-01-14')).slice(-2)).toEqual(['gotova u 8', 'u 9:05'])
     })
   })
 

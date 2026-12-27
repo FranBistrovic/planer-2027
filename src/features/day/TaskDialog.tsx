@@ -7,23 +7,24 @@ import { DialogActions } from '../../ui/DialogActions'
 import { Field, inputClass, NOT_BLANK } from '../../ui/Field'
 
 interface Props {
-  task: Task | undefined
+  /** Postojeća obaveza ili početni podaci za novu. */
+  task: Task | TaskFields | undefined
   categories: Category[]
   onClose: () => void
   /** Vraća je li spremljeno; dijalog se zatvara tek tada. */
   onSave: (changes: TaskFields) => Promise<boolean>
-  onDelete: () => Promise<boolean>
+  onDelete: (task: Task) => Promise<boolean>
 }
 
 export function TaskDialog({ task, ...props }: Props) {
   return (
-    <Dialog open={!!task} title="Obaveza" onClose={props.onClose}>
+    <Dialog open={!!task} title={task && !('id' in task) ? 'Nova obaveza' : 'Obaveza'} onClose={props.onClose}>
       {task && <TaskForm task={task} {...props} />}
     </Dialog>
   )
 }
 
-function TaskForm({ task, categories, onClose, onSave, onDelete }: Props & { task: Task }) {
+function TaskForm({ task, categories, onClose, onSave, onDelete }: Props & { task: Task | TaskFields }) {
   const [title, setTitle] = useState(task.title)
   const [categoryId, setCategoryId] = useState(task.categoryId)
   const [date, setDate] = useState(task.date ?? '')
@@ -81,7 +82,7 @@ function TaskForm({ task, categories, onClose, onSave, onDelete }: Props & { tas
         submit="Spremi"
         onCancel={onClose}
         undoable
-        onDelete={async () => { if (await onDelete()) onClose() }}
+        onDelete={'id' in task ? async () => { if (await onDelete(task)) onClose() } : undefined}
       />
     </form>
   )

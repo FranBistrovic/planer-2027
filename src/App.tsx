@@ -6,6 +6,7 @@ import { DayScreen } from './features/day/DayScreen'
 import { LibraryScreen } from './features/library/LibraryScreen'
 import { SelfCareScreen } from './features/selfcare/SelfCareScreen'
 import { SettingsScreen } from './features/settings/SettingsScreen'
+import { StudyScreen } from './features/study/StudyScreen'
 import { WeekScreen } from './features/week/WeekScreen'
 import { Button } from './ui/Button'
 import { Sidebar } from './ui/Sidebar'
@@ -48,7 +49,7 @@ const router = createHashRouter([
       { path: '/tjedan/:monday?', element: <WeekScreen /> },
       { path: '/mjesec/:month?', element: <MonthScreen /> },
       { path: '/godina/:year?', element: <YearScreen /> },
-      { path: '/faks', element: <SoonScreen title="Faks" icon="cap" text="Obaveze i rokovi za faks na jednom mjestu." /> },
+      { path: '/faks', element: <StudyScreen /> },
       { path: '/self-care/:date?', element: <SelfCareScreen /> },
       { path: '/knjiznica/:id?', element: <LibraryScreen /> },
       { path: '/zelje/:id?', element: <SoonScreen title="Želje" icon="star" text="Putovanja i stvari koje želiš, sa slikama i cijenom." /> },

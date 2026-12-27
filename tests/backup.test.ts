@@ -241,16 +241,19 @@ describe('stanje prije uvoza', () => {
 
   it('stanje spremljeno u starijoj shemi dobiva nove tablice', async () => {
     const { settings: [settings], categories } = await dump()
+    // Prije sheme 4 kategorija Faks nije imala oznaku.
+    const unmarked = categories.map((c) => { const { isStudy: _, ...rest } = c as Record<string, unknown>; return rest })
     const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals']
     const data = Object.fromEntries(BACKUP_TABLES.filter((t) => !newer.includes(t)).map((t) => [t, []])) as TableData
     Object.assign(data, {
-      settings: [{ ...settings, sleepGoalMin: 450, waterGoalMl: 1800 }], categories, dayNotes: [{ date: DAY, text: 'staro', updatedAt: 1 }],
+      settings: [{ ...settings, sleepGoalMin: 450, waterGoalMl: 1800 }], categories: unmarked, dayNotes: [{ date: DAY, text: 'staro', updatedAt: 1 }],
     })
     await fillAll()
     await db.importBackup.put({ id: 'importBackup', createdAt: 1, schemaVersion: 1, data: data as Record<string, unknown[]>, updatedAt: 1 })
     await restoreBeforeImport()
     expect(await dump()).toEqual({
       ...data,
+      categories,
       settings: [settings],
       medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [],
       goals: [{ from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: expect.any(Number) }],
@@ -274,7 +277,7 @@ describe('stanje prije uvoza', () => {
   })
 })
 
-it.each([1, 2])('kopija sheme %i uvozi se bez gubitka, a ciljevi prelaze u goals', async (schemaVersion) => {
+it.each([1, 2, 3])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
   // Doslovne datoteke objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
   const stamp = { createdAt: 1, updatedAt: 1 }
   const data = {
@@ -295,15 +298,23 @@ it.each([1, 2])('kopija sheme %i uvozi se bez gubitka, a ciljevi prelaze u goals
     medicationIntakes: [{ id: 'i', medicationId: 'm', date: DAY, part: 'morning', time: '08:00', ...stamp }],
   }
   if (schemaVersion >= 2) Object.assign(data, medications)
+  const { sleepGoalMin, waterGoalMl, ...settings } = data.settings[0]
+  const goals = [{ from: '0001-01-01', sleepGoalMin, waterGoalMl, stepGoal: 10_000, updatedAt: 1 }]
+  const selfCare = { steps: [{ date: DAY, count: 9000, updatedAt: 1 }], moods: [{ date: DAY, score: 4, text: 'r', updatedAt: 1 }] }
+  if (schemaVersion >= 3) Object.assign(data, selfCare, { goals, settings: [settings] })
   await fillAll()
   await importBackup(parsed(JSON.stringify({ app: 'planer-2027', schemaVersion, exportedAt: 1, data })))
-  expect(await dump()).toEqual({
-    medications: [], medicationPlans: [], medicationIntakes: [],
-    ...data,
+  const { categories, ...rest } = await dump()
+  // Bez kategorije Faks stvara se nova, kao i pri migraciji baze.
+  expect(categories.filter((c) => !('isStudy' in c))).toEqual(data.categories)
+  expect(categories.filter((c) => 'isStudy' in c)).toMatchObject([{ name: 'Faks', order: 1, isStudy: true }])
+  const { categories: _, ...others } = data
+  expect(rest).toEqual({
+    medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [],
+    ...others,
     covers: [{ ...data.covers[0], data: new Uint8Array([1, 2, 3]).buffer }],
-    settings: [{ id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 }],
-    steps: [], moods: [],
-    goals: [{ from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 }],
+    settings: [settings],
+    goals,
   })
 })
 

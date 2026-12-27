@@ -24,6 +24,14 @@ export function Dialog({ open, title, onClose, children }: Props) {
     if (!open && dialog.open) dialog.close()
   }, [open])
 
+  // Novi korak istog dijaloga ima drugi naslov, a dodirnuti gumb više ne postoji.
+  useEffect(() => {
+    const dialog = ref.current
+    const active = document.activeElement
+    // Safari dodirnuti gumb ne fokusira, nego fokus prebaci na sam dijalog.
+    if (dialog?.open && (active === dialog || !dialog.contains(active))) dialog.querySelector('h2')?.focus({ preventScroll: true })
+  }, [title])
+
   return (
     <dialog
       ref={ref}

@@ -2,6 +2,7 @@
 @import "./tokens.css";
 @import "./day.css";
 @import "./orchard.css";
+@import "./calendar.css";
 
 @font-face {
   font-family: "Onest";

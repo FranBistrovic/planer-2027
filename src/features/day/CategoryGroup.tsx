@@ -1,12 +1,16 @@
 import { useRef, type RefObject } from 'react'
-import type { Category, PlannerEvent, Shade, Task } from '../../data/types'
+import type { Category, Task } from '../../data/types'
 import { formatShort, type DateStr } from '../../domain/dates'
+import { frequencyName } from '../../domain/events'
+import type { Occurrence } from '../../domain/recurrence'
 import { isOverdue, type Entry } from '../../domain/tasks'
+import { Button } from '../../ui/Button'
 import { CategoryIcon } from '../../ui/CategoryIcon'
 import { Checkmark } from '../../ui/Checkmark'
 import { Icon } from '../../ui/icons'
 import { openPicker } from '../../ui/openPicker'
 import { useSlide } from '../../ui/useSlide'
+import type { EventTarget } from '../events/EventDialog'
 
 /** Nedovršen brzi unos. */
 export interface Draft {
@@ -20,19 +24,24 @@ interface Props {
   /** Obaveze i događaji redom kojim se prikazuju. */
   entries: Entry[]
   today: DateStr
+  /** Pojavljivanja za koja je trening već zapisan. */
+  trained: Set<string>
   /** `undefined` dok brzi unos nije otvoren. */
   draft: Draft | undefined
   onDraft: (draft: Draft | undefined) => void
   onAdd: (draft: Draft) => void
   onToggle: (task: Task) => void
   onEdit: (task: Task) => void
+  onEditEvent: (target: EventTarget) => void
+  onTrain: (occurrence: Occurrence) => void
 }
 
 export const EMPTY_DRAFT: Draft = { title: '', time: '' }
 
 const card = 'rounded-group bg-fill shadow-hairline'
 
-export function CategoryGroup({ category, tasks, entries, today, draft, onDraft, onAdd, onToggle, onEdit }: Props) {
+export function CategoryGroup({ tasks, draft, onDraft, onAdd, ...list }: Props) {
+  const { category, entries } = list
   const input = useRef<HTMLInputElement>(null)
   const open = tasks.filter((t) => !t.doneDate).length
   const addLabel = `Dodaj u ${category.name}`
@@ -81,24 +90,24 @@ export function CategoryGroup({ category, tasks, entries, today, draft, onDraft,
         </button>
       </div>
 
-      <EntryList entries={entries} shade={category.shade} today={today} onToggle={onToggle} onEdit={onEdit} />
+      <EntryList {...list} />
 
       {draft && <QuickAdd ref={input} category={category} draft={draft} onDraft={onDraft} onAdd={onAdd} onClose={close} />}
     </section>
   )
 }
 
-type ListProps = Pick<Props, 'entries' | 'today' | 'onToggle' | 'onEdit'> & { shade: Shade }
+type ListProps = Pick<Props, 'category' | 'entries' | 'today' | 'trained' | 'onToggle' | 'onEdit' | 'onEditEvent' | 'onTrain'>
 
-function EntryList({ entries, shade, today, onToggle, onEdit }: ListProps) {
+function EntryList({ entries, onToggle, onEdit, ...events }: ListProps) {
   const list = useSlide<HTMLUListElement>()
   return (
     <ul ref={list} className="relative">
       {entries.map((e) => (
         <li key={e.id} data-key={e.id} className="flex items-stretch">
           {e.kind === 'event'
-            ? <EventRow event={e.event} shade={shade} />
-            : <TaskRow task={e.task} today={today} onToggle={onToggle} onEdit={onEdit} />}
+            ? <EventRow occurrence={e.occurrence} done={events.trained.has(e.id)} {...events} />
+            : <TaskRow task={e.task} today={events.today} onToggle={onToggle} onEdit={onEdit} />}
         </li>
       ))}
     </ul>
@@ -107,19 +116,45 @@ function EntryList({ entries, shade, today, onToggle, onEdit }: ListProps) {
 
 const timeClass = 'min-w-11 flex-none text-[15px] font-semibold tabular-nums'
 
-function EventRow({ event, shade }: { event: PlannerEvent; shade: Shade }) {
+interface EventRowProps extends Pick<Props, 'category' | 'today' | 'onEditEvent' | 'onTrain'> {
+  occurrence: Occurrence
+  /** Trening za ovo pojavljivanje je zapisan. */
+  done: boolean
+}
+
+function EventRow({ occurrence, category, today, done, onEditEvent, onTrain }: EventRowProps) {
+  const { event, start, end } = occurrence
+  const details = [
+    end > start ? `${formatShort(start, today)} – ${formatShort(end, today)}` : event.endTime && `do ${event.endTime}`,
+    event.recurrence && `ponavlja se ${frequencyName(event)}`,
+    event.note,
+  ].filter(Boolean).join(', ')
   return (
     <>
       {/* Oznaka stoji u stupcu kvačica, da su sva vremena poravnata. */}
       <span className="grid w-11 flex-none place-items-center">
-        <span className="h-[26px] w-[3px] rounded-full" style={{ background: `var(--n${shade})` }} />
+        <span className="h-[26px] w-[3px] rounded-full" style={{ background: `var(--n${category.shade})` }} />
       </span>
-      <span className="flex min-h-11 min-w-0 flex-1 items-center p-1 leading-tight">
+      <button
+        type="button"
+        aria-label={[`Uredi događaj: ${event.title}`, event.startTime ?? 'cijeli dan'].join(', ')}
+        onClick={() => onEditEvent({ event, start })}
+        className="flex min-h-11 min-w-0 flex-1 items-center rounded-button p-1 text-left leading-tight active:bg-active"
+      >
         <span className="flex min-w-0 items-baseline gap-2.5">
           <span className={timeClass}>{event.startTime ?? 'Cijeli dan'}</span>
-          <span className="min-w-0 font-medium wrap-anywhere">{event.title}</span>
+          <span className="flex min-w-0 flex-col">
+            <span className="font-medium wrap-anywhere">{event.title}</span>
+            {details && <span className="mt-px line-clamp-2 text-[13.5px] wrap-anywhere text-muted">{details}</span>}
+          </span>
         </span>
-      </span>
+      </button>
+      {/* Plan se može odraditi tek kad dođe na red. */}
+      {category.isTraining && (done ? (
+        <span className="flex flex-none items-center gap-[5px] px-2 text-[15px]"><Icon name="check" className="size-[18px] text-accent" />Odrađeno</span>
+      ) : start <= today && (
+        <Button aria-label={`Odrađeno: ${event.title}`} className="flex-none self-center px-[13px] text-[15px]" onClick={() => onTrain(occurrence)}>Odrađeno</Button>
+      ))}
     </>
   )
 }

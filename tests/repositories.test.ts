@@ -1,12 +1,14 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addCategory, listCategories } from '../src/data/categories'
+import { addCategory, deleteCategory, listCategories } from '../src/data/categories'
 import { db } from '../src/data/db'
 import { addDrink, listDrinks, undoLastDrink } from '../src/data/drinks'
-import { listEventsForDay } from '../src/data/events'
+import {
+  addEvent, deleteEvent, deleteOccurrence, listEventsForDay, listTrained, restoreEvent, restoreOccurrence, updateEvent,
+} from '../src/data/events'
 import { deleteSleep, saveSleep } from '../src/data/sleep'
 import { addTask, deleteTask, listTasksForDay, restoreTask, updateTask } from '../src/data/tasks'
-import { addWorkout, deleteWorkout, listWorkouts, updateWorkout } from '../src/data/workouts'
+import { addPlannedWorkout, addWorkout, deleteWorkout, listWorkouts, updateWorkout } from '../src/data/workouts'
 
 beforeEach(async () => {
   await db.delete()
@@ -72,7 +74,91 @@ it('događaji dana: višednevni se vide na svakom danu, cjelodnevni prvi', async
     event('jučer', '2027-01-13'),
     event('sutra', '2027-01-15'),
   ])
-  expect((await listEventsForDay(DAY)).map((e) => e.id)).toEqual(['višednevni', 'u devet'])
+  expect((await listEventsForDay(DAY)).map((o) => o.event.id)).toEqual(['višednevni', 'u devet'])
+})
+
+describe('događaji', () => {
+  const fields = { title: 'Pilates', categoryId: 'k', date: '2027-01-05', startTime: '18:30', endTime: '19:30', recurrence: { freq: 'weekly' as const } }
+
+  it('prazna polja se ne spremaju, a kraj postoji samo uz početak', async () => {
+    const id = await addEvent({ title: 'a', categoryId: 'k', date: DAY, endDate: DAY, startTime: undefined, endTime: '10:00', note: undefined })
+    expect(await db.events.get(id)).toEqual({ id, title: 'a', categoryId: 'k', date: DAY, excludedDates: [], updatedAt: expect.any(Number) })
+  })
+
+  it('samo to pojavljivanje, pa poništavanje; ostala ostaju', async () => {
+    const id = await addEvent(fields)
+    const before = (await db.events.get(id))!
+    await deleteOccurrence(id, '2027-01-12')
+    await deleteOccurrence(id, '2027-01-12')
+    expect((await db.events.get(id))?.excludedDates).toEqual(['2027-01-12'])
+    expect(await listEventsForDay('2027-01-12')).toEqual([])
+    expect(await listEventsForDay('2027-01-19')).toHaveLength(1)
+    // Poništavanje ne vraća naslov koji je u međuvremenu promijenjen.
+    await updateEvent(id, { ...fields, title: 'Joga' })
+    await restoreOccurrence(before, '2027-01-12')
+    expect(await db.events.get(id)).toMatchObject({ title: 'Joga', excludedDates: [] })
+  })
+
+  it('niz bez ijednog pojavljivanja briše se cijeli i može se vratiti', async () => {
+    const id = await addEvent({ ...fields, recurrence: { freq: 'weekly', until: '2027-01-12' } })
+    await deleteOccurrence(id, '2027-01-05')
+    const before = (await db.events.get(id))!
+    await deleteOccurrence(id, '2027-01-12')
+    expect(await db.events.count()).toBe(0)
+    await restoreOccurrence(before, '2027-01-12')
+    expect((await db.events.get(id))?.excludedDates).toEqual(['2027-01-05'])
+  })
+
+  it('promjena početka ili učestalosti prazni obrisane dane, ostale izmjene ih čuvaju, a treninzi ostaju', async () => {
+    const id = await addEvent(fields)
+    const [occurrence] = await listEventsForDay('2027-01-05')
+    await addPlannedWorkout(occurrence, { type: 'Pilates', durationMin: 60, intensity: 2, note: undefined })
+    const exclude = () => deleteOccurrence(id, '2027-01-12')
+    const excluded = async () => (await db.events.get(id))!.excludedDates
+
+    await exclude()
+    await updateEvent(id, { ...fields, title: 'b', categoryId: 'm', startTime: '17:00', recurrence: { freq: 'weekly', until: '2027-06-30' } })
+    expect(await excluded()).toEqual(['2027-01-12'])
+    await updateEvent(id, { ...fields, recurrence: { freq: 'daily' } })
+    expect(await excluded()).toEqual([])
+    await exclude()
+    await updateEvent(id, { ...fields, date: '2027-01-06', recurrence: { freq: 'daily' } })
+    expect(await excluded()).toEqual([])
+    expect(await db.workouts.count()).toBe(1)
+  })
+
+  it('"Odrađeno" stvara jedan trening; brisanjem je plan opet neodrađen', async () => {
+    const id = await addEvent(fields)
+    const [occurrence] = await listEventsForDay('2027-01-12')
+    const workout = { type: 'Pilates', durationMin: 60, intensity: 2 as const, note: undefined }
+    const [a, b] = await Promise.all([addPlannedWorkout(occurrence, workout), addPlannedWorkout(occurrence, workout)])
+    expect(a).toBe(b)
+    expect(await listWorkouts('2027-01-12')).toMatchObject([{ id: a, eventId: id, occurrenceDate: '2027-01-12' }])
+    // Drugo pojavljivanje istog niza ostaje neodrađeno, a izmjena treninga ne prekida vezu.
+    await updateWorkout(a, { ...workout, durationMin: 45 })
+    expect([...(await listTrained([id]))]).toEqual([`${id} 2027-01-12`])
+    const event = (await db.events.get(id))!
+    await deleteEvent(id)
+    expect(await db.workouts.count()).toBe(1)
+    await restoreEvent(event)
+    await deleteWorkout(a)
+    expect((await listTrained([id])).size).toBe(0)
+  })
+})
+
+it('brisanje kategorije seli sadržaj, a Faks i Trening ne mogu se obrisati', async () => {
+  const [study, work, club, , training] = await listCategories()
+  await db.categories.update(study.id, { name: 'Fakultet' })
+  const task = await addTask({ title: 't', categoryId: work.id })
+  const event = await addEvent({ title: 'e', categoryId: work.id, date: DAY })
+  for (const { id } of [study, training]) await expect(deleteCategory(id, club.id)).rejects.toThrow()
+  await expect(deleteCategory(work.id, work.id)).rejects.toThrow()
+  await expect(deleteCategory(work.id, 'nepostojeća')).rejects.toThrow()
+  expect(await db.categories.count()).toBe(7)
+  await deleteCategory(work.id, club.id)
+  expect((await listCategories()).map((c) => c.name)).not.toContain('Posao')
+  expect((await db.tasks.get(task))?.categoryId).toBe(club.id)
+  expect((await db.events.get(event))?.categoryId).toBe(club.id)
 })
 
 describe('tekućina', () => {

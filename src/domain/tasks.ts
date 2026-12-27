@@ -1,5 +1,6 @@
-import type { PlannerEvent, Task } from '../data/types'
+import type { Task } from '../data/types'
 import { formatShort, type DateStr } from './dates'
+import { occurrenceKey, type Occurrence } from './recurrence'
 
 type Dated = Pick<Task, 'date' | 'doneDate'>
 
@@ -17,7 +18,7 @@ export function isShownOn(task: Dated, date: DateStr, today: DateStr) {
 
 export type Entry =
   | { kind: 'task'; id: string; task: Task }
-  | { kind: 'event'; id: string; event: PlannerEvent }
+  | { kind: 'event'; id: string; occurrence: Occurrence }
 
 // Veće od svakog datuma i vremena: ono što ih nema dolazi iza.
 const LAST = '~'
@@ -29,14 +30,14 @@ const LAST = '~'
  */
 export function orderEntries(
   tasks: Task[],
-  events: PlannerEvent[],
+  events: Occurrence[],
   date: DateStr,
   isDone: (task: Task) => boolean = (t) => !!t.doneDate,
 ): Entry[] {
   const rows = [
-    ...events.map((event) => ({
-      entry: { kind: 'event', id: event.id, event } as Entry,
-      key: event.startTime ? [1, event.startTime, '', 0] : [2, '', '', 0],
+    ...events.map((occurrence) => ({
+      entry: { kind: 'event', id: occurrenceKey(occurrence), occurrence } as Entry,
+      key: occurrence.event.startTime ? [1, occurrence.event.startTime, '', 0] : [2, '', '', 0],
     })),
     ...tasks.map((task) => {
       const late = !!task.date && task.date < date

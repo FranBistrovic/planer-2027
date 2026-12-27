@@ -1,31 +1,39 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import type { DayData } from '../../data/day'
-import { addTask, deleteTask, restoreTask, updateTask } from '../../data/tasks'
+import { addTask, updateTask } from '../../data/tasks'
 import type { Task } from '../../data/types'
 import { today as currentDay } from '../../domain/dates'
+import type { Occurrence } from '../../domain/recurrence'
 import { isOverdue, isShownOn, movedMessage, orderEntries } from '../../domain/tasks'
 import { Button } from '../../ui/Button'
+import { Dialog } from '../../ui/Dialog'
 import { GlassCard } from '../../ui/GlassCard'
 import { categoryIconName, Icon } from '../../ui/icons'
 import { saved, showToast } from '../../ui/toast'
+import { useHeldDone } from '../../ui/useHeldDone'
+import { EventDialog, type EventTarget } from '../events/EventDialog'
 import { CategoryDialog } from './CategoryDialog'
 import { CategoryGroup, EMPTY_DRAFT, type Draft } from './CategoryGroup'
 import { assignColumns, type Columns } from './columns'
+import { removeTask } from './removeTask'
 import { TaskDialog } from './TaskDialog'
+import { WorkoutForm } from './Workouts'
 
 const wide = matchMedia('(min-width: 1700px)')
-/** Koliko kvačica stoji na mjestu prije nego obaveza klizne na dno. */
-const SETTLE_MS = 600
 
 const subscribeWide = (onChange: () => void) => {
   wide.addEventListener('change', onChange)
   return () => wide.removeEventListener('change', onChange)
 }
 
-export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayData, 'date' | 'today' | 'categories' | 'tasks' | 'events'>) {
+type Props = Pick<DayData, 'date' | 'today' | 'categories' | 'tasks' | 'events' | 'trained'>
+
+export function TaskBoard({ date, today, categories, tasks, events, trained }: Props) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [editing, setEditing] = useState<Task>()
   const [creating, setCreating] = useState(false)
+  const [target, setTarget] = useState<EventTarget>()
+  const [training, setTraining] = useState<Occurrence>()
 
   // Na praznom danu sve su kategorije pune kartice i ostaju takve do odlaska s dana,
   // da se ekran ne presloži nakon prve upisane obaveze.
@@ -33,19 +41,14 @@ export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayDa
   const [roomy, setRoomy] = useState(empty)
   if (empty && !roomy) setRoomy(true)
 
-  // Upravo dodirnute obaveze zadržavaju mjesto dok se niz dodira ne smiri, pa se
-  // popis ne pomiče ispod prsta kad ih se označava više zaredom.
-  const [held, setHeld] = useState<ReadonlyMap<string, boolean>>(new Map())
-  const settle = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(settle.current), [])
-  const isDone = (t: Task) => held.get(t.id) ?? !!t.doneDate
+  const { isDone, hold } = useHeldDone()
 
   const groups = categories.map((category) => {
     const own = tasks.filter((t) => t.categoryId === category.id)
     return {
       category,
       tasks: own,
-      entries: orderEntries(own, events.filter((e) => e.categoryId === category.id), date, isDone),
+      entries: orderEntries(own, events.filter((o) => o.event.categoryId === category.id), date, isDone),
     }
   })
   const isUsed = (g: (typeof groups)[number]) =>
@@ -74,16 +77,8 @@ export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayDa
   }
 
   function toggle(task: Task) {
-    setHeld((current) => (current.has(task.id) ? current : new Map(current).set(task.id, !!task.doneDate)))
-    clearTimeout(settle.current)
-    settle.current = setTimeout(() => setHeld(new Map()), SETTLE_MS)
+    hold(task)
     void change(task, { doneDate: task.doneDate ? undefined : currentDay() })
-  }
-
-  async function remove(task: Task) {
-    const ok = await saved(deleteTask(task.id))
-    if (ok) showToast('Obaveza je obrisana', () => { void saved(restoreTask(task)) })
-    return ok
   }
 
   async function change(task: Task, changes: Partial<Task>) {
@@ -101,9 +96,14 @@ export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayDa
 
   return (
     <GlassCard aria-labelledby="obaveze" className="flex flex-1 flex-col gap-3 p-4 landscape:min-[1300px]:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3.5 px-1 py-0.5">
-        <h2 id="obaveze" className="text-[23px]">Obaveze</h2>
-        <p role="status" className="text-[15px] text-muted">{summary}</p>
+      <div className="flex items-center justify-between gap-x-3.5 pl-1">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5">
+          <h2 id="obaveze" className="text-[23px]">Obaveze</h2>
+          <p role="status" className="text-[15px] text-muted">{summary}</p>
+        </div>
+        <Button aria-label="Dodaj događaj" className={`${chip} flex-none`} onClick={() => setTarget({ date, categoryId: categories[0].id })}>
+          <Icon name="plus" className="size-[18px] text-accent" />Događaj
+        </Button>
       </div>
 
       <div className="flex items-start gap-3">
@@ -114,11 +114,14 @@ export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayDa
                 key={g.category.id}
                 {...g}
                 today={today}
+                trained={trained}
                 draft={drafts[g.category.id]}
                 onDraft={(draft) => setDraft(g.category.id, draft)}
                 onAdd={(draft) => add(g.category.id, draft)}
                 onToggle={toggle}
                 onEdit={setEditing}
+                onEditEvent={setTarget}
+                onTrain={setTraining}
               />
             ))}
           </div>
@@ -147,8 +150,12 @@ export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayDa
         categories={categories}
         onClose={() => setEditing(undefined)}
         onSave={(changes) => change(editing!, changes)}
-        onDelete={() => remove(editing!)}
+        onDelete={removeTask}
       />
+      <EventDialog target={target} categories={categories} today={today} onClose={() => setTarget(undefined)} />
+      <Dialog open={!!training} title="Odrađeno" onClose={() => setTraining(undefined)}>
+        {training && <WorkoutForm date={training.start} plan={training} onClose={() => setTraining(undefined)} />}
+      </Dialog>
       <CategoryDialog open={creating} onClose={() => setCreating(false)} onCreated={(id) => setDraft(id, EMPTY_DRAFT)} />
     </GlassCard>
   )

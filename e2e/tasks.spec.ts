@@ -72,7 +72,7 @@ test('zaostale, bez datuma i premještanje na drugi dan', async ({ page }) => {
 })
 
 const rows = (page: Page, category: string) =>
-  group(page, category).getByRole('listitem').getByRole('button').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')!.replace('Uredi: ', '')))
+  group(page, category).getByRole('listitem').getByRole('button').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')!.replace(/^Uredi( događaj)?: /, '')))
 
 test('vrijeme obaveze: brzi unos, uređivanje, uklanjanje i veza s datumom', async ({ page }) => {
   await page.getByRole('button', { name: 'Dodaj u Faks' }).click()
@@ -164,14 +164,14 @@ test('redoslijed po vremenu, a gotova nakon kratke stanke klizne na dno', async 
   await tick('Popodne')
   await page.clock.runFor(300)
   // Dok se označava više zaredom, ništa se ne pomiče.
-  expect(await rows(page, 'Faks')).toEqual(['Od jučer, zaostalo', 'Ujutro, 08:30', 'Popodne, 16:00', 'Bez vremena'])
+  expect(await rows(page, 'Faks')).toEqual(['Od jučer, zaostalo', 'Ujutro, 08:30', 'Događaj, 12:00', 'Popodne, 16:00', 'Bez vremena'])
   await page.clock.runFor(400)
-  await expect.poll(() => rows(page, 'Faks')).toEqual(['Od jučer, zaostalo', 'Bez vremena', 'Ujutro, 08:30', 'Popodne, 16:00'])
+  await expect.poll(() => rows(page, 'Faks')).toEqual(['Od jučer, zaostalo', 'Događaj, 12:00', 'Bez vremena', 'Ujutro, 08:30', 'Popodne, 16:00'])
   expect(await page.evaluate(() => (window as unknown as { slid: string[] }).slid)).toContain('08:30Ujutro')
 
   await tick('Ujutro')
   await page.clock.runFor(1000)
-  await expect.poll(() => rows(page, 'Faks')).toEqual(['Od jučer, zaostalo', 'Ujutro, 08:30', 'Bez vremena', 'Popodne, 16:00'])
+  await expect.poll(() => rows(page, 'Faks')).toEqual(['Od jučer, zaostalo', 'Ujutro, 08:30', 'Događaj, 12:00', 'Bez vremena', 'Popodne, 16:00'])
 })
 
 test('obrisana obaveza može se vratiti nekoliko sekundi, i s drugog ekrana', async ({ page }) => {

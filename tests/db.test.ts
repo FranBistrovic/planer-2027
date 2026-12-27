@@ -45,6 +45,7 @@ describe('baza', () => {
     const categories = (await db.categories.toArray()).sort((a, b) => a.order - b.order)
     expect(categories.map((c) => c.name)).toEqual(['Faks', 'Posao', 'Bookclub', 'Zabava', 'Trening', 'Rođendan', 'Liječnik'])
     expect(categories.filter((c) => c.isTraining).map((c) => c.name)).toEqual(['Trening'])
+    expect(categories.filter((c) => c.isStudy).map((c) => c.name)).toEqual(['Faks'])
     for (const c of categories) expect(categoryIconName(c.icon)).toBe(c.icon)
 
     const settings = await db.settings.toArray()
@@ -59,7 +60,7 @@ describe('baza', () => {
     }
   })
 
-  it.each([1, 2])('prijelaz s objavljene verzije %i čuva svaki zapis, a ciljevi prelaze u goals', async (version) => {
+  it.each([1, 2, 3])('prijelaz s objavljene verzije %i čuva svaki zapis', async (version) => {
     // Doslovne sheme objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
     const old = new Dexie(NAME)
     old.version(1).stores({
@@ -80,6 +81,13 @@ describe('baza', () => {
         medications: 'id',
         medicationPlans: '[medicationId+from]',
         medicationIntakes: 'id, date, medicationId',
+      })
+    }
+    if (version >= 3) {
+      old.version(3).stores({
+        steps: 'date',
+        moods: 'date',
+        goals: 'from',
       })
     }
     const date = '2027-01-14'
@@ -103,6 +111,14 @@ describe('baza', () => {
         medicationIntakes: { id: 'i', medicationId: 'm', date, part: 'morning', time: '08:00', createdAt: 1, updatedAt: 1 },
       })
     }
+    if (version >= 3) {
+      Object.assign(records, {
+        settings: { id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 },
+        steps: { date, count: 9000, updatedAt: 1 },
+        moods: { date, score: 4, text: 'r', updatedAt: 1 },
+        goals: { from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 },
+      })
+    }
     await old.open()
     expect(old.tables.map((t) => t.name).sort()).toEqual(Object.keys(records).sort())
     for (const [table, record] of Object.entries(records)) await old.table(table).add(record)
@@ -110,11 +126,26 @@ describe('baza', () => {
 
     db = new PlannerDb(NAME)
     await db.open()
-    expect(db.verno).toBe(3)
+    expect(db.verno).toBe(4)
     // Ciljevi samo mijenjaju mjesto: vlastite vrijednosti ostaju iste i vrijede za sve dotadašnje dane.
     records.settings = { id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 }
     records.goals = { from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 }
-    for (const { name } of db.tables) expect(await db.table(name).toArray(), name).toEqual(records[name] ? [records[name]] : [])
+    // Bez kategorije Faks stvara se nova, na kraju popisa.
+    const [own, study, ...rest] = (await db.categories.toArray()).sort((a, b) => a.order - b.order)
+    expect([own, rest]).toEqual([records.categories, []])
+    expect(study).toMatchObject({ name: 'Faks', icon: 'cap', order: 1, isStudy: true, isTraining: false })
+    for (const { name } of db.tables.filter((t) => t.name !== 'categories')) expect(await db.table(name).toArray(), name).toEqual(records[name] ? [records[name]] : [])
+  })
+
+  it('prijelaz na verziju 4 označava samo prvu kategoriju Faks, a ostalo ne mijenja', async () => {
+    const old = new Dexie(NAME)
+    old.version(3).stores({ categories: 'id', settings: 'id', goals: 'from' })
+    const category = (id: string, name: string, order: number) => ({ id, name, shade: 1, icon: 'cap', order, isTraining: false, updatedAt: 1 })
+    const all = [category('a', 'Posao', 0), category('b', 'Faks', 5), category('c', 'Faks', 2)]
+    await old.table('categories').bulkAdd(all)
+    old.close()
+    db = new PlannerDb(NAME)
+    expect(await db.categories.toArray()).toEqual([all[0], all[1], { ...all[2], isStudy: true }])
   })
 
   it('ponovno otvaranje ne dira postojeće podatke', async () => {

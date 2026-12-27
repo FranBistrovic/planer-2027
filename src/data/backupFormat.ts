@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { addDays } from '../domain/dates'
 import { MAX_STEPS } from '../domain/steps'
 import type { PlannerDb } from './db'
-import { splitGoals, type SettingsV2 } from './defaults'
-import type { Timestamp } from './types'
+import { splitGoals, studyCategory, type SettingsV2 } from './defaults'
+import type { Category, Timestamp } from './types'
 
 /** Sve tablice osim stanja prije uvoza, koje ostaje samo na uređaju. */
 type TableName = Exclude<{ [K in keyof PlannerDb]: PlannerDb[K] extends { bulkAdd: unknown } ? K : never }[keyof PlannerDb], 'importBackup'>
@@ -38,6 +38,16 @@ const VERSIONS: { version: number; tables: TableName[]; upgrade?: (data: TableDa
       const split = (data.settings as SettingsV2[]).map(splitGoals)
       data.settings = split.map((s) => s.settings)
       data.goals = split.map((s) => s.goals)
+    },
+  },
+  {
+    version: 4,
+    tables: [],
+    upgrade: (data) => {
+      const categories = data.categories as Category[]
+      const study = studyCategory(categories, Date.now())
+      const known = categories.some((c) => c.id === study.id)
+      data.categories = known ? categories.map((c) => (c.id === study.id ? study : c)) : [...categories, study]
     },
   },
 ]
@@ -82,7 +92,8 @@ const RECORDS = {
     excludedDates: z.array(date), updatedAt: timestamp,
   }),
   categories: record({
-    id, name: text, shade, icon: text, order: z.number(), isTraining: z.boolean(), updatedAt: timestamp,
+    id, name: text, shade, icon: text, order: z.number(), isTraining: z.boolean(), isStudy: z.boolean().optional(),
+    updatedAt: timestamp,
   }),
   tasks: record({
     id, title: text, categoryId: id, date: date.optional(), time: time.optional(), note: text.optional(),

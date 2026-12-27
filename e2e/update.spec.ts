@@ -28,7 +28,9 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
   test.skip(!previous, 'PREVIOUS_DIST nije zadan')
   app = await serveApp(previous!)
   await page.goto(`${app.url}#/dan/2027-01-14`)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Četvrtak, 14. siječnja')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.locator('main header time')).toHaveText('Četvrtak, 14. siječnja')
+  await expect(page.getByRole('heading', { name: 'Obaveze' })).toBeVisible()
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}))
 
   // Zapisi u svakoj tablici koju ekran Dan koristi, u obliku iz objavljene sheme.
@@ -46,9 +48,12 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
         tx.objectStore('tasks').put({ id: 't3', title: 'Stara bez datuma', categoryId, createdAt: 3, updatedAt: 3 })
         tx.objectStore('dayNotes').put({ date, text: 'Stara bilješka', updatedAt: 1 })
         tx.objectStore('drinks').put({ id: 'd', date, ml: 700, createdAt: 1, updatedAt: 1 })
-        // Vlastiti ciljevi moraju prijeći u novu tablicu.
+        tx.objectStore('goals').put({ from: '0001-01-01', sleepGoalMin: 480, waterGoalMl: 1800, stepGoal: 9000, updatedAt: 1 })
+        tx.objectStore('steps').put({ date, count: 4200, updatedAt: 1 })
+        tx.objectStore('moods').put({ date, score: 4, updatedAt: 1 })
+        tx.objectStore('events').put({ id: 'e', title: 'Stari događaj', categoryId, date, excludedDates: [], updatedAt: 1 })
         const settings = tx.objectStore('settings').get('settings')
-        settings.onsuccess = () => tx.objectStore('settings').put({ ...settings.result, waterGoalMl: 1800, name: 'Test' })
+        settings.onsuccess = () => tx.objectStore('settings').put({ ...settings.result, name: 'Test' })
         tx.objectStore('sleep').put({ date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 })
       }
       tx.oncomplete = () => { db.close(); resolve() }
@@ -70,20 +75,17 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Bilješka' })).toHaveValue('Stara bilješka')
   await expect(page.getByRole('region', { name: 'San', exact: true })).toContainText('7 h 30 min')
   await expect(page.getByRole('region', { name: 'Tekućina' })).toContainText('700 / 1.800 ml')
-  const { sleepGoalMin, waterGoalMl, ...settings } = before.settings[0] as Record<string, unknown>
+  // Kategorija Faks dobiva oznaku, sve ostalo je isto.
   const migrated = {
     ...before,
-    settings: [settings],
-    goals: [{ from: '0001-01-01', sleepGoalMin, waterGoalMl, stepGoal: 10_000, updatedAt: expect.any(Number) }],
-    steps: [],
-    moods: [],
+    categories: (before.categories as { name: string }[]).map((c) => (c.name === 'Faks' ? { ...c, isStudy: true } : c)),
   }
-  expect(waterGoalMl).toBe(1800)
   expect(await page.evaluate(dump)).toEqual(migrated)
 
-  // Nove tablice odmah rade, a stari zapisi i dalje ostaju netaknuti.
-  await page.getByRole('radio', { name: 'Dobro' }).check()
-  await expect(page.getByLabel('Rečenica uz raspoloženje')).toBeVisible()
+  // Stari se zapisi vide na novom ekranu, a novi unos ih ne mijenja.
+  await page.getByRole('link', { name: 'Faks', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^Uredi: Stari zapis/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Uredi događaj: Stari događaj/ })).toBeVisible()
   await page.getByRole('link', { name: 'Postavke' }).click()
   await page.getByRole('button', { name: 'Dodaj lijek' }).click()
   await page.getByLabel('Naziv').fill('Lijek A')
@@ -92,8 +94,7 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Uredi lijek: Lijek A' })).toBeVisible()
   const after = await page.evaluate(dump)
   expect(after.medications).toHaveLength(1)
-  expect(after.moods).toMatchObject([{ date: '2027-01-14', score: 4 }])
-  const unchanged = { medications: [], medicationPlans: [], moods: [] }
+  const unchanged = { medications: [], medicationPlans: [] }
   expect({ ...after, ...unchanged }).toEqual(migrated)
 })
 

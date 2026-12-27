@@ -10,6 +10,9 @@ const CATEGORIES: [name: string, icon: string, shade: Shade][] = [
   ['Liječnik', 'cross', 3],
 ]
 
+/** Naziv početne kategorije ekrana Faks. */
+const STUDY = 'Faks'
+
 export function defaultCategories(now: Timestamp): Category[] {
   return CATEGORIES.map(([name, icon, shade], order) => ({
     id: crypto.randomUUID(),
@@ -18,6 +21,7 @@ export function defaultCategories(now: Timestamp): Category[] {
     shade,
     order,
     isTraining: name === 'Trening',
+    ...(name === STUDY && { isStudy: true }),
     updatedAt: now,
   }))
 }
@@ -47,4 +51,17 @@ export function splitGoals({ sleepGoalMin, waterGoalMl, ...settings }: SettingsV
     settings,
     goals: { from: ALWAYS, sleepGoalMin, waterGoalMl, stepGoal: DEFAULT_GOALS.stepGoal, updatedAt: settings.updatedAt },
   }
+}
+
+/**
+ * Prijelaz na shemu 4: kategorija koju treba spremiti s oznakom `isStudy`. To je ona
+ * naziva Faks, od više njih prva po redu; ako je nema, nova na kraju popisa.
+ */
+export function studyCategory(categories: Category[], now: Timestamp): Category {
+  const [found] = categories
+    .filter((c) => c.name.trim().toLowerCase() === STUDY.toLowerCase())
+    .sort((a, b) => a.order - b.order)
+  if (found) return { ...found, isStudy: true }
+  const order = Math.max(-1, ...categories.map((c) => c.order)) + 1
+  return { ...defaultCategories(now).find((c) => c.isStudy)!, order }
 }

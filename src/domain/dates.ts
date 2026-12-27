@@ -42,6 +42,18 @@ export function addDays(date: DateStr, days: number): DateStr {
   return toDateStr(toDate(y, m, d + days))
 }
 
+/** Broj dana od `a` do `b`. */
+export function diffDays(a: DateStr, b: DateStr): number {
+  return Math.round((toDate(...parts(b)).getTime() - toDate(...parts(a)).getTime()) / 86_400_000)
+}
+
+/** Broj kalendarskih mjeseci od `a` do `b`, bez obzira na dan. */
+export function diffMonths(a: DateStr, b: DateStr): number {
+  const [y1, m1] = parts(a)
+  const [y2, m2] = parts(b)
+  return (y2 - y1) * 12 + m2 - m1
+}
+
 /** `month` je "YYYY-MM". */
 export function addMonths(month: string, count: number): string {
   const [y, m] = parts(month)
@@ -59,6 +71,12 @@ export function formatDay(date: DateStr): string {
   const [, m, d] = parts(date)
   return `${WEEKDAYS[weekdayIndex(date)]}, ${d}. ${MONTHS_GENITIVE[m - 1]}`
 }
+
+/** "Čet". */
+export const weekdayShort = (date: DateStr) => WEEKDAYS[weekdayIndex(date)].slice(0, 3)
+
+/** Naziv mjeseca bez godine; `month` je "YYYY-MM". */
+export const monthName = (month: string) => MONTHS[parts(month)[1] - 1]
 
 /** "14. 1.", a s godinom samo ako nije ista kao u `reference`. */
 export function formatShort(date: DateStr, reference: DateStr): string {

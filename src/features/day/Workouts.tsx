@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { Workout } from '../../data/types'
-import { addWorkout, deleteWorkout, updateWorkout } from '../../data/workouts'
-import type { DateStr } from '../../domain/dates'
+import { addPlannedWorkout, addWorkout, deleteWorkout, updateWorkout } from '../../data/workouts'
+import { formatDay, type DateStr } from '../../domain/dates'
+import type { Occurrence } from '../../domain/recurrence'
+import { toMinutes } from '../../domain/sleep'
 import { Choices } from '../../ui/Choices'
 import { Dialog } from '../../ui/Dialog'
 import { DialogActions } from '../../ui/DialogActions'
@@ -56,11 +58,29 @@ export function Workouts({ date, workouts }: { date: DateStr; workouts: Workout[
 
 const row = '-mx-1 flex min-h-11 w-[calc(100%+8px)] items-center rounded-button px-1 text-left active:bg-active'
 
-function WorkoutForm({ date, workout, onClose }: { date: DateStr; workout: Workout | undefined; onClose: () => void }) {
-  const [type, setType] = useState(workout?.type ?? TYPES[0])
+/** Vrsta iz naslova i trajanje iz vremena planiranog treninga. */
+function fromPlan({ event: { title, startTime, endTime }, start, end }: Occurrence) {
+  const minutes = startTime && endTime && start === end ? toMinutes(endTime) - toMinutes(startTime) : 0
+  return {
+    type: TYPES.find((t) => title.toLowerCase().includes(t.toLowerCase())) ?? 'Ostalo',
+    durationMin: minutes > 0 ? minutes : undefined,
+  }
+}
+
+interface FormProps {
+  date: DateStr
+  workout?: Workout
+  /** Planirani događaj koji se označava odrađenim. */
+  plan?: Occurrence
+  onClose: () => void
+}
+
+export function WorkoutForm({ date, workout, plan, onClose }: FormProps) {
+  const initial = workout ?? (plan && fromPlan(plan))
+  const [type, setType] = useState(initial?.type ?? TYPES[0])
   // Ponuđeno trajanje ili, ako ga nema, vlastito upisano u polje.
-  const [preset, setPreset] = useState(DURATIONS.find((d) => d === (workout?.durationMin ?? 45)))
-  const [custom, setCustom] = useState(preset ? '' : String(workout?.durationMin))
+  const [preset, setPreset] = useState(DURATIONS.find((d) => d === (initial?.durationMin ?? 45)))
+  const [custom, setCustom] = useState(preset ? '' : String(initial?.durationMin))
   const [intensity, setIntensity] = useState<Workout['intensity']>(workout?.intensity ?? 2)
   const [note, setNote] = useState(workout?.note ?? '')
   const [saving, setSaving] = useState(false)
@@ -73,10 +93,11 @@ function WorkoutForm({ date, workout, onClose }: { date: DateStr; workout: Worko
         if (saving) return
         setSaving(true)
         const fields = { type, durationMin: preset ?? Number(custom), intensity, note: note.trim() || undefined }
-        if (await saved(workout ? updateWorkout(workout.id, fields) : addWorkout(date, fields))) onClose()
+        if (await saved(workout ? updateWorkout(workout.id, fields) : plan ? addPlannedWorkout(plan, fields) : addWorkout(date, fields))) onClose()
         else setSaving(false)
       }}
     >
+      {plan && <p className="-mt-2 text-[14px] wrap-anywhere text-muted">{plan.event.title}, {formatDay(plan.start).toLowerCase()}</p>}
       <Choices
         legend="Vrsta"
         name="type"

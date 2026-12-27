@@ -1,5 +1,5 @@
 import { Dexie, type Table } from 'dexie'
-import { defaultCategories, defaultGoals, defaultSettings, splitGoals, type SettingsV2 } from './defaults'
+import { defaultCategories, defaultGoals, defaultSettings, splitGoals, studyCategory, type SettingsV2 } from './defaults'
 import type {
   Book, Category, Cover, DayNote, Drink, Goals, ImportBackup, Medication, MedicationIntake, MedicationPlan, Mood, PlannerEvent, Settings, Sleep, Steps,
   Task, Workout,
@@ -59,6 +59,10 @@ export class PlannerDb extends Dexie {
       const { settings, goals } = splitGoals(old)
       await tx.table('goals').add(goals)
       await tx.table('settings').put(settings)
+    })
+    this.version(4).stores({}).upgrade(async (tx) => {
+      const categories = tx.table('categories')
+      await categories.put(studyCategory(await categories.toArray(), Date.now()))
     })
     // Samo pri stvaranju baze, u istoj transakciji.
     this.on('populate', (tx) => {

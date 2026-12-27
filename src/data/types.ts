@@ -71,6 +71,8 @@ export interface Category extends Stamped {
   icon: string
   order: number
   isTraining: boolean
+  /** Samo kategorija čije stavke prikazuje ekran Faks. */
+  isStudy?: boolean
 }
 
 /** `doneDate` postoji samo ako je obaveza gotova. */
