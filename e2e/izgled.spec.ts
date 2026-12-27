@@ -63,6 +63,42 @@ test('puna Početna u tri doba dana i Self care', ALL, async ({ page }, info) =>
   await look(page, info, 'Self-care-popunjen', { fullPage: true })
 })
 
+test('Self care: stupci završavaju na istoj visini, s lijekovima i bez njih', ALL, async ({ page }, info) => {
+  const parts = ['morning', 'noon', 'afternoon', 'evening']
+  const names = ['Lijek A', 'Lijek B', 'Lijek s nešto duljim nazivom']
+  const medications = (count: number, slots: string[]) => ({
+    medications: names.slice(0, count).map((name, i) => ({ id: `m${i}`, name, note: 'uz obrok' })),
+    medicationPlans: names.slice(0, count).map((_, i) => ({
+      medicationId: `m${i}`, from: '2027-01-10', start: '2027-01-10', state: 'active', kind: 'scheduled', amount: '1 tableta',
+      slots: slots.map((part) => ({ part, time: '08:00' })),
+    })),
+  })
+  const { drinks, sleep, steps, moods } = FULL
+  await seed(page, {})
+  for (const [name, data] of [
+    ['bez-lijekova', {}],
+    ['jedan-lijek', { drinks, sleep, steps, ...medications(1, ['morning']) }],
+    ['puno-lijekova', { moods, ...medications(3, parts) }],
+  ] as const) {
+    await page.goto('#/self-care/2027-01-14')
+    await put(page, data)
+    await expect(region(page, 'Lijekovi').getByRole('checkbox')).toHaveCount({ 'bez-lijekova': 0, 'jedan-lijek': 1, 'puno-lijekova': 12 }[name])
+    await expect(region(page, 'Tekućina')).toBeVisible()
+    // Sve u istom trenutku, da pomicanje pri učitavanju ne pomiješa mjere.
+    const [meds, stepsBox, training, night, water] = await page.evaluate(() =>
+      ['[aria-labelledby=lijekovi]', '[aria-labelledby=koraci]', '.care-pair > :last-child', '.window', '.water-card'].map((selector) => {
+        const { left, top, right, bottom } = document.querySelector(selector)!.getBoundingClientRect()
+        return { left, top, right, bottom }
+      }))
+    // Koraci i Treninzi odmah su ispod Lijekova, u njihovoj širini.
+    expect(stepsBox.top - meds.bottom, name).toBeCloseTo(14, 0)
+    expect(stepsBox.left, name).toBeCloseTo(meds.left, 0)
+    expect(training.right, name).toBeCloseTo(meds.right, 0)
+    expect(water.bottom, name).toBeCloseTo(info.project.name.includes('portrait') ? night.bottom : training.bottom, 0)
+    await look(page, info, `Self-care-${name}`, { fullPage: true })
+  }
+})
+
 test('dijalozi i poruke na Početnoj', ALL, async ({ page }, info) => {
   await seed(page, FULL)
   await page.getByRole('button', { name: 'Dodaj u Posao' }).click()

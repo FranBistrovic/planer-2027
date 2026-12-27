@@ -2,6 +2,7 @@ import { Navigate, useSearchParams } from 'react-router'
 import { useLatest } from '../../data/live'
 import { useOrchard } from '../../data/orchard'
 import { formatDay, isMonthStr, isYearStr } from '../../domain/dates'
+import { hasMedications } from '../../domain/medications'
 import { GlassCard } from '../../ui/GlassCard'
 import { ScreenHeader } from '../../ui/ScreenHeader'
 import { MedicationCard } from '../day/MedicationCard'
@@ -33,14 +34,17 @@ export function SelfCareScreen() {
           <div className="flex min-w-0 flex-col gap-3.5 landscape:flex-1">
             <MoodCard date={day.date} today={today} mood={day.mood} />
             <MedicationCard date={day.date} today={today} {...day.medications} manage={{ any: day.anyMedication }} />
+            {/* Uz visoku karticu lijekova stoje jedno do drugog, da lijevi stupac ne postane predug. */}
+            <div className="care-pair" data-stacked={hasMedications(day.medications) ? undefined : ''}>
+              <StepsCard date={day.date} steps={day.steps} goal={day.goals.stepGoal} />
+              <GlassCard className="px-4 pt-2 pb-3.5">
+                <Workouts date={day.date} workouts={day.workouts} />
+              </GlassCard>
+            </div>
           </div>
-          <div className="day-side">
+          <div className="care-side">
             <SleepWindow date={day.date} saved={day.sleep} goal={day.goals.sleepGoalMin} />
-            <WaterCard date={day.date} drinks={day.drinks} goal={day.goals.waterGoalMl} />
-            <StepsCard date={day.date} steps={day.steps} goal={day.goals.stepGoal} />
-            <GlassCard className="px-4 pt-2 pb-3.5 [grid-area:more]">
-              <Workouts date={day.date} workouts={day.workouts} />
-            </GlassCard>
+            <div className="water-slot"><WaterCard date={day.date} drinks={day.drinks} goal={day.goals.waterGoalMl} /></div>
           </div>
         </div>
       )}

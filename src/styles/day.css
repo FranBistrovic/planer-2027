@@ -36,6 +36,74 @@
     }
   }
 
+  /*
+   * Self care: oba stupca uvijek završavaju na istoj visini. Kraći se rasteže, i to
+   * lijevi u Koracima i Treninzima, a desni u nebu i čaši.
+   */
+  .care-pair,
+  .care-side {
+    display: flex;
+    flex: 1 0 auto;
+    gap: 14px;
+  }
+
+  .care-pair > *,
+  .care-side > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .water-slot {
+    container-type: size;
+  }
+
+  .water-slot > .water-card {
+    height: 100%;
+  }
+
+  @container (min-height: 230px) {
+    .water-slot > .water-card {
+      grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+      gap: 14px;
+      padding-top: 18px;
+    }
+
+    .water-slot .cup {
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  @media (orientation: landscape) {
+    .care-pair[data-stacked] {
+      flex-direction: column;
+    }
+
+    .care-pair[data-stacked] > * {
+      flex: 1 0 auto;
+    }
+
+    .care-side {
+      flex: none;
+      flex-direction: column;
+      width: 322px;
+    }
+
+    .care-side > .window {
+      flex: 1 0 auto;
+    }
+
+    .care-side > .water-slot {
+      flex: 2 0 146px;
+    }
+  }
+
+  @media (orientation: landscape) and (min-width: 1300px) {
+    .care-side {
+      width: 350px;
+    }
+  }
+
   /* Pozdrav s nebom. Gumbi i obrub fokusa na njemu koriste boje neba. */
   .hero {
     --fill: var(--sky-field);
