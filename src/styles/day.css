@@ -1,0 +1,154 @@
+/* Raspored ekrana Dan i prozor s nebom. Boje su u tokens.css. */
+@layer components {
+  .day-grid {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto;
+    grid-template-areas: "tasks tasks" "sleep water" "sleep more";
+  }
+
+  @media (orientation: landscape) {
+    .day-grid {
+      grid-template-columns: minmax(0, 1fr) 322px;
+      grid-template-rows: auto auto 1fr;
+      grid-template-areas: "tasks sleep" "tasks water" "tasks more";
+    }
+  }
+
+  @media (orientation: landscape) and (min-width: 1300px) {
+    .day-grid {
+      gap: 16px;
+      grid-template-columns: minmax(0, 1fr) 350px;
+    }
+  }
+
+  .window {
+    grid-area: sleep;
+    container-type: inline-size;
+    display: grid;
+    min-height: 324px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (orientation: landscape) and (min-width: 1300px) {
+    .window {
+      min-height: 350px;
+    }
+  }
+
+  .window-frame {
+    border-radius: 50cqw 50cqw var(--r-dialog) var(--r-dialog);
+    padding: 5px;
+    background: var(--glass);
+    box-shadow: var(--card-shadow);
+  }
+
+  .window-pane {
+    position: relative;
+    height: 100%;
+    border-radius: calc(50cqw - 5px) calc(50cqw - 5px) calc(var(--r-dialog) - 5px) calc(var(--r-dialog) - 5px);
+    overflow: hidden;
+    color: var(--sky-ink);
+    background: radial-gradient(circle var(--glow, 21cqw) at var(--sun-x) var(--sun-y), var(--sky-glow)), var(--sky);
+  }
+
+  /* Bez unosa je i sunce prigušeno. */
+  .window-pane[data-empty] {
+    --glow: 11cqw;
+  }
+
+  .window-dial {
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 300 / 160;
+  }
+
+  .window-handle {
+    position: absolute;
+    z-index: 2;
+    display: grid;
+    width: 52px;
+    height: 52px;
+    translate: -50% -50%;
+    place-items: center;
+    border-radius: 50%;
+    cursor: grab;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .window-handle:active {
+    cursor: grabbing;
+  }
+
+  .window-handle:focus-visible {
+    outline-color: var(--sky-ink);
+    outline-offset: -5px;
+  }
+
+  .window-handle svg {
+    width: 36px;
+    height: 36px;
+    overflow: visible;
+    pointer-events: none;
+    transition: scale .2s;
+  }
+
+  .window-handle[data-dragging] svg {
+    scale: 1.15;
+  }
+
+  /* Vrijeme izvan luka ili dan bez unosa. */
+  .window-handle[data-dim] svg {
+    opacity: .6;
+  }
+
+  .window-middle {
+    position: absolute;
+    inset: 32cqw 16cqw auto;
+    z-index: 1;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .window-time {
+    position: relative;
+    display: block;
+    border-radius: var(--r-button);
+    padding: 7px 6px;
+    text-align: center;
+    background: var(--sky-field);
+    box-shadow: var(--sky-field-line);
+    cursor: pointer;
+  }
+
+  .window-time:has(:focus-visible) {
+    outline: 2px solid var(--sky-ink);
+    outline-offset: 2px;
+  }
+
+  /* Izvorno polje je nevidljivo preko cijele površine i otvara birač vremena. */
+  .window-time input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .window-time input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .cup-level {
+    transition: transform .6s cubic-bezier(.3, .8, .4, 1);
+  }
+}

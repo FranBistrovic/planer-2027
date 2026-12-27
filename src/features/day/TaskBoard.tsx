@@ -19,7 +19,7 @@ const subscribeWide = (onChange: () => void) => {
   return () => wide.removeEventListener('change', onChange)
 }
 
-export function TaskBoard({ date, today, categories, tasks, events }: DayData) {
+export function TaskBoard({ date, today, categories, tasks, events }: Pick<DayData, 'date' | 'today' | 'categories' | 'tasks' | 'events'>) {
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [editing, setEditing] = useState<Task>()
   const [creating, setCreating] = useState(false)
@@ -73,7 +73,7 @@ export function TaskBoard({ date, today, categories, tasks, events }: DayData) {
     : 'Odaberi kategoriju i upiši prvu obavezu'
 
   return (
-    <GlassCard aria-labelledby="obaveze" className="flex flex-1 flex-col gap-3 p-4 landscape:min-[1300px]:p-5">
+    <GlassCard aria-labelledby="obaveze" className="flex flex-col gap-3 p-4 [grid-area:tasks] landscape:min-[1300px]:p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3.5 px-1 py-0.5">
         <h2 id="obaveze" className="text-[23px]">Obaveze</h2>
         <p role="status" className="text-[15px] text-muted">{summary}</p>

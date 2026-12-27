@@ -43,6 +43,29 @@
   --dialog-shadow: 0 30px 80px -10px rgb(18 13 30 / .5), var(--hairline);
   --focus-line: inset 0 0 0 1.5px var(--ring);
 
+  /* Prozor s nebom je isti u obje teme. */
+  --sky: linear-gradient(102deg, #170E30 0, #2E1C57 34%, #4A2F86 60%, #6B46B8 78%, #9678D3 91%, #C4B1EA 104%);
+  --sky-glow: rgb(233 225 248 / .5), rgb(196 177 234 / .18) 55%, transparent;
+  --sky-ink: #fff;
+  --sky-star: #E9E1F8;
+  --sky-track: rgb(233 225 248 / .3);
+  --sky-tick: rgb(233 225 248 / .42);
+  --sky-field: rgb(23 14 48 / .6);
+  --sky-field-line: inset 0 0 0 1px rgb(233 225 248 / .2);
+  --slept-start: #B79CF0;
+  --slept-end: #F3EFFA;
+  --moon-disc: #2E1C57;
+  --moon-ring: rgb(196 177 234 / .55);
+  --moon: #F3EFFA;
+  --sun-halo: rgb(233 225 248 / .28);
+  --sun: #F8F5FD;
+
+  /* Tekućina u čaši, odozgo prema dolje */
+  --water-top: #A98DE0;
+  --water-bottom: #6B46B8;
+  --cup-line: color-mix(in srgb, var(--ink) 50%, transparent);
+  --cup-shine: rgb(255 255 255 / .35);
+
   --r-card: 22px;
   --r-dialog: 24px;
   --r-group: 16px;
@@ -77,6 +100,7 @@
     --active: rgb(183 156 240 / .17);
     --shade: rgb(6 3 14 / .36);
     --ring: #D8CAF2;
+    --water-top: #B79CF0;
     --n1: #56399A;
     --n2: #6B46B8;
     --n3: #8564C9;
@@ -104,6 +128,7 @@
   --active: rgb(183 156 240 / .17);
   --shade: rgb(6 3 14 / .36);
   --ring: #D8CAF2;
+  --water-top: #B79CF0;
   --n1: #56399A;
   --n2: #6B46B8;
   --n3: #8564C9;

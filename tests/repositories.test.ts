@@ -2,8 +2,11 @@ import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { addCategory, listCategories } from '../src/data/categories'
 import { db } from '../src/data/db'
+import { addDrink, listDrinks, undoLastDrink } from '../src/data/drinks'
 import { listEventsForDay } from '../src/data/events'
+import { deleteSleep, saveSleep } from '../src/data/sleep'
 import { addTask, deleteTask, listTasksForDay, updateTask } from '../src/data/tasks'
+import { addWorkout, deleteWorkout, listWorkouts, updateWorkout } from '../src/data/workouts'
 
 beforeEach(async () => {
   await db.delete()
@@ -48,4 +51,39 @@ it('događaji dana: višednevni se vide na svakom danu, cjelodnevni prvi', async
     event('sutra', '2027-01-15'),
   ])
   expect((await listEventsForDay(DAY)).map((e) => e.id)).toEqual(['višednevni', 'u devet'])
+})
+
+describe('tekućina', () => {
+  const amounts = async (date: string) => (await listDrinks(date)).map((d) => d.ml)
+
+  it('poništava zadnji unos tog dana, i kad su unosi istodobni', async () => {
+    await Promise.all([addDrink(DAY, 200), addDrink(DAY, 300), addDrink('2027-01-13', 500)])
+    await addDrink(DAY, 750)
+    expect(await amounts(DAY)).toEqual([200, 300, 750])
+    await undoLastDrink(DAY)
+    await undoLastDrink(DAY)
+    expect(await amounts(DAY)).toEqual([200])
+    await undoLastDrink(DAY)
+    await undoLastDrink(DAY)
+    expect(await amounts(DAY)).toEqual([])
+    expect(await amounts('2027-01-13')).toEqual([500])
+  })
+})
+
+it('san: jedan zapis po danu buđenja', async () => {
+  await saveSleep({ date: DAY, bedTime: '23:30', wakeTime: '07:00' })
+  await saveSleep({ date: DAY, bedTime: '00:15', wakeTime: '07:00' })
+  expect(await db.sleep.toArray()).toMatchObject([{ date: DAY, bedTime: '00:15', wakeTime: '07:00' }])
+  await deleteSleep(DAY)
+  expect(await db.sleep.count()).toBe(0)
+})
+
+it('treninzi: dodavanje, izmjena i brisanje', async () => {
+  const id = await addWorkout(DAY, { type: 'Joga', durationMin: 30, intensity: 1 })
+  await updateWorkout(id, { type: 'Joga', durationMin: 50, intensity: 3, note: 'x' })
+  expect(await listWorkouts(DAY)).toMatchObject([{ id, date: DAY, type: 'Joga', durationMin: 50, intensity: 3, note: 'x' }])
+  await updateWorkout(id, { type: 'Joga', durationMin: 50, intensity: 3, note: undefined })
+  expect((await listWorkouts(DAY))[0]).not.toHaveProperty('note')
+  await deleteWorkout(id)
+  expect(await listWorkouts(DAY)).toEqual([])
 })

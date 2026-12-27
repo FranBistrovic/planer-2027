@@ -36,6 +36,7 @@ export interface Workout extends Stamped {
   /** Planirani događaj iz kojeg je zapis nastao. */
   eventId?: string
   occurrenceDate?: DateStr
+  createdAt: Timestamp
 }
 
 export interface DayNote extends Stamped {

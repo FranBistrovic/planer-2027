@@ -13,4 +13,7 @@ npm run build    # provjera tipova i produkcijska verzija
 npm run e2e      # Playwright (WebKit i Chromium)
 ```
 
+Prijelaz sa starije verzije provjerava `e2e/update.spec.ts` ako je zadana mapa s
+njezinim izgrađenim datotekama: `PREVIOUS_DIST=<mapa> npm run e2e`.
+
 Push na `main` pokreće testove i objavu na GitHub Pages.

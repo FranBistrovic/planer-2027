@@ -12,6 +12,7 @@ const ICONS = {
   right: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  undo: <path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3" />,
   clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   cap: <path d="M2.5 9.5L12 5l9.5 4.5L12 14zM6.5 11.5V16c3 2.3 8 2.3 11 0v-4.5M21.5 9.5V15" />,
   case: <><rect x="3.5" y="8" width="17" height="11.5" rx="3" /><path d="M9 8V5.5h6V8M3.5 13h17" /></>,

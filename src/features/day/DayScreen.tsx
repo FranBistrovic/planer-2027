@@ -3,9 +3,14 @@ import { Navigate, useNavigate, useParams } from 'react-router'
 import { useDay, type DayData } from '../../data/day'
 import { addDays, formatDay, isDateStr } from '../../domain/dates'
 import { greeting } from '../../domain/greeting'
+import { GlassCard } from '../../ui/GlassCard'
 import { ScreenHeader } from '../../ui/ScreenHeader'
 import { useHour, useToday } from '../../ui/useToday'
+import { DayNote } from './DayNote'
+import { SleepWindow } from './SleepWindow'
 import { TaskBoard } from './TaskBoard'
+import { WaterCard } from './WaterCard'
+import { Workouts } from './Workouts'
 
 const typing = () => {
   const active = document.activeElement
@@ -70,7 +75,17 @@ export function DayScreen() {
           current: `/dan/${today}`,
         }}
       />
-      {day && <TaskBoard key={day.date} {...day} />}
+      {day && (
+        <div key={day.date} className="day-grid flex-1">
+          <TaskBoard {...day} />
+          <SleepWindow date={day.date} saved={day.sleep} goal={day.sleepGoalMin} />
+          <WaterCard date={day.date} drinks={day.drinks} goal={day.waterGoalMl} />
+          <GlassCard className="flex flex-col px-4 pt-2 pb-3.5 [grid-area:more]">
+            <Workouts date={day.date} workouts={day.workouts} />
+            <DayNote date={day.date} saved={day.note} />
+          </GlassCard>
+        </div>
+      )}
     </>
   )
 }

@@ -1,19 +1,38 @@
 import type { DateStr } from '../domain/dates'
 import { listCategories } from './categories'
 import { db } from './db'
+import { listDrinks } from './drinks'
 import { listEventsForDay } from './events'
 import { useLive } from './live'
 import { listTasksForDay } from './tasks'
+import { listWorkouts } from './workouts'
 
 /** Sve što ekran Dan prikazuje, učitano odjednom da se dijelovi ne pojavljuju jedan po jedan. */
 async function loadDay(date: DateStr, today: DateStr) {
-  const [settings, categories, tasks, events] = await Promise.all([
+  const [settings, categories, tasks, events, sleep, drinks, workouts, note] = await Promise.all([
     db.settings.get('settings'),
     listCategories(),
     listTasksForDay(date, today),
     listEventsForDay(date),
+    db.sleep.get(date),
+    listDrinks(date),
+    listWorkouts(date),
+    db.dayNotes.get(date),
   ])
-  return { date, today, name: settings?.name, categories, tasks, events }
+  return {
+    date,
+    today,
+    name: settings?.name,
+    sleepGoalMin: settings?.sleepGoalMin ?? 480,
+    waterGoalMl: settings?.waterGoalMl ?? 2000,
+    categories,
+    tasks,
+    events,
+    sleep,
+    drinks,
+    workouts,
+    note: note?.text ?? '',
+  }
 }
 
 export type DayData = Awaited<ReturnType<typeof loadDay>>

@@ -28,7 +28,8 @@ export function Dialog({ open, title, onClose, children }: Props) {
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // Zakašnjeli događaj prethodnog zatvaranja ne smije zatvoriti ponovno otvoren dijalog.
+      onClose={() => { if (!ref.current?.open) onClose() }}
       className="m-auto max-h-[calc(100dvh-28px)] w-[min(440px,calc(100vw-28px))] rounded-dialog bg-solid p-[22px] text-ink shadow-dialog"
     >
       <h2 id={titleId} tabIndex={-1} className="mb-4 text-[21px] outline-none">{title}</h2>
