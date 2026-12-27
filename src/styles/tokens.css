@@ -74,6 +74,12 @@
   --cup-line: color-mix(in srgb, var(--ink) 50%, transparent);
   --cup-shine: rgb(255 255 255 / .35);
 
+  /* Korice i rub police */
+  --cover-shadow: 0 1px 2px rgb(46 28 87 / .34), 0 8px 16px -8px rgb(46 28 87 / .34);
+  --cover-spine: linear-gradient(90deg, rgb(255 255 255 / .2) 0 1.5%, transparent 2% 5%, rgb(18 13 30 / .2) 5.5% 6.5%, transparent 8.5%);
+  --cover-edge: inset 0 0 0 1px rgb(255 255 255 / .14);
+  --ledge: linear-gradient(#C9B8EA 0 3px, #A48BD6);
+
   /* Voćnjak: jedina prigušena zelena u aplikaciji; krošnje, nebo i voda ostaju ljubičasti. */
   --o-sky: linear-gradient(180deg, #CDBBEE 0, #E6DBF7 48%, #F6F1FD 100%);
   --o-star: transparent;
@@ -164,6 +170,8 @@
     --ring: #D8CAF2;
     --holiday: #C9B5F5;
     --water-top: #B79CF0;
+    --cover-shadow: 0 1px 2px rgb(6 3 14 / .6), 0 8px 16px -8px rgb(6 3 14 / .6);
+    --ledge: linear-gradient(#5C4592 0 3px, #3A2A66);
     --n1: #56399A;
     --n2: #6B46B8;
     --n3: #8564C9;
@@ -224,6 +232,8 @@
   --ring: #D8CAF2;
   --holiday: #C9B5F5;
   --water-top: #B79CF0;
+  --cover-shadow: 0 1px 2px rgb(6 3 14 / .6), 0 8px 16px -8px rgb(6 3 14 / .6);
+  --ledge: linear-gradient(#5C4592 0 3px, #3A2A66);
   --n1: #56399A;
   --n2: #6B46B8;
   --n3: #8564C9;

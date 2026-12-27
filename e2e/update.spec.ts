@@ -52,6 +52,7 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
         tx.objectStore('steps').put({ date, count: 4200, updatedAt: 1 })
         tx.objectStore('moods').put({ date, score: 4, updatedAt: 1 })
         tx.objectStore('events').put({ id: 'e', title: 'Stari događaj', categoryId, date, excludedDates: [], updatedAt: 1 })
+        tx.objectStore('books').put({ id: 'b', title: 'Stara knjiga', coverShade: 2, quotes: ['citat'], createdAt: 1, updatedAt: 1 })
         const settings = tx.objectStore('settings').get('settings')
         settings.onsuccess = () => tx.objectStore('settings').put({ ...settings.result, name: 'Test' })
         tx.objectStore('sleep').put({ date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 })
@@ -75,10 +76,11 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
   await expect(page.getByRole('textbox', { name: 'Bilješka' })).toHaveValue('Stara bilješka')
   await expect(page.getByRole('region', { name: 'San', exact: true })).toContainText('7 h 30 min')
   await expect(page.getByRole('region', { name: 'Tekućina' })).toContainText('700 / 1.800 ml')
-  // Kategorija Faks dobiva oznaku, sve ostalo je isto.
+  // Dosadašnje knjige ostaju na polici, a unosi stranica su nova, prazna tablica.
   const migrated = {
     ...before,
-    categories: (before.categories as { name: string }[]).map((c) => (c.name === 'Faks' ? { ...c, isStudy: true } : c)),
+    books: (before.books as object[]).map((b) => ({ ...b, status: 'read' })),
+    bookPages: [],
   }
   expect(await page.evaluate(dump)).toEqual(migrated)
 
@@ -91,6 +93,8 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
   await expect(page.getByRole('region', { name: 'Prosječan san' })).toContainText('7 h 30 min')
   await page.goto(`${app.url}#/raspolozenje/2027-01`)
   await expect(page.getByRole('link', { name: /^Četvrtak, 14\. siječnja.*: Dobro$/ })).toBeVisible()
+  await page.getByRole('link', { name: 'Knjižnica' }).click()
+  await expect(page.getByRole('region', { name: 'Polica' }).getByRole('link', { name: 'Stara knjiga' })).toBeVisible()
   await page.getByRole('link', { name: 'Postavke' }).click()
   await page.getByRole('button', { name: 'Dodaj lijek' }).click()
   await page.getByLabel('Naziv').fill('Lijek A')

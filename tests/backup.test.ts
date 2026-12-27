@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { countRecords, createBackup, importBackup, markBackedUp, restoreBeforeImport } from '../src/data/backup'
+import { addPages, saveBook } from '../src/data/books'
 import { BACKUP_TABLES, BACKUP_VERSION, keyFields, parseBackup, upgradeData, type TableData } from '../src/data/backupFormat'
 import { addCategory, listCategories } from '../src/data/categories'
 import { db } from '../src/data/db'
@@ -53,10 +54,12 @@ async function fillAll() {
       recurrence: { freq: 'weekly', until: '2027-06-30' }, excludedDates: ['2027-01-21'], updatedAt: 2,
     },
   ])
+  const reading = await saveBook(undefined, { title: 'Čitam', status: 'reading', totalPages: 300, coverShade: 3 }, DAY)
+  await addPages(reading.id, 40, DAY)
   await db.books.bulkAdd([
-    { id: 'b1', title: 'Samo naslov', coverShade: 6, quotes: [], createdAt: 1, updatedAt: 1 },
+    { id: 'b1', title: 'Samo naslov', status: 'read', coverShade: 6, quotes: [], createdAt: 1, updatedAt: 1 },
     {
-      id: 'b2', title: 'Sve', author: 'A', coverShade: 1, finishedDate: DAY, rating: 5, impression: 'i',
+      id: 'b2', title: 'Sve', author: 'A', status: 'read', totalPages: 120, coverShade: 1, finishedDate: DAY, rating: 5, impression: 'i',
       quotes: ['prvi', 'drugi'], createdAt: 2, updatedAt: 3,
     },
   ])
@@ -184,6 +187,8 @@ describe('neispravna datoteka', () => {
     ['previše koraka', (r) => { r.data.steps[0].count = 100_001 }],
     ['necijeli koraci', (r) => { r.data.steps[0].count = 1.5 }],
     ['ciljevi bez koraka', (r) => { delete r.data.goals[0].stepGoal }],
+    ['nepoznato stanje knjige', (r) => { r.data.books[0].status = 'x' }],
+    ['nula stranica', (r) => { r.data.bookPages[0].pages = 0 }],
     ['oštećena slika', (r) => { r.data.covers[0].data = '***' }],
     ['dvostruki ključ', (r) => { r.data.drinks.push(r.data.drinks[0]) }],
     ['dvostruki složeni ključ', (r) => { r.data.medicationPlans.push(r.data.medicationPlans[0]) }],
@@ -243,7 +248,7 @@ describe('stanje prije uvoza', () => {
     const { settings: [settings], categories } = await dump()
     // Prije sheme 4 kategorija Faks nije imala oznaku.
     const unmarked = categories.map((c) => { const { isStudy: _, ...rest } = c as Record<string, unknown>; return rest })
-    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals']
+    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals', 'bookPages']
     const data = Object.fromEntries(BACKUP_TABLES.filter((t) => !newer.includes(t)).map((t) => [t, []])) as TableData
     Object.assign(data, {
       settings: [{ ...settings, sleepGoalMin: 450, waterGoalMl: 1800 }], categories: unmarked, dayNotes: [{ date: DAY, text: 'staro', updatedAt: 1 }],
@@ -255,7 +260,7 @@ describe('stanje prije uvoza', () => {
       ...data,
       categories,
       settings: [settings],
-      medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [],
+      medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [],
       goals: [{ from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: expect.any(Number) }],
     })
   })
@@ -277,7 +282,7 @@ describe('stanje prije uvoza', () => {
   })
 })
 
-it.each([1, 2, 3])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
+it.each([1, 2, 3, 4])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
   // Doslovne datoteke objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
   const stamp = { createdAt: 1, updatedAt: 1 }
   const data = {
@@ -302,16 +307,21 @@ it.each([1, 2, 3])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion)
   const goals = [{ from: '0001-01-01', sleepGoalMin, waterGoalMl, stepGoal: 10_000, updatedAt: 1 }]
   const selfCare = { steps: [{ date: DAY, count: 9000, updatedAt: 1 }], moods: [{ date: DAY, score: 4, text: 'r', updatedAt: 1 }] }
   if (schemaVersion >= 3) Object.assign(data, selfCare, { goals, settings: [settings] })
+  const marked = { id: 'f', name: 'Faks', shade: 1, icon: 'cap', order: 1, isTraining: false, isStudy: true, updatedAt: 1 }
+  const own = data.categories
+  if (schemaVersion >= 4) Object.assign(data, { categories: [...own, marked] })
   await fillAll()
   await importBackup(parsed(JSON.stringify({ app: 'planer-2027', schemaVersion, exportedAt: 1, data })))
   const { categories, ...rest } = await dump()
   // Bez kategorije Faks stvara se nova, kao i pri migraciji baze.
-  expect(categories.filter((c) => !('isStudy' in c))).toEqual(data.categories)
+  expect(categories.filter((c) => !('isStudy' in c))).toEqual(own)
   expect(categories.filter((c) => 'isStudy' in c)).toMatchObject([{ name: 'Faks', order: 1, isStudy: true }])
   const { categories: _, ...others } = data
   expect(rest).toEqual({
-    medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [],
+    medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [],
     ...others,
+    // Prema ranijem modelu sve su knjige bile na polici.
+    books: [{ ...data.books[0], status: 'read' }],
     covers: [{ ...data.covers[0], data: new Uint8Array([1, 2, 3]).buffer }],
     settings: [settings],
     goals,

@@ -80,18 +80,25 @@ export async function textContrasts(page: Page, only?: string[]) {
   })
 }
 
-/** Crteži voćnjaka, jedino mjesto s prigušenom zelenom. */
-export const orchardBoxes = (page: Page) =>
-  page.locator('.orchard-art').evaluateAll((all) => all.map((e) => {
+/** Okviri elemenata na snimci. Snimka cijele stranice počinje od njezina vrha, a ne od vrha prozora. */
+const boxes = (page: Page, selector: string, fullPage: boolean) =>
+  page.locator(selector).evaluateAll((all, fullPage) => all.map((e) => {
     const { left, right, top, bottom } = e.getBoundingClientRect()
-    return { left, right, top, bottom }
-  }))
+    const offset = fullPage ? scrollY : 0
+    return { left, right, top: top + offset, bottom: bottom + offset }
+  }), fullPage)
+
+/** Crteži voćnjaka, jedino mjesto s prigušenom zelenom. */
+export const orchardBoxes = (page: Page, fullPage = false) => boxes(page, '.orchard-art', fullPage)
+
+/** Vlastite slike korica smiju biti bilo koje boje. */
+export const photoBoxes = (page: Page, fullPage = false) => boxes(page, '.cover-photo', fullPage)
 
 /** Ondje boja izvan ljubičaste smije biti samo prigušena. */
 const MUTED = 45
 
 /** Zasićeni pikseli izvan ljubičastog raspona nijansi. */
-export function nonPurplePixels(screenshot: Buffer, muted: Awaited<ReturnType<typeof orchardBoxes>> = []) {
+export function nonPurplePixels(screenshot: Buffer, muted: Awaited<ReturnType<typeof orchardBoxes>> = [], photos: typeof muted = []) {
   const png = PNG.sync.read(screenshot)
   const bad = new Set<string>()
   for (let i = 0; i < png.data.length; i += 4) {
@@ -99,11 +106,10 @@ export function nonPurplePixels(screenshot: Buffer, muted: Awaited<ReturnType<ty
     const max = Math.max(r, g, b)
     const chroma = max - Math.min(r, g, b)
     if (chroma <= 12) continue
-    if (chroma <= MUTED && muted.length) {
-      const x = (i / 4) % png.width
-      const y = Math.floor(i / 4 / png.width)
-      if (muted.some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)) continue
-    }
+    const x = (i / 4) % png.width
+    const y = Math.floor(i / 4 / png.width)
+    const inside = (areas: typeof muted) => areas.some((b) => x >= b.left - 1 && x <= b.right && y >= b.top - 1 && y <= b.bottom)
+    if (inside(photos) || (chroma <= MUTED && inside(muted))) continue
     const sector = max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4
     const hue = sector * 60
     if (hue < 243 || hue > 285) bad.add(`rgb(${r} ${g} ${b})`)

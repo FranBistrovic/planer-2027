@@ -1,0 +1,123 @@
+import { expect, test, type Page } from '@playwright/test'
+import { PNG } from 'pngjs'
+import { heading, NOW, put, read, seed } from './helpers'
+import { FULL } from './look'
+
+const dialog = (page: Page) => page.getByRole('dialog')
+const reading = (page: Page) => page.getByRole('region', { name: 'Čitam', exact: true })
+const shelf = (page: Page) => page.getByRole('region', { name: 'Polica', exact: true })
+const undo = (page: Page) => page.getByRole('button', { name: 'Poništi', exact: true }).last()
+
+test.beforeEach(async ({ page }) => { await page.clock.install({ time: NOW }) })
+
+test('od prve knjige do police: naslov, stranice, završetak, ispravak', async ({ page }) => {
+  await page.goto('#/knjiznica')
+  await page.getByRole('button', { name: 'Čitam' }).click()
+  await dialog(page).getByLabel('Naslov').fill('Nova knjiga')
+  await dialog(page).getByLabel('Broj stranica (neobavezno)').fill('60')
+  await dialog(page).getByRole('button', { name: 'Spremi' }).click()
+  await expect(reading(page)).toContainText('0 od 60 str.')
+
+  // Dva dodira: knjiga, pa broj.
+  await reading(page).getByRole('button', { name: 'Dodaj stranice: Nova knjiga' }).click()
+  await dialog(page).getByRole('button', { name: 'Dodaj 20 stranica' }).dblclick()
+  await expect(dialog(page)).toBeHidden()
+  await expect(reading(page)).toContainText('20 od 60 str.')
+  await undo(page).click()
+  await expect(reading(page)).toContainText('0 od 60 str.')
+
+  await reading(page).getByRole('button', { name: 'Stranice: Nova knjiga', exact: true }).click()
+  await dialog(page).getByLabel('Drugi broj').fill('61')
+  await dialog(page).getByRole('button', { name: 'Dodaj', exact: true }).click()
+  await expect(dialog(page).getByRole('alert')).toHaveText('Do kraja je ostalo još 60 stranica.')
+  await dialog(page).getByLabel('Drugi broj').fill('60')
+  await dialog(page).getByRole('button', { name: 'Dodaj', exact: true }).click()
+  await expect(page.getByText('Pročitano! „Nova knjiga“ je na polici')).toBeVisible()
+  await expect(page.getByText('Pročitano u 2027.: 1 knjiga')).toBeVisible()
+
+  await shelf(page).getByRole('link', { name: /^Nova knjiga/ }).click()
+  await page.getByRole('button', { name: 'Ocjena 4 od 5' }).click()
+  await expect(page.getByRole('button', { name: 'Ocjena 4 od 5' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('textbox', { name: 'Dojam' }).fill('Dojam čćđšž')
+  await page.getByRole('button', { name: 'Dodaj citat' }).click()
+  await dialog(page).getByLabel('Tekst').fill('Citat čćđšž')
+  await dialog(page).getByRole('button', { name: 'Spremi' }).click()
+  await expect(page.getByRole('button', { name: 'Citat čćđšž' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Ispravi unos: Danas, 60 str.' }).click()
+  await dialog(page).getByLabel('Broj stranica').fill('50')
+  await dialog(page).getByRole('button', { name: 'Spremi' }).click()
+  await expect(page.getByText('Knjiga je opet u „Čitam“')).toBeVisible()
+  await expect(page.getByText('50 od 60 str.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Dojam' })).toHaveValue('Dojam čćđšž')
+  expect(await read(page, 'books')).toMatchObject([{ status: 'reading', rating: 4, quotes: ['Citat čćđšž'] }])
+})
+
+test('slika korica: smanjena, ostaje nakon osvježavanja i može se ukloniti', { tag: '@oba' }, async ({ page }) => {
+  const png = new PNG({ width: 1500, height: 1800 })
+  png.data.fill(200)
+  await page.goto('#/knjiznica')
+  await page.getByRole('button', { name: 'Već pročitano' }).click()
+  await dialog(page).getByLabel('Naslov').fill('Sa slikom')
+  await dialog(page).getByLabel('Slika korica').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: Buffer.from('nije slika') })
+  await expect(dialog(page).getByRole('alert')).toContainText('ne može otvoriti')
+  await dialog(page).getByLabel('Slika korica').setInputFiles({ name: 'x.png', mimeType: 'image/png', buffer: PNG.sync.write(png) })
+  await expect(dialog(page).locator('.cover-photo')).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'Spremi' }).click()
+  await expect(page.getByText('Bez datuma', { exact: true })).toBeVisible()
+  await expect(page.getByText('Pročitano u 2027.: 0 knjiga')).toBeVisible()
+  await page.reload()
+  const size = () => page.locator('.cover-photo').evaluate(async (e: HTMLImageElement) => { await e.decode(); return [e.naturalWidth, e.naturalHeight] })
+  expect(await size()).toEqual([600, 720])
+  expect(await read(page, 'covers')).toMatchObject([{ mime: 'image/jpeg' }])
+
+  await shelf(page).getByRole('link', { name: 'Sa slikom' }).click()
+  await page.getByRole('button', { name: 'Uredi' }).click()
+  await dialog(page).getByRole('button', { name: 'Ukloni sliku' }).click()
+  await dialog(page).getByRole('button', { name: 'Spremi' }).click()
+  await expect(page.locator('.cover-photo')).toHaveCount(0)
+  expect(await read(page, 'covers')).toEqual([])
+})
+
+test('pretraga, redoslijed, povratak na popis i brisanje', async ({ page }) => {
+  await seed(page, {})
+  await put(page, { books: FULL.books, bookPages: FULL.bookPages, covers: FULL.covers })
+  await page.goto('#/knjiznica')
+  const search = page.getByRole('searchbox', { name: 'Pretraži knjige' })
+  await search.fill('mazuranic')
+  await expect(reading(page).getByRole('article')).toHaveCount(1)
+  await expect(shelf(page).getByRole('link')).toHaveCount(1)
+  await search.fill('nepostojeća')
+  await expect(page.getByText('Nema knjige za „nepostojeća“.')).toBeVisible()
+  await search.fill('starac')
+
+  await shelf(page).getByRole('link', { name: /^Starac i more/ }).click()
+  await expect(heading(page)).toHaveText('Starac i more')
+  await page.getByRole('main').getByRole('link', { name: 'Knjižnica' }).click()
+  await expect(search).toHaveValue('starac')
+  await page.getByRole('button', { name: 'Očisti pretragu' }).click()
+
+  await page.getByRole('button', { name: 'Po ocjeni' }).click()
+  await expect(shelf(page).getByRole('link').first()).toHaveAccessibleName(/^Starac i more.*ocjena 5 od 5/)
+  await expect(shelf(page).getByRole('link').last()).toHaveAccessibleName(/^Čudnovate/)
+
+  // Povratak na isto mjesto na popisu.
+  await page.evaluate(() => scrollTo(0, 200))
+  const position = await page.evaluate(() => scrollY)
+  expect(position).toBe(200)
+  await shelf(page).getByRole('link', { name: /^Tajni vrt/ }).click()
+  await expect(heading(page)).toHaveText('Tajni vrt')
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await page.getByRole('main').getByRole('link', { name: 'Knjižnica' }).click()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(position)
+
+  await shelf(page).getByRole('link', { name: /^Starac i more/ }).click()
+  await page.getByRole('button', { name: 'Obriši' }).click()
+  await expect(heading(page)).toHaveText('Knjižnica')
+  await expect(shelf(page).getByRole('link', { name: /^Starac/ })).toHaveCount(0)
+  await undo(page).click()
+  await expect(shelf(page).getByRole('link', { name: /^Starac/ })).toBeVisible()
+  await expect(page.locator('.cover-photo')).toBeVisible()
+  expect((await read(page, 'bookPages')).filter((p) => p.bookId === 'k4')).toHaveLength(2)
+})

@@ -1,6 +1,7 @@
 import { expect, type Page, type TestInfo } from '@playwright/test'
 import { layoutProblems, type Data } from './helpers'
-import { nonPurplePixels, orchardBoxes, textContrasts } from './pixels'
+import { PNG } from 'pngjs'
+import { nonPurplePixels, orchardBoxes, photoBoxes, textContrasts } from './pixels'
 
 export const SCREENS = [
   ['Početna', '#/dan/2027-01-14', 'Dobar dan'],
@@ -44,7 +45,7 @@ export async function look(page: Page, info: TestInfo, name: string, { dialog, f
     }
     const path = `test-results/snimke/${info.project.name}-${colorScheme}-${name}.png`
     const shot = await page.screenshot({ path, scale: 'css', fullPage })
-    expect(nonPurplePixels(shot, await orchardBoxes(page)), where).toEqual([])
+    expect(nonPurplePixels(shot, await orchardBoxes(page, fullPage), await photoBoxes(page, fullPage)), where).toEqual([])
     expect(await layoutProblems(page), where).toEqual({ small: [], overflow: 0 })
     const blurred = await page.evaluate(() => [...document.querySelectorAll('*')].filter((e) => {
       const s = getComputedStyle(e)
@@ -56,6 +57,13 @@ export async function look(page: Page, info: TestInfo, name: string, { dialog, f
 }
 
 const TODAY = '2027-01-14'
+
+/** Fotografija korica: namjerno zelena, jer je to jedina dopuštena boja izvan palete. */
+function photo(): string {
+  const png = new PNG({ width: 60, height: 90 })
+  for (let i = 0; i < png.data.length; i += 4) png.data.set([40, 90 + (i / png.data.length) * 90, 60, 255], i)
+  return PNG.sync.write(png).toString('base64')
+}
 
 /** Pun planer: nešto na svakom ekranu, i dan s više stavki nego što stane u Mjesec. */
 export const FULL: Data = {
@@ -117,4 +125,26 @@ export const FULL: Data = {
     { medicationId: 'a', date: TODAY, part: 'morning', time: '08:10', amount: '1 tableta' },
     { medicationId: 'c', date: TODAY, time: '09:30', amount: '10 ml' },
   ],
+  books: [
+    { id: 'k1', title: 'Zločin i kazna', author: 'Fjodor M. Dostojevski', status: 'reading', totalPages: 624, coverShade: 1, quotes: ['Prvi citat.'] },
+    { id: 'k2', title: 'Na Drini ćuprija', author: 'Ivo Andrić', status: 'reading', totalPages: 384, coverShade: 4, quotes: [] },
+    { id: 'k3', title: 'Priče iz davnine', author: 'Ivana Brlić-Mažuranić', status: 'reading', coverShade: 3, quotes: [] },
+    {
+      id: 'k4', title: 'Starac i more', author: 'Ernest Hemingway', status: 'read', totalPages: 112, coverShade: 2, finishedDate: '2027-01-09', rating: 5,
+      impression: 'Kratka, a dugo ostane. Dovoljno dug dojam da prijeđe u drugi red.', quotes: ['Prvi citat.', 'Drugi, nešto dulji citat koji sigurno ide u više od jednog reda.'],
+    },
+    { id: 'k5', title: 'Mali princ', author: 'Antoine de Saint-Exupéry', status: 'read', coverShade: 5, finishedDate: '2027-01-03', rating: 4, quotes: [] },
+    { id: 'k6', title: 'Čudnovate zgode šegrta Hlapića', author: 'Ivana Brlić-Mažuranić', status: 'read', coverShade: 6, finishedDate: '2027-01-02', quotes: [] },
+    ...['Proces', 'Ponos i predrasude', 'Šuma Striborova', 'Povratak Filipa Latinovicza', 'Tajni vrt', 'Dundo Maroje', 'Prosjaci i sinovi'].map((title, i) => (
+      { id: `k2026${i}`, title, status: 'read', coverShade: (i % 6) + 1, finishedDate: `2026-0${i + 1}-11`, rating: (i % 5) + 1, quotes: [] })),
+    { id: 'k7', title: 'Đuka Begović', author: 'Ivan Kozarac', status: 'read', coverShade: 5, rating: 4, quotes: [] },
+  ],
+  bookPages: [
+    ...[42, 35, 58, 31].map((pages, i) => ({ bookId: 'k1', date: `2027-01-1${i}`, pages })),
+    { id: 'p2', bookId: 'k2', date: TODAY, pages: 330 },
+    { id: 'p3', bookId: 'k3', date: TODAY, pages: 62 },
+    { id: 'p4', bookId: 'k4', date: '2027-01-08', pages: 60 },
+    { id: 'p5', bookId: 'k4', date: '2027-01-09', pages: 52 },
+  ],
+  covers: [{ bookId: 'k4', data: photo(), mime: 'image/png' }],
 }

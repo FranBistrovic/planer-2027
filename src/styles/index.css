@@ -5,6 +5,7 @@
 @import "./calendar.css";
 @import "./week.css";
 @import "./moods.css";
+@import "./library.css";
 
 @font-face {
   font-family: "Onest";

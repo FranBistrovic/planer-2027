@@ -25,14 +25,15 @@ const dump = (page: Page, skip: string[] = []) => page.evaluate((skip) => new Pr
 }), skip)
 const records = (page: Page) => dump(page, ['importBackup'])
 
-/** Tablice bez ekrana: događaji, knjige i korice. */
+/** Zapisi koje ovaj test ne unosi kroz ekran: događaji, knjige, stranice i korice. */
 const seedHidden = (page: Page) => page.evaluate(() => new Promise<void>((resolve, reject) => {
   const open = indexedDB.open('planer-2027')
   open.onsuccess = () => {
     const db = open.result
-    const tx = db.transaction(['events', 'books', 'covers'], 'readwrite')
+    const tx = db.transaction(['events', 'books', 'bookPages', 'covers'], 'readwrite')
     tx.objectStore('events').put({ id: 'e', title: 'Događaj', date: '2027-01-14', categoryId: 'k', excludedDates: [], updatedAt: 1 })
-    tx.objectStore('books').put({ id: 'b', title: 'Knjiga', coverShade: 2, quotes: ['citat'], createdAt: 1, updatedAt: 1 })
+    tx.objectStore('books').put({ id: 'b', title: 'Knjiga', status: 'read', coverShade: 2, quotes: ['citat'], createdAt: 1, updatedAt: 1 })
+    tx.objectStore('bookPages').put({ id: 'p', bookId: 'b', date: '2027-01-14', pages: 40, createdAt: 1, updatedAt: 1 })
     tx.objectStore('covers').put({ bookId: 'b', data: Uint8Array.from({ length: 40_000 }, (_, i) => i % 256).buffer, mime: 'image/jpeg', updatedAt: 1 })
     tx.oncomplete = () => { db.close(); resolve() }
     tx.onerror = () => reject(tx.error)

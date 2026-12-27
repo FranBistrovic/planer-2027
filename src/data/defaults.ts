@@ -1,4 +1,4 @@
-import type { Category, Goals, Settings, Shade, Timestamp } from './types'
+import type { Book, Category, Goals, Settings, Shade, Timestamp } from './types'
 
 const CATEGORIES: [name: string, icon: string, shade: Shade][] = [
   ['Faks', 'cap', 1],
@@ -52,6 +52,9 @@ export function splitGoals({ sleepGoalMin, waterGoalMl, ...settings }: SettingsV
     goals: { from: ALWAYS, sleepGoalMin, waterGoalMl, stepGoal: DEFAULT_GOALS.stepGoal, updatedAt: settings.updatedAt },
   }
 }
+
+/** Prijelaz na shemu 5: prema ranijem modelu sve su knjige bile na polici. */
+export const shelved = (book: Omit<Book, 'status'>): Book => ({ ...book, status: 'read' })
 
 /**
  * Prijelaz na shemu 4: kategorija koju treba spremiti s oznakom `isStudy`. To je ona

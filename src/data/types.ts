@@ -92,11 +92,24 @@ export interface Book extends Stamped {
   id: string
   title: string
   author?: string
+  /** Čita se ili je na polici. Datum završetka o tome ne odlučuje. */
+  status: 'reading' | 'read'
+  totalPages?: number
   coverShade: Shade
+  /** Samo uz `read`, i tada neobavezno. */
   finishedDate?: DateStr
   rating?: number
   impression?: string
   quotes: string[]
+  createdAt: Timestamp
+}
+
+/** Koliko je stranica dodano, a ne do koje se stiglo. */
+export interface BookPages extends Stamped {
+  id: string
+  bookId: string
+  date: DateStr
+  pages: number
   createdAt: Timestamp
 }
 

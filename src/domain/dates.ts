@@ -84,6 +84,12 @@ export function formatShort(date: DateStr, reference: DateStr): string {
   return `${d}. ${m}.${y === parts(reference)[0] ? '' : ` ${y}.`}`
 }
 
+/** "14. siječnja 2027." */
+export function formatFull(date: DateStr): string {
+  const [y, m, d] = parts(date)
+  return `${d}. ${MONTHS_GENITIVE[m - 1]} ${y}.`
+}
+
 /** Trenutak prema lokalnom satu: "14. siječnja 2027. u 10:00". */
 export function formatMoment(timestamp: number): string {
   const d = new Date(timestamp)

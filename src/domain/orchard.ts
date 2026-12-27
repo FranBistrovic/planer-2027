@@ -2,6 +2,7 @@ import type { Drink, Goals, Sleep, Steps } from '../data/types'
 import { DEFAULT_GOALS } from '../data/defaults'
 import type { DateStr } from './dates'
 import { sleepMinutes, toMinutes } from './sleep'
+import { countOf } from './numbers'
 
 /** Broj ispunjenih ciljeva: prazno mjesto, klica, mladica, stablo. */
 export type Stage = 0 | 1 | 2 | 3
@@ -65,11 +66,7 @@ const FORMS = [
   [1, 'klica', 'klice', 'klica'],
 ] as const
 
-function counted(n: number, [, one, few, many]: (typeof FORMS)[number]) {
-  const [last, teens] = [n % 10, n % 100]
-  if (last === 1 && teens !== 11) return `${n} ${one}`
-  return `${n} ${last >= 2 && last <= 4 && (teens < 12 || teens > 14) ? few : many}`
-}
+const counted = (n: number, [, one, few, many]: (typeof FORMS)[number]) => countOf(n, one, few, many)
 
 export const countTrees = (n: number) => counted(n, FORMS[0])
 

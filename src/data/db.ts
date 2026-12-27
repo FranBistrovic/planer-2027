@@ -1,7 +1,7 @@
 import { Dexie, type Table } from 'dexie'
-import { defaultCategories, defaultGoals, defaultSettings, splitGoals, studyCategory, type SettingsV2 } from './defaults'
+import { defaultCategories, defaultGoals, defaultSettings, shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
 import type {
-  Book, Category, Cover, DayNote, Drink, Goals, ImportBackup, Medication, MedicationIntake, MedicationPlan, Mood, PlannerEvent, Settings, Sleep, Steps,
+  Book, BookPages, Category, Cover, DayNote, Drink, Goals, ImportBackup, Medication, MedicationIntake, MedicationPlan, Mood, PlannerEvent, Settings, Sleep, Steps,
   Task, Workout,
 } from './types'
 
@@ -19,6 +19,7 @@ export class PlannerDb extends Dexie {
   declare tasks: Table<Task, string>
   declare books: Table<Book, string>
   declare covers: Table<Cover, string>
+  declare bookPages: Table<BookPages, string>
   declare medications: Table<Medication, string>
   declare medicationPlans: Table<MedicationPlan, [medicationId: string, from: string]>
   declare medicationIntakes: Table<MedicationIntake, string>
@@ -63,6 +64,12 @@ export class PlannerDb extends Dexie {
     this.version(4).stores({}).upgrade(async (tx) => {
       const categories = tx.table('categories')
       await categories.put(studyCategory(await categories.toArray(), Date.now()))
+    })
+    this.version(5).stores({
+      bookPages: 'id, bookId',
+    }).upgrade(async (tx) => {
+      const books = tx.table('books')
+      await books.bulkPut((await books.toArray()).map(shelved))
     })
     // Samo pri stvaranju baze, u istoj transakciji.
     this.on('populate', (tx) => {

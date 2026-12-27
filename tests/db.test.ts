@@ -37,6 +37,7 @@ describe('baza', () => {
       steps: 'date',
       moods: 'date',
       goals: 'from',
+      bookPages: 'id, bookId',
     })
   })
 
@@ -60,7 +61,7 @@ describe('baza', () => {
     }
   })
 
-  it.each([1, 2, 3])('prijelaz s objavljene verzije %i čuva svaki zapis', async (version) => {
+  it.each([1, 2, 3, 4])('prijelaz s objavljene verzije %i čuva svaki zapis', async (version) => {
     // Doslovne sheme objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
     const old = new Dexie(NAME)
     old.version(1).stores({
@@ -90,6 +91,7 @@ describe('baza', () => {
         goals: 'from',
       })
     }
+    if (version >= 4) old.version(4).stores({})
     const date = '2027-01-14'
     const records: Record<string, object> = {
       sleep: { date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 },
@@ -119,27 +121,33 @@ describe('baza', () => {
         goals: { from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 },
       })
     }
+    // Verzija 4 već ima označenu kategoriju Faks.
+    const marked = { id: 'f', name: 'Faks', shade: 1, icon: 'cap', order: 1, isTraining: false, isStudy: true, updatedAt: 1 }
     await old.open()
     expect(old.tables.map((t) => t.name).sort()).toEqual(Object.keys(records).sort())
     for (const [table, record] of Object.entries(records)) await old.table(table).add(record)
+    if (version >= 4) await old.table('categories').add(marked)
     old.close()
 
     db = new PlannerDb(NAME)
     await db.open()
-    expect(db.verno).toBe(4)
+    expect(db.verno).toBe(5)
     // Ciljevi samo mijenjaju mjesto: vlastite vrijednosti ostaju iste i vrijede za sve dotadašnje dane.
     records.settings = { id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 }
     records.goals = { from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 }
+    // Dosadašnje knjige sve su bile na polici.
+    records.books = { ...records.books, status: 'read' }
     // Bez kategorije Faks stvara se nova, na kraju popisa.
     const [own, study, ...rest] = (await db.categories.toArray()).sort((a, b) => a.order - b.order)
     expect([own, rest]).toEqual([records.categories, []])
     expect(study).toMatchObject({ name: 'Faks', icon: 'cap', order: 1, isStudy: true, isTraining: false })
+    if (version >= 4) expect(study).toEqual(marked)
     for (const { name } of db.tables.filter((t) => t.name !== 'categories')) expect(await db.table(name).toArray(), name).toEqual(records[name] ? [records[name]] : [])
   })
 
   it('prijelaz na verziju 4 označava samo prvu kategoriju Faks, a ostalo ne mijenja', async () => {
     const old = new Dexie(NAME)
-    old.version(3).stores({ categories: 'id', settings: 'id', goals: 'from' })
+    old.version(3).stores({ categories: 'id', settings: 'id', goals: 'from', books: 'id, finishedDate' })
     const category = (id: string, name: string, order: number) => ({ id, name, shade: 1, icon: 'cap', order, isTraining: false, updatedAt: 1 })
     const all = [category('a', 'Posao', 0), category('b', 'Faks', 5), category('c', 'Faks', 2)]
     await old.table('categories').bulkAdd(all)

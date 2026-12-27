@@ -18,6 +18,8 @@ const ICONS = {
   plus: <path d="M12 5v14M5 12h14" />,
   undo: <path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3" />,
   trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 10.5v5.5M13.7 10.5v5.5" />,
+  search: <><circle cx="10.8" cy="10.8" r="6.3" /><path d="M15.5 15.5L20 20" /></>,
+  photo: <><rect x="3.5" y="5" width="17" height="14" rx="3" /><circle cx="8.7" cy="10" r="1.6" /><path d="M4 17l5-4 3.5 2.6L16 12l4.4 4" /></>,
   close: <path d="M7 7l10 10M17 7L7 17" />,
   clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   cap: <path d="M2.5 9.5L12 5l9.5 4.5L12 14zM6.5 11.5V16c3 2.3 8 2.3 11 0v-4.5M21.5 9.5V15" />,

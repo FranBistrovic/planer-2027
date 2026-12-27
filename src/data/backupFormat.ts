@@ -3,8 +3,8 @@ import { z } from 'zod'
 import { addDays } from '../domain/dates'
 import { MAX_STEPS } from '../domain/steps'
 import type { PlannerDb } from './db'
-import { splitGoals, studyCategory, type SettingsV2 } from './defaults'
-import type { Category, Timestamp } from './types'
+import { shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
+import type { Book, Category, Timestamp } from './types'
 
 /** Sve tablice osim stanja prije uvoza, koje ostaje samo na uređaju. */
 type TableName = Exclude<{ [K in keyof PlannerDb]: PlannerDb[K] extends { bulkAdd: unknown } ? K : never }[keyof PlannerDb], 'importBackup'>
@@ -50,6 +50,11 @@ const VERSIONS: { version: number; tables: TableName[]; upgrade?: (data: TableDa
       data.categories = known ? categories.map((c) => (c.id === study.id ? study : c)) : [...categories, study]
     },
   },
+  {
+    version: 5,
+    tables: ['bookPages'],
+    upgrade: (data) => { data.books = (data.books as Book[]).map(shelved) },
+  },
 ]
 export const BACKUP_VERSION = VERSIONS.at(-1)!.version
 
@@ -58,6 +63,7 @@ const id = z.string().min(1)
 const date = z.string().refine((v) => /^\d{4,6}-\d{2}-\d{2}$/.test(v) && addDays(v, 0) === v)
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const timestamp = z.number().min(0).max(8.64e15)
+const pages = z.int().min(1)
 const amount = z.number().nonnegative()
 const text = z.string()
 const shade = z.literal([1, 2, 3, 4, 5, 6])
@@ -100,9 +106,10 @@ const RECORDS = {
     doneDate: date.optional(), ...stamps,
   }),
   books: record({
-    id, title: text, author: text.optional(), coverShade: shade, finishedDate: date.optional(),
+    id, title: text, author: text.optional(), status: z.enum(['reading', 'read']), totalPages: pages.optional(), coverShade: shade, finishedDate: date.optional(),
     rating: z.number().min(1).max(5).optional(), impression: text.optional(), quotes: z.array(text), ...stamps,
   }),
+  bookPages: record({ id, bookId: id, date, pages, ...stamps }),
   covers: record({ bookId: id, data: bytes, mime: text, updatedAt: timestamp }),
   medications: record({ id, name: text, note: text.optional(), ...stamps }),
   medicationPlans: record({

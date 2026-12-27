@@ -37,7 +37,7 @@ for (const [part, screens] of [EMPTY.slice(0, 5), EMPTY.slice(5)].entries()) {
       await page.goto(hash)
       await expect(heading(page)).toHaveText(title)
       // Sadržaj ovih ekrana dolazi iz baze nakon naslova.
-      const content = { Tjedan: '.week-grid', Raspoloženje: '.mood-day' }[name as string]
+      const content = { Tjedan: '.week-grid', Raspoloženje: '.mood-day', Knjižnica: '.empty-shelf' }[name as string]
       if (content) await expect(page.locator(content).first()).toBeVisible()
       await look(page, info, name)
     }
@@ -180,6 +180,38 @@ test('popunjen Tjedan i pregled raspoloženja', ALL, async ({ page }, info) => {
   await look(page, info, 'Raspolozenje-popunjeno', { fullPage: true })
 })
 
+test('popunjena Knjižnica, knjiga i dijalozi', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  await page.goto('#/knjiznica')
+  const photo = page.locator('.cover-photo').first()
+  await expect(photo).toBeVisible()
+  await expect(page.getByText('Pročitano u 2027.: 3 knjige')).toBeVisible()
+  await look(page, info, 'Knjiznica-popunjena')
+  await page.getByRole('button', { name: 'Po ocjeni' }).click()
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await look(page, info, 'Knjiznica-dno')
+
+  await page.getByRole('button', { name: 'Stranice: Zločin i kazna', exact: true }).click()
+  await look(page, info, 'dijalog-stranice', { dialog: true })
+  await closeDialog(page)
+  await page.getByRole('button', { name: 'Dodaj knjigu' }).click()
+  await dialog(page).getByText('Već pročitano').click()
+  await look(page, info, 'dijalog-knjiga', { dialog: true })
+  await closeDialog(page)
+
+  await page.goto('#/knjiznica/k1')
+  await expect(heading(page)).toHaveText('Zločin i kazna')
+  await look(page, info, 'Knjiga-citam')
+  await page.getByRole('button', { name: /^Ispravi unos: Jučer/ }).click()
+  await look(page, info, 'dijalog-unos', { dialog: true })
+  await closeDialog(page)
+  await page.goto('#/knjiznica/k4')
+  await expect(photo).toBeVisible()
+  await look(page, info, 'Knjiga-procitana')
+  await page.getByRole('button', { name: 'Uredi' }).click()
+  await look(page, info, 'dijalog-knjiga-slika', { dialog: true })
+})
+
 test('Postavke: lijekovi i kopija', ALL, async ({ page }, info) => {
   // Bez dijeljenja, kao na laptopu.
   await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
@@ -295,6 +327,7 @@ test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', {
     ['Početna', TODAY, 'main li'], ['Self care', '#/self-care/2027-01-14', '.island-touch'],
     ['Mjesec', '#/mjesec/2027-08', '.month-item'], ['Godina', '#/godina/2027', '.year-day'],
     ['Tjedan', '#/tjedan/2027-01-11', '.week-block'], ['Raspoloženje', '#/raspolozenje/2027-01', '.mood-face'], ['Faks', '#/faks', 'main li'],
+    ['Knjižnica', '#/knjiznica', '.shelf'], ['Knjiga', '#/knjiznica/k4', '.quote'],
   ]) {
     await page.goto(hash)
     await expect(page.locator(ready).first()).toBeAttached()

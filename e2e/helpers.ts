@@ -33,7 +33,7 @@ export const layoutProblems = (page: Page) =>
   }))
 
 type Row = Record<string, unknown>
-/** Zapisi po tablicama. `category` je naziv početne kategorije, a ID i vremena dodaju se sami. */
+/** Zapisi po tablicama. `category` je naziv početne kategorije, a ID i vremena dodaju se sami. Slika je base64. */
 export type Data = Record<string, Row[]>
 
 /** Upisuje zapise izravno u otvorenu bazu, pa osvježi stranicu. */
@@ -52,6 +52,7 @@ export async function put(page: Page, data: Data) {
             ...(table === 'events' && { excludedDates: [] }),
             updatedAt: 1,
             ...row,
+            ...(table === 'covers' && { data: Uint8Array.from(atob(row.data as string), (c) => c.charCodeAt(0)).buffer }),
           }))
         }
       }
