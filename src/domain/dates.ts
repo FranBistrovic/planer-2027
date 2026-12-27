@@ -1,0 +1,70 @@
+/** Lokalni datum "YYYY-MM-DD". Nikad ne prolazi kroz UTC pretvorbu. */
+export type DateStr = string
+
+const WEEKDAYS = ['Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota', 'Nedjelja']
+const MONTHS = ['Siječanj', 'Veljača', 'Ožujak', 'Travanj', 'Svibanj', 'Lipanj', 'Srpanj', 'Kolovoz', 'Rujan', 'Listopad', 'Studeni', 'Prosinac']
+const MONTHS_GENITIVE = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca']
+
+const pad = (n: number, length = 2) => String(n).padStart(length, '0')
+
+/** Podne umjesto ponoći: pomak ljetnog vremena tada ne može promijeniti datum. */
+function toDate(year: number, month: number, day: number): Date {
+  const d = new Date(2000, 0, 1, 12)
+  d.setFullYear(year, month - 1, day)
+  return d
+}
+
+const parts = (date: DateStr) => date.split('-').map(Number) as [number, number, number]
+
+export function toDateStr(d: Date): DateStr {
+  return `${pad(d.getFullYear(), 4)}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export const today = (): DateStr => toDateStr(new Date())
+
+export function isDateStr(value: string | undefined): value is DateStr {
+  return !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && toDateStr(toDate(...parts(value))) === value
+}
+
+export const isMonthStr = (value: string | undefined): value is string => isDateStr(`${value}-01`)
+
+export const isYearStr = (value: string | undefined): value is string => !!value && /^\d{4}$/.test(value)
+
+export function addDays(date: DateStr, days: number): DateStr {
+  const [y, m, d] = parts(date)
+  return toDateStr(toDate(y, m, d + days))
+}
+
+/** `month` je "YYYY-MM". */
+export function addMonths(month: string, count: number): string {
+  const [y, m] = parts(month)
+  return toDateStr(toDate(y, m + count, 1)).slice(0, 7)
+}
+
+/** 0 = ponedjeljak, 6 = nedjelja. */
+export function weekdayIndex(date: DateStr): number {
+  return (toDate(...parts(date)).getDay() + 6) % 7
+}
+
+export const startOfWeek = (date: DateStr): DateStr => addDays(date, -weekdayIndex(date))
+
+export function formatDay(date: DateStr): string {
+  const [, m, d] = parts(date)
+  return `${WEEKDAYS[weekdayIndex(date)]}, ${d}. ${MONTHS_GENITIVE[m - 1]}`
+}
+
+export function formatMonth(month: string): string {
+  const [y, m] = parts(month)
+  return `${MONTHS[m - 1]} ${y}.`
+}
+
+/** Raspon tjedna i godina ili godine u koje pada. */
+export function formatWeek(monday: DateStr): { range: string; years: string } {
+  const [y1, m1, d1] = parts(monday)
+  const [y2, m2, d2] = parts(addDays(monday, 6))
+  const start = m1 === m2 ? `${d1}.` : `${d1}. ${MONTHS_GENITIVE[m1 - 1]}`
+  return {
+    range: `${start} – ${d2}. ${MONTHS_GENITIVE[m2 - 1]}`,
+    years: y1 === y2 ? `${y1}.` : `${y1}./${y2}.`,
+  }
+}

@@ -1,0 +1,143 @@
+/*
+ * Jedini izvor boja, nijansi, radijusa, sjena i stakla.
+ * Ekrani koriste ove varijable (izravno ili kroz Tailwind temu u index.css).
+ */
+:root {
+  --bg: radial-gradient(60% 50% at 88% 8%, #D2C1F0, transparent 75%),
+    radial-gradient(65% 55% at 12% 96%, #CDBBEE, transparent 75%),
+    linear-gradient(165deg, #F6F3FB, #E4DAF5);
+  --base: #EDE6F8;
+  --ink: #221A33;
+  --muted: #574B70;
+  --accent: #6B46B8;
+  --on-accent: #fff;
+  --glass: rgb(255 255 255 / .56);
+  --solid: #FAF8FD;
+  --edge: rgb(255 255 255 / .75);
+  --hair: rgb(74 47 134 / .13);
+  --fill: rgb(255 255 255 / .5);
+  --active: rgb(107 70 184 / .13);
+  --shade: rgb(60 36 116 / .13);
+  --ring: #4A2F86;
+  --field: color-mix(in srgb, var(--ink) 50%, var(--solid));
+
+  /* 6 nijansi kategorija (--nN) i boja ikone na njima (--gN) */
+  --n1: #2E1C57;
+  --n2: #4A2F86;
+  --n3: #6B46B8;
+  --n4: #9678D3;
+  --n5: #B9A2E5;
+  --n6: #D8CAF2;
+  --g1: #fff;
+  --g2: #fff;
+  --g3: #fff;
+  --g4: #1D1230;
+  --g5: #1D1230;
+  --g6: #1D1230;
+  color-scheme: light;
+
+  --backdrop: rgb(18 13 30 / .45);
+  --glass-filter: blur(24px) saturate(1.35);
+  --card-shadow: 0 0 0 .5px var(--hair), 0 10px 30px -12px var(--shade), inset 0 0 0 1px var(--edge);
+  --hairline: inset 0 0 0 1px var(--hair);
+  --dialog-shadow: 0 30px 80px -10px rgb(18 13 30 / .5), var(--hairline);
+
+  --r-card: 22px;
+  --r-dialog: 24px;
+  --r-group: 16px;
+  --r-nav: 14px;
+  --r-button: 13px;
+  --r-icon: 10px;
+
+  --font: "Onest", sans-serif;
+
+  --inset-top: max(14px, env(safe-area-inset-top));
+  --inset-right: max(14px, env(safe-area-inset-right));
+  --inset-bottom: max(14px, env(safe-area-inset-bottom));
+  --inset-left: max(12px, env(safe-area-inset-left));
+}
+
+/* Tamna tema je zapisana dvaput: prema uređaju i za ručni izbor. Test pazi da su iste. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: radial-gradient(60% 50% at 88% 6%, #3B2869, transparent 75%),
+      radial-gradient(65% 55% at 10% 98%, #352360, transparent 75%),
+      linear-gradient(165deg, #120D1E, #251A40);
+    --base: #1A132C;
+    --ink: #F3EFFA;
+    --muted: #C0B5D6;
+    --accent: #B79CF0;
+    --on-accent: #1D1230;
+    --glass: rgb(52 39 86 / .42);
+    --solid: #221939;
+    --edge: rgb(233 225 248 / .13);
+    --hair: rgb(233 225 248 / .13);
+    --fill: rgb(233 225 248 / .055);
+    --active: rgb(183 156 240 / .17);
+    --shade: rgb(6 3 14 / .36);
+    --ring: #D8CAF2;
+    --n1: #56399A;
+    --n2: #6B46B8;
+    --n3: #8564C9;
+    --n4: #A48BDC;
+    --n5: #C4B1EA;
+    --n6: #E9E1F8;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: radial-gradient(60% 50% at 88% 6%, #3B2869, transparent 75%),
+    radial-gradient(65% 55% at 10% 98%, #352360, transparent 75%),
+    linear-gradient(165deg, #120D1E, #251A40);
+  --base: #1A132C;
+  --ink: #F3EFFA;
+  --muted: #C0B5D6;
+  --accent: #B79CF0;
+  --on-accent: #1D1230;
+  --glass: rgb(52 39 86 / .42);
+  --solid: #221939;
+  --edge: rgb(233 225 248 / .13);
+  --hair: rgb(233 225 248 / .13);
+  --fill: rgb(233 225 248 / .055);
+  --active: rgb(183 156 240 / .17);
+  --shade: rgb(6 3 14 / .36);
+  --ring: #D8CAF2;
+  --n1: #56399A;
+  --n2: #6B46B8;
+  --n3: #8564C9;
+  --n4: #A48BDC;
+  --n5: #C4B1EA;
+  --n6: #E9E1F8;
+  color-scheme: dark;
+}
+
+@layer components {
+  .glass {
+    border-radius: var(--r-card);
+    background: var(--glass);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    box-shadow: var(--card-shadow);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass {
+      background: var(--solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass {
+      background: var(--solid);
+    }
+  }
+
+  :root[data-solid] .glass {
+    background: var(--solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

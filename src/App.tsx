@@ -1,0 +1,52 @@
+import { createHashRouter, Navigate, Outlet } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
+import { MonthScreen } from './features/calendar/MonthScreen'
+import { YearScreen } from './features/calendar/YearScreen'
+import { DayScreen } from './features/day/DayScreen'
+import { LibraryScreen } from './features/library/LibraryScreen'
+import { SettingsScreen } from './features/settings/SettingsScreen'
+import { WeekScreen } from './features/week/WeekScreen'
+import { Button } from './ui/Button'
+import { Sidebar } from './ui/Sidebar'
+import { UpdatePrompt } from './ui/UpdatePrompt'
+
+function Layout() {
+  return (
+    <div className="grid min-h-dvh grid-cols-[92px_minmax(0,1fr)] gap-3.5 pt-[var(--inset-top)] pr-[var(--inset-right)] pb-[var(--inset-bottom)] pl-[var(--inset-left)] landscape:grid-cols-[152px_minmax(0,1fr)] landscape:min-[1300px]:grid-cols-[176px_minmax(0,1fr)] landscape:min-[1300px]:gap-[18px]">
+      <Sidebar />
+      <main className="flex min-w-0 flex-col gap-3.5">
+        <Outlet />
+      </main>
+      <UpdatePrompt />
+    </div>
+  )
+}
+
+function ErrorScreen() {
+  return (
+    <main className="grid min-h-dvh content-center justify-items-center gap-3 p-6 text-center">
+      <h1 className="text-[23px]">Nešto je pošlo po zlu</h1>
+      <p className="text-muted">Spremljeni podaci nisu izbrisani. Pokušaj ponovno učitati aplikaciju.</p>
+      <Button variant="primary" className="px-5" onClick={() => location.reload()}>Učitaj ponovno</Button>
+    </main>
+  )
+}
+
+const router = createHashRouter([
+  {
+    element: <Layout />,
+    errorElement: <ErrorScreen />,
+    children: [
+      // Ekran bez ispravnog parametra sam preusmjerava na današnje razdoblje.
+      { path: '/dan/:date?', element: <DayScreen /> },
+      { path: '/tjedan/:monday?', element: <WeekScreen /> },
+      { path: '/mjesec/:month?', element: <MonthScreen /> },
+      { path: '/godina/:year?', element: <YearScreen /> },
+      { path: '/knjiznica/:id?', element: <LibraryScreen /> },
+      { path: '/postavke', element: <SettingsScreen /> },
+      { path: '*', element: <Navigate to="/dan" replace /> },
+    ],
+  },
+])
+
+export const App = () => <RouterProvider router={router} />

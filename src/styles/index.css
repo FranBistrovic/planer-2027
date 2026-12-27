@@ -1,0 +1,101 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@font-face {
+  font-family: "Onest";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/onest/files/onest-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2000-206F, U+2212;
+}
+
+/* čćđšž */
+@font-face {
+  font-family: "Onest";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/onest/files/onest-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-base: var(--base);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-solid: var(--solid);
+  --color-fill: var(--fill);
+  --color-active: var(--active);
+  --color-field: var(--field);
+  --color-transparent: transparent;
+
+  --radius-*: initial;
+  --radius-card: var(--r-card);
+  --radius-dialog: var(--r-dialog);
+  --radius-group: var(--r-group);
+  --radius-nav: var(--r-nav);
+  --radius-button: var(--r-button);
+  --radius-icon: var(--r-icon);
+
+  --shadow-*: initial;
+  --shadow-hairline: var(--hairline);
+  --shadow-dialog: var(--dialog-shadow);
+
+  --font-sans: var(--font);
+}
+
+@layer base {
+  html {
+    background: var(--base);
+    accent-color: var(--accent);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font: 450 16px/1.35 var(--font);
+    color: var(--ink);
+    min-height: 100dvh;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Pozadina miruje, pa se zamućenje stakla ne računa stalno. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--bg);
+  }
+
+  h1, h2, h3 {
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -.01em;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button, a {
+    touch-action: manipulation;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  dialog::backdrop {
+    background: var(--backdrop);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
