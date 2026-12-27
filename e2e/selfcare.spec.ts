@@ -62,14 +62,43 @@ test('pozdrav prema dobu dana, a drugi dan ima datum kao naslov', async ({ page 
 test('traka tjedna preko granice godine', async ({ page }) => {
   await openDay(page, '#/dan/2026-12-31', 'Četvrtak, 31. prosinca')
   const week = page.getByRole('group', { name: 'Dani u tjednu' })
-  await expect(week.getByRole('link')).toHaveText(['Pon28', 'Uto29', 'Sri30', 'Čet31', 'Pet1', 'Sub2', 'Ned3'])
+  await expect(week.getByRole('link')).toHaveText(['pon28', 'uto29', 'sri30', 'čet31', 'pet1', 'sub2', 'ned3'])
   await week.getByRole('link', { name: 'Petak, 1. siječnja' }).click()
   await expect(dayTitle(page)).toHaveText('Petak, 1. siječnja')
   await expect(page).toHaveURL(/#\/dan\/2027-01-01$/)
-  await expect(week.locator('[aria-current=date]')).toHaveText('Pet1')
+  await expect(week.locator('[aria-current=date]')).toHaveText('pet1')
   await page.getByRole('button', { name: 'Danas' }).click()
   await expect(week.getByRole('link', { name: `${TITLE}, danas` })).toHaveAttribute('aria-current', 'date')
 })
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`traka tjedna: ime iznad broja, danas i odabrani dan: ${colorScheme}`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme })
+    await openDay(page, '#/dan/2027-01-12', 'Utorak, 12. siječnja')
+    const week = page.getByRole('group', { name: 'Dani u tjednu' })
+    const days = await week.getByRole('link').evaluateAll((links) => links.map((link) => {
+      const box = link.getBoundingClientRect()
+      const [name, number] = [...link.children].map((e) => e.getBoundingClientRect())
+      const off = (r: DOMRect) => Math.abs(r.x + r.width / 2 - box.x - box.width / 2)
+      return { stacked: name.bottom <= number.top, centered: off(name) < 1 && off(number) < 1, touch: Math.min(box.width, box.height) >= 44 }
+    }))
+    expect(days).toEqual(Array(7).fill({ stacked: true, centered: true, touch: true }))
+    expect((await week.boundingBox())!.height).toBeLessThanOrEqual(64)
+
+    const look = (name: string) => week.getByRole('link', { name }).evaluate((e) => {
+      const { backgroundColor, boxShadow } = getComputedStyle(e)
+      return `${backgroundColor} ${boxShadow}`
+    })
+    const looks = [await look('Utorak'), await look('danas'), await look('Petak')]
+    expect(new Set(looks).size).toBe(3)
+    expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5))).toEqual([])
+    await week.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-traka.png` })
+
+    // Dodir uz sam rub polja, izvan teksta.
+    await week.getByRole('link', { name: 'Petak' }).click({ position: { x: 4, y: 27 } })
+    await expect(dayTitle(page)).toHaveText('Petak, 15. siječnja')
+  })
+}
 
 test('unos na Početnoj vidi se u Self careu i obrnuto, bez drugog zapisa', async ({ page }) => {
   await openDay(page, '', TITLE)
