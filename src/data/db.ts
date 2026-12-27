@@ -1,7 +1,8 @@
 import { Dexie, type Table } from 'dexie'
-import { defaultCategories, defaultSettings } from './defaults'
+import { defaultCategories, defaultGoals, defaultSettings, splitGoals, type SettingsV2 } from './defaults'
 import type {
-  Book, Category, Cover, DayNote, Drink, ImportBackup, Medication, MedicationIntake, MedicationPlan, PlannerEvent, Settings, Sleep, Task, Workout,
+  Book, Category, Cover, DayNote, Drink, Goals, ImportBackup, Medication, MedicationIntake, MedicationPlan, Mood, PlannerEvent, Settings, Sleep, Steps,
+  Task, Workout,
 } from './types'
 
 /**
@@ -21,6 +22,9 @@ export class PlannerDb extends Dexie {
   declare medications: Table<Medication, string>
   declare medicationPlans: Table<MedicationPlan, [medicationId: string, from: string]>
   declare medicationIntakes: Table<MedicationIntake, string>
+  declare steps: Table<Steps, string>
+  declare moods: Table<Mood, string>
+  declare goals: Table<Goals, string>
   declare settings: Table<Settings, string>
   declare importBackup: Table<ImportBackup, string>
 
@@ -45,11 +49,23 @@ export class PlannerDb extends Dexie {
       medicationPlans: '[medicationId+from]',
       medicationIntakes: 'id, date, medicationId',
     })
+    this.version(3).stores({
+      steps: 'date',
+      moods: 'date',
+      goals: 'from',
+    }).upgrade(async (tx) => {
+      const old: SettingsV2 | undefined = await tx.table('settings').get('settings')
+      if (!old) return
+      const { settings, goals } = splitGoals(old)
+      await tx.table('goals').add(goals)
+      await tx.table('settings').put(settings)
+    })
     // Samo pri stvaranju baze, u istoj transakciji.
     this.on('populate', (tx) => {
       const now = Date.now()
       tx.table('categories').bulkAdd(defaultCategories(now))
       tx.table('settings').add(defaultSettings(now))
+      tx.table('goals').add(defaultGoals(now))
     })
   }
 }

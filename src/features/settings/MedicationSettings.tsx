@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import {
   deleteMedication, restoreMedication, saveMedication, setMedicationState, useMedications, type MedicationWithPlan,
 } from '../../data/medications'
@@ -29,6 +30,16 @@ export function MedicationSettings() {
   const all = useMedications(today)
   const [editing, setEditing] = useState<MedicationWithPlan | 'new'>()
   const close = () => setEditing(undefined)
+
+  // "Uredi lijekove" na Self careu vodi ravno ovamo.
+  const title = useRef<HTMLHeadingElement>(null)
+  const { hash, key } = useLocation()
+  const loaded = !!all
+  useEffect(() => {
+    if (!loaded || hash !== '#lijekovi') return
+    title.current!.focus({ preventScroll: true })
+    title.current!.closest('section')!.scrollIntoView()
+  }, [loaded, hash, key])
   if (!all) return null
 
   const current = all.filter((m) => m.plan.state !== 'archived')
@@ -37,12 +48,12 @@ export function MedicationSettings() {
     void saved(setMedicationState(m.medication.id, state))
 
   return (
-    <section aria-labelledby="postavke-lijekovi" className="rounded-group bg-fill p-4 shadow-hairline">
+    <section aria-labelledby="postavke-lijekovi" className="scroll-mt-[var(--inset-top)] rounded-group bg-fill p-4 shadow-hairline">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
-          <h2 id="postavke-lijekovi" className="text-[17px]">Lijekovi</h2>
+          <h2 id="postavke-lijekovi" ref={title} tabIndex={-1} className="text-[17px] outline-none">Lijekovi</h2>
           <p className="mt-0.5 text-[15px] text-muted">
-            {current.length ? 'Promjene rasporeda vrijede od danas, a prošli dani ostaju isti.' : 'Dodani lijekovi prikazuju se na ekranu Dan.'}
+            {current.length ? 'Promjene rasporeda vrijede od danas, a prošli dani ostaju isti.' : 'Dodani lijekovi prikazuju se na Početnoj i u Self careu.'}
           </p>
         </div>
         <Button className="grid-flow-col gap-[7px] pr-3.5 pl-[11px]" onClick={() => setEditing('new')}>

@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import {
   deleteIntake, markDose, recordAsNeeded, restoreIntake, setDoseTime, setIntakeTime,
 } from '../../data/medications'
@@ -20,7 +21,14 @@ type Editing =
   | { kind: 'dose'; dose: Dose }
   | { kind: 'asNeeded'; item: AsNeeded; intake?: MedicationIntake }
 
-export function MedicationCard({ date, today, parts, asNeeded }: { date: DateStr; today: DateStr } & DayMedications) {
+interface Props extends DayMedications {
+  date: DateStr
+  today: DateStr
+  /** Na Self careu kartica stoji i bez lijekova i vodi na njihovo uređivanje. */
+  manage?: { any: boolean }
+}
+
+export function MedicationCard({ date, today, parts, asNeeded, manage }: Props) {
   const [editing, setEditing] = useState<Editing>()
   const tapped = useRef(new Map<string, number>())
   const future = date > today
@@ -47,9 +55,21 @@ export function MedicationCard({ date, today, parts, asNeeded }: { date: DateStr
   }
 
   return (
-    <section aria-labelledby="lijekovi" className="glass-still flex flex-col gap-3 p-4 [grid-area:medications]">
-      <h2 id="lijekovi" className="px-1 text-[17px]">Lijekovi</h2>
-      <div className="grid grid-cols-2 items-start gap-3">
+    <section aria-labelledby="lijekovi" className="glass-still flex flex-col gap-3 p-4">
+      <div className="flex items-center justify-between gap-2.5 px-1">
+        <h2 id="lijekovi" className="text-[17px]">Lijekovi</h2>
+        {manage && (
+          <Link to="/postavke#lijekovi" className="-mr-1 flex min-h-11 items-center gap-[7px] rounded-button bg-fill pr-3.5 pl-[11px] text-[15px] font-[550] shadow-hairline active:bg-active">
+            <Icon name="pen" className="size-[18px] text-accent" />Uredi lijekove
+          </Link>
+        )}
+      </div>
+      {!parts.length && !asNeeded.length && (
+        <p className="px-1 text-muted">
+          {manage?.any ? 'Za ovaj dan nema lijekova u rasporedu.' : 'Još nema dodanih lijekova. Dodaj ih gumbom „Uredi lijekove”.'}
+        </p>
+      )}
+      <div className="grid grid-cols-2 items-start gap-3 empty:hidden">
         {parts.map(({ part, doses }) => (
           <Group key={part} title={partLabel(part)}>
             {doses.map((dose) => (

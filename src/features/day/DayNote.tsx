@@ -24,7 +24,7 @@ export function DayNote({ date, saved }: { date: DateStr; saved: string }) {
 
   return (
     <>
-      <h2 className="mt-1 border-t border-hair pt-3 text-[17px]"><label htmlFor="biljeska">Bilješka</label></h2>
+      <h2 className="mt-1 border-t border-hair pt-3 text-[17px] portrait:mt-0 portrait:border-t-0"><label htmlFor="biljeska">Bilješka</label></h2>
       <textarea
         ref={area}
         id="biljeska"

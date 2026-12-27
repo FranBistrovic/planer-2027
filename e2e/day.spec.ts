@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, heading, layoutProblems, NOW, openDay } from './helpers'
+import { addTask, dayTitle, layoutProblems, NOW, openDay } from './helpers'
 import { nonPurplePixels, textContrasts } from './pixels'
 
 const sleep = (page: Page) => page.getByRole('region', { name: 'San', exact: true })
@@ -175,11 +175,11 @@ test('treninzi: dodavanje, izmjena i brisanje', async ({ page }) => {
 test('bilješka se sprema sama i odvojena je po danima', async ({ page }) => {
   await note(page).fill('Današnja misao')
   await page.getByRole('link', { name: 'Prethodni dan' }).click()
-  await expect(heading(page)).toHaveText('Srijeda, 13. siječnja')
+  await expect(dayTitle(page)).toHaveText('Srijeda, 13. siječnja')
   await expect(note(page)).toHaveValue('')
   await note(page).fill('Jučerašnja')
-  await page.getByRole('link', { name: 'Tjedan', exact: true }).click()
-  await page.getByRole('link', { name: 'Dan', exact: true }).click()
+  await page.getByRole('link', { name: 'Kalendar' }).click()
+  await page.getByRole('link', { name: 'Početna' }).click()
   await expect(note(page)).toHaveValue('Današnja misao')
   await page.goto('#/dan/2027-01-13')
   await expect(note(page)).toHaveValue('Jučerašnja')
@@ -214,7 +214,7 @@ test('sve se može upisati za prošli dan, a drugi dani ostaju prazni', async ({
   await note(page).fill('Kraj godine')
   await expect(water(page)).toContainText('300 / 2.000 ml')
   await page.getByRole('link', { name: 'Sljedeći dan' }).click()
-  await expect(heading(page)).toHaveText('Petak, 1. siječnja')
+  await expect(dayTitle(page)).toHaveText('Petak, 1. siječnja')
   await expect(sleep(page)).toContainText('Još nije upisano')
   await expect(water(page).getByRole('button', { name: 'Poništi' })).toBeDisabled()
   await expect(note(page)).toHaveValue('')

@@ -4,6 +4,7 @@ export type DateStr = string
 const WEEKDAYS = ['Ponedjeljak', 'Utorak', 'Srijeda', 'Četvrtak', 'Petak', 'Subota', 'Nedjelja']
 const MONTHS = ['Siječanj', 'Veljača', 'Ožujak', 'Travanj', 'Svibanj', 'Lipanj', 'Srpanj', 'Kolovoz', 'Rujan', 'Listopad', 'Studeni', 'Prosinac']
 const MONTHS_GENITIVE = ['siječnja', 'veljače', 'ožujka', 'travnja', 'svibnja', 'lipnja', 'srpnja', 'kolovoza', 'rujna', 'listopada', 'studenoga', 'prosinca']
+const MONTHS_LOCATIVE = ['siječnju', 'veljači', 'ožujku', 'travnju', 'svibnju', 'lipnju', 'srpnju', 'kolovozu', 'rujnu', 'listopadu', 'studenome', 'prosincu']
 
 const pad = (n: number, length = 2) => String(n).padStart(length, '0')
 
@@ -74,6 +75,16 @@ export function formatMoment(timestamp: number): string {
 export function formatMonth(month: string): string {
   const [y, m] = parts(month)
   return `${MONTHS[m - 1]} ${y}.`
+}
+
+/** "U siječnju"; `month` je "YYYY-MM". */
+export const inMonth = (month: string) => `U ${MONTHS_LOCATIVE[parts(month)[1] - 1]}`
+
+/** Svi dani mjeseca "YYYY-MM", redom. */
+export function datesOfMonth(month: string): DateStr[] {
+  const [y, m] = parts(month)
+  const count = toDate(y, m + 1, 0).getDate()
+  return Array.from({ length: count }, (_, i) => `${month}-${pad(i + 1)}`)
 }
 
 /** Raspon tjedna i godina ili godine u koje pada. */

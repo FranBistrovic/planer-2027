@@ -1,17 +1,19 @@
 import { Link, useLocation } from 'react-router'
-import { startOfWeek } from '../domain/dates'
 import { Icon, type IconName } from './icons'
 import { useToday } from './useToday'
 
 export function Sidebar() {
   const today = useToday()
   const { pathname } = useLocation()
-  const items: [path: string, param: string, icon: IconName, label: string][] = [
-    ['/dan', `/${today}`, 'day', 'Dan'],
-    ['/tjedan', `/${startOfWeek(today)}`, 'week', 'Tjedan'],
-    ['/mjesec', `/${today.slice(0, 7)}`, 'month', 'Mjesec'],
-    ['/godina', `/${today.slice(0, 4)}`, 'year', 'Godina'],
+  // `also` su adrese koje pripadaju istoj stavci.
+  const items: [path: string, param: string, icon: IconName, label: string, also?: string[]][] = [
+    ['/dan', `/${today}`, 'home', 'Početna'],
+    ['/mjesec', `/${today.slice(0, 7)}`, 'day', 'Kalendar', ['/tjedan', '/godina']],
+    ['/faks', '', 'cap', 'Faks'],
+    ['/self-care', `/${today}`, 'leaf', 'Self care'],
     ['/knjiznica', '', 'library', 'Knjižnica'],
+    ['/zelje', '', 'star', 'Želje'],
+    ['/novac', '', 'wallet', 'Novac'],
     ['/postavke', '', 'settings', 'Postavke'],
   ]
 
@@ -20,8 +22,8 @@ export function Sidebar() {
       aria-label="Glavna navigacija"
       className="glass sticky top-[var(--inset-top)] flex h-[calc(100dvh-var(--inset-top)-var(--inset-bottom))] min-h-[440px] flex-col gap-1 p-2 landscape:p-2.5"
     >
-      {items.map(([path, param, icon, label]) => {
-        const active = pathname === path || pathname.startsWith(`${path}/`)
+      {items.map(([path, param, icon, label, also = []]) => {
+        const active = [path, ...also].some((p) => pathname === p || pathname.startsWith(`${p}/`))
         return (
           <Link
             key={path}

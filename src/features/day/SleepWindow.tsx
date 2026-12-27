@@ -7,6 +7,7 @@ import { formatDuration, goalText, sleepMinutes, toMinutes, toTime } from '../..
 import { Icon } from '../../ui/icons'
 import { openPicker } from '../../ui/openPicker'
 import { saved as savedOk } from '../../ui/toast'
+import { MoonDisc, SkyTrack, SunDisc } from './skyArt'
 
 /** Položaj mjeseca i sunca dok ništa nije upisano; ne sprema se. */
 const RESTING: SkyTimes = { bed: 23 * 60, wake: 7 * 60 }
@@ -186,8 +187,7 @@ export function SleepWindow({ date, saved, goal }: { date: DateStr; saved: Sleep
                   <stop offset=".85" stopColor="var(--slept-end)" />
                 </linearGradient>
               </defs>
-              <path d="M34 150A116 116 0 0 1 266 150" stroke="var(--sky-track)" strokeWidth="2" strokeLinecap="round" />
-              <path pathLength="20" d="M43 150A107 107 0 0 1 257 150" stroke="var(--sky-tick)" strokeWidth="4" strokeDasharray=".05 .95" />
+              <SkyTrack />
               {isSet && bedPos < wakePos && (
                 <path d={`M${from.x} ${from.y}A116 116 0 0 1 ${to.x} ${to.y}`} stroke="url(#slept)" strokeWidth="4" strokeLinecap="round" />
               )}
@@ -215,17 +215,7 @@ export function SleepWindow({ date, saved, goal }: { date: DateStr; saved: Sleep
                   onPointerCancel={onPointerEnd}
                   onKeyDown={(e) => onKeyDown(e, h)}
                 >
-                  {h === 'bed' ? (
-                    <svg viewBox="0 0 36 36" aria-hidden="true">
-                      <circle cx="18" cy="18" r="17" fill="var(--moon-disc)" stroke="var(--moon-ring)" />
-                      <path d="M24.5 21.4A8.6 8.6 0 1 1 15.3 9.5 7 7 0 0 0 24.5 21.4Z" fill="var(--moon)" />
-                    </svg>
-                  ) : (
-                    <svg viewBox="0 0 36 36" aria-hidden="true">
-                      <circle cx="18" cy="18" r="17" fill="var(--sun-halo)" />
-                      <circle cx="18" cy="18" r="10.5" fill="var(--sun)" />
-                    </svg>
-                  )}
+                  {h === 'bed' ? <MoonDisc /> : <SunDisc />}
                 </button>
               )
             })}

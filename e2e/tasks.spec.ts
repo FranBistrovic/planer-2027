@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, group, heading, layoutProblems, NOW, openDay, TODAY } from './helpers'
+import { addTask, dayTitle, group, heading, layoutProblems, NOW, openDay, TODAY } from './helpers'
 import { nonPurplePixels, textContrasts } from './pixels'
 
 test.beforeEach(async ({ page }) => {
@@ -56,7 +56,7 @@ test('zaostale, bez datuma i premještanje na drugi dan', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Uredi: Jednom' })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Danas' }).click()
-  await expect(heading(page)).toHaveText('Četvrtak, 14. siječnja')
+  await expect(dayTitle(page)).toHaveText('Četvrtak, 14. siječnja')
   await expect(page.getByRole('button', { name: 'Uredi: Stara, zaostalo' })).toContainText('Zaostalo od 31. 12. 2026.')
   await expect(page.getByRole('button', { name: 'Uredi: Jednom' })).toContainText('Bez datuma')
   await expect(page.getByText('Buduća')).toHaveCount(0)
@@ -66,7 +66,7 @@ test('zaostale, bez datuma i premještanje na drugi dan', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Gotovo: Stara' }).click()
   await expect(page.getByText('1 od 2 gotovo')).toBeVisible()
   await page.clock.fastForward('24:00:00')
-  await expect(heading(page)).toHaveText('Petak, 15. siječnja')
+  await expect(dayTitle(page)).toHaveText('Petak, 15. siječnja')
   await expect(page.getByRole('button', { name: 'Uredi: Jednom' })).toBeVisible()
   await expect(page.getByText('Stara')).toHaveCount(0)
 })
@@ -187,10 +187,10 @@ test('obrisana obaveza može se vratiti nekoliko sekundi, i s drugog ekrana', as
   }
   await remove('Prva')
   expect((await layoutProblems(page)).small).toEqual([])
-  await page.getByRole('link', { name: 'Tjedan', exact: true }).click()
+  await page.getByRole('link', { name: 'Kalendar' }).click()
   await undo.click()
   await expect(page.getByText('Obaveza je obrisana')).toHaveCount(0)
-  await page.getByRole('link', { name: 'Dan', exact: true }).click()
+  await page.getByRole('link', { name: 'Početna' }).click()
   await expect(page.getByRole('button', { name: 'Uredi: Prva' })).toHaveText('09:00Prva')
   await page.reload()
   await expect(page.getByRole('button', { name: 'Uredi: Prva' })).toHaveText('09:00Prva')
@@ -223,15 +223,14 @@ test('nova kategorija s ikonom i nijansom', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Uredi: Kupiti kartu' })).toBeVisible()
 })
 
-test('povratkom na Dan sve se vidi u prvom iscrtavanju', async ({ page }) => {
+test('povratkom na Početnu sve se vidi u prvom iscrtavanju', async ({ page }) => {
   await addTask(page, 'Faks', 'Odmah vidljiva')
-  await page.getByRole('link', { name: 'Tjedan', exact: true }).click()
-  await expect(heading(page)).toHaveText('11. – 17. siječnja')
+  await page.getByRole('link', { name: 'Kalendar' }).click()
+  await expect(heading(page)).toHaveText('Siječanj 2027.')
   // Stanje prvog okvira nakon prijelaza, prije nego baza stigne odgovoriti.
   const first = await page.evaluate((hash) => new Promise<string>((resolve) => {
     new MutationObserver(() => {
-      const title = document.querySelector('h1')!.textContent!
-      if (title.startsWith('Četvrtak')) resolve(document.querySelector('main')!.textContent!)
+      if (document.querySelector('main header time')?.textContent?.startsWith('Četvrtak')) resolve(document.querySelector('main')!.textContent!)
     }).observe(document.querySelector('main')!, { childList: true, subtree: true, characterData: true })
     ;[...document.querySelectorAll('nav a')].find((a) => a.getAttribute('href') === hash)!
       .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
@@ -244,9 +243,9 @@ test('ponoć ne prekida započet unos', async ({ page }) => {
   await page.getByRole('button', { name: 'Dodaj u Faks' }).click()
   await page.keyboard.type('Kasni unos')
   await page.clock.fastForward('14:01:00')
-  await expect(heading(page)).toHaveText('Četvrtak, 14. siječnja')
+  await expect(dayTitle(page)).toHaveText('Četvrtak, 14. siječnja')
   await page.keyboard.press('Enter')
-  await expect(heading(page)).toHaveText('Petak, 15. siječnja')
+  await expect(dayTitle(page)).toHaveText('Petak, 15. siječnja')
   await expect(page.getByRole('button', { name: 'Uredi: Kasni unos, zaostalo' })).toBeVisible()
 })
 

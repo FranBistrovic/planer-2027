@@ -1,5 +1,5 @@
 import { liveQuery } from 'dexie'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const cache = new Map<string, unknown>()
 
@@ -22,4 +22,11 @@ export function useLive<T>(key: string, query: () => Promise<T>): T | undefined 
     return () => subscription.unsubscribe()
   }, [key])
   return cache.get(key) as T | undefined
+}
+
+/** Dok se novi ključ učitava, ostaje zadnji rezultat, da ekran nema praznog međukoraka. */
+export function useLatest<T>(value: T | undefined): T | undefined {
+  const last = useRef(value)
+  if (value !== undefined) last.current = value
+  return value ?? last.current
 }

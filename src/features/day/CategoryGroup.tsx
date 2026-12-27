@@ -45,7 +45,7 @@ export function CategoryGroup({ category, tasks, entries, today, draft, onDraft,
         data-add={category.id}
         aria-label={addLabel}
         onClick={() => onDraft(EMPTY_DRAFT)}
-        className={`${card} flex min-h-[64px] w-full items-center gap-2.5 py-2 pr-[19px] pl-3.5 text-left active:bg-active`}
+        className={`${card} flex min-h-[64px] w-full landscape:min-h-[88px] items-center gap-2.5 py-2 pr-[19px] pl-3.5 text-left active:bg-active`}
       >
         <CategoryIcon icon={category.icon} shade={category.shade} />
         <span className="min-w-0 flex-1 leading-tight">

@@ -1,7 +1,9 @@
 import type { Table } from 'dexie'
 import { z } from 'zod'
 import { addDays } from '../domain/dates'
+import { MAX_STEPS } from '../domain/steps'
 import type { PlannerDb } from './db'
+import { splitGoals, type SettingsV2 } from './defaults'
 import type { Timestamp } from './types'
 
 /** Sve tablice osim stanja prije uvoza, koje ostaje samo na uređaju. */
@@ -29,6 +31,15 @@ const VERSIONS: { version: number; tables: TableName[]; upgrade?: (data: TableDa
     tables: ['sleep', 'drinks', 'workouts', 'dayNotes', 'events', 'categories', 'tasks', 'books', 'covers', 'settings'],
   },
   { version: 2, tables: ['medications', 'medicationPlans', 'medicationIntakes'] },
+  {
+    version: 3,
+    tables: ['steps', 'moods', 'goals'],
+    upgrade: (data) => {
+      const split = (data.settings as SettingsV2[]).map(splitGoals)
+      data.settings = split.map((s) => s.settings)
+      data.goals = split.map((s) => s.goals)
+    },
+  },
 ]
 export const BACKUP_VERSION = VERSIONS.at(-1)!.version
 
@@ -91,8 +102,11 @@ const RECORDS = {
   medicationIntakes: record({
     id, medicationId: id, date, part: part.optional(), time: time.optional(), amount: text.optional(), ...stamps,
   }),
+  steps: record({ date, count: z.int().min(0).max(MAX_STEPS), updatedAt: timestamp }),
+  moods: record({ date, score: z.literal([1, 2, 3, 4, 5]), text: text.optional(), updatedAt: timestamp }),
+  goals: record({ from: date, sleepGoalMin: amount, waterGoalMl: amount, stepGoal: amount, updatedAt: timestamp }),
   settings: record({
-    id: z.literal('settings'), name: text.optional(), sleepGoalMin: amount, waterGoalMl: amount,
+    id: z.literal('settings'), name: text.optional(),
     theme: z.enum(['sustav', 'svijetla', 'tamna']), reduceTransparency: z.boolean(),
     firstUsedAt: timestamp, lastBackupAt: timestamp.optional(), updatedAt: timestamp,
   }),
@@ -102,6 +116,7 @@ export const BACKUP_TABLES = Object.keys(RECORDS) as TableName[]
 
 const KEYS: Partial<Record<TableName, string[]>> = {
   sleep: ['date'], dayNotes: ['date'], covers: ['bookId'], medicationPlans: ['medicationId', 'from'],
+  steps: ['date'], moods: ['date'], goals: ['from'],
 }
 /** Polja primarnog ključa. */
 export const keyFields = (table: TableName) => KEYS[table] ?? ['id']

@@ -149,11 +149,32 @@ export interface MedicationIntake extends Stamped {
   createdAt: Timestamp
 }
 
+/** Ukupan broj koraka za dan. */
+export interface Steps extends Stamped {
+  date: DateStr
+  count: number
+}
+
+/** 1 = loše, 5 = odlično. */
+export type MoodScore = 1 | 2 | 3 | 4 | 5
+
+export interface Mood extends Stamped {
+  date: DateStr
+  score: MoodScore
+  text?: string
+}
+
+/** Dnevni ciljevi koji vrijede od dana `from` do sljedećeg zapisa. */
+export interface Goals extends Stamped {
+  from: DateStr
+  sleepGoalMin: number
+  waterGoalMl: number
+  stepGoal: number
+}
+
 export interface Settings extends Stamped {
   id: 'settings'
   name?: string
-  sleepGoalMin: number
-  waterGoalMl: number
   theme: Theme
   reduceTransparency: boolean
   firstUsedAt: Timestamp

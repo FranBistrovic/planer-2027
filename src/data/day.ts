@@ -1,4 +1,5 @@
 import type { DateStr } from '../domain/dates'
+import { goalsOn } from '../domain/orchard'
 import { listCategories } from './categories'
 import { db } from './db'
 import { listDrinks } from './drinks'
@@ -8,9 +9,9 @@ import { loadDayMedications } from './medications'
 import { listTasksForDay } from './tasks'
 import { listWorkouts } from './workouts'
 
-/** Sve što ekran Dan prikazuje, učitano odjednom da se dijelovi ne pojavljuju jedan po jedan. */
+/** Sve što prikazuju Početna i Self care, učitano odjednom da se dijelovi ne pojavljuju jedan po jedan. */
 async function loadDay(date: DateStr, today: DateStr) {
-  const [settings, categories, tasks, events, sleep, drinks, workouts, note, medications] = await Promise.all([
+  const [settings, categories, tasks, events, sleep, drinks, workouts, note, medications, medicationCount, steps, mood, goals] = await Promise.all([
     db.settings.get('settings'),
     listCategories(),
     listTasksForDay(date, today),
@@ -20,13 +21,16 @@ async function loadDay(date: DateStr, today: DateStr) {
     listWorkouts(date),
     db.dayNotes.get(date),
     loadDayMedications(date, today),
+    db.medications.count(),
+    db.steps.get(date),
+    db.moods.get(date),
+    db.goals.toArray(),
   ])
   return {
     date,
     today,
     name: settings?.name,
-    sleepGoalMin: settings?.sleepGoalMin ?? 480,
-    waterGoalMl: settings?.waterGoalMl ?? 2000,
+    goals: goalsOn(goals, date),
     categories,
     tasks,
     events,
@@ -35,6 +39,10 @@ async function loadDay(date: DateStr, today: DateStr) {
     workouts,
     note: note?.text ?? '',
     medications,
+    /** Ima li uopće dodanih lijekova, i onih kojih taj dan nema u rasporedu. */
+    anyMedication: medicationCount > 0,
+    steps,
+    mood,
   }
 }
 

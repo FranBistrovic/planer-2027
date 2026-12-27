@@ -34,10 +34,13 @@ describe('baza', () => {
       medications: 'id',
       medicationPlans: '[medicationId+from]',
       medicationIntakes: 'id, date, medicationId',
+      steps: 'date',
+      moods: 'date',
+      goals: 'from',
     })
   })
 
-  it('nova baza dobiva samo početne kategorije i postavke, bez imena', async () => {
+  it('nova baza dobiva samo početne kategorije, ciljeve i postavke, bez imena', async () => {
     db = new PlannerDb(NAME)
     const categories = (await db.categories.toArray()).sort((a, b) => a.order - b.order)
     expect(categories.map((c) => c.name)).toEqual(['Faks', 'Posao', 'Bookclub', 'Zabava', 'Trening', 'Rođendan', 'Liječnik'])
@@ -46,16 +49,18 @@ describe('baza', () => {
 
     const settings = await db.settings.toArray()
     expect(settings).toHaveLength(1)
-    expect(settings[0]).toMatchObject({ sleepGoalMin: 480, waterGoalMl: 2000, theme: 'sustav', reduceTransparency: false })
+    expect(settings[0]).toMatchObject({ theme: 'sustav', reduceTransparency: false })
     expect(settings[0].name).toBeUndefined()
+    expect(settings[0]).not.toHaveProperty('sleepGoalMin')
+    expect(await db.goals.toArray()).toMatchObject([{ from: '0001-01-01', sleepGoalMin: 480, waterGoalMl: 2000, stepGoal: 10_000 }])
 
     for (const table of db.tables) {
-      if (table.name !== 'categories' && table.name !== 'settings') expect(await table.count()).toBe(0)
+      if (!['categories', 'settings', 'goals'].includes(table.name)) expect(await table.count()).toBe(0)
     }
   })
 
-  it('prijelaz s objavljene verzije 1 čuva svaki zapis i dodaje prazne tablice lijekova', async () => {
-    // Doslovna shema verzije 1; ne smije se mijenjati zajedno s kodom.
+  it.each([1, 2])('prijelaz s objavljene verzije %i čuva svaki zapis, a ciljevi prelaze u goals', async (version) => {
+    // Doslovne sheme objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
     const old = new Dexie(NAME)
     old.version(1).stores({
       sleep: 'date',
@@ -70,6 +75,13 @@ describe('baza', () => {
       settings: 'id',
       importBackup: 'id',
     })
+    if (version >= 2) {
+      old.version(2).stores({
+        medications: 'id',
+        medicationPlans: '[medicationId+from]',
+        medicationIntakes: 'id, date, medicationId',
+      })
+    }
     const date = '2027-01-14'
     const records: Record<string, object> = {
       sleep: { date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 },
@@ -84,15 +96,25 @@ describe('baza', () => {
       settings: { id: 'settings', name: 'x', sleepGoalMin: 450, waterGoalMl: 1800, theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 },
       importBackup: { id: 'importBackup', createdAt: 1, schemaVersion: 1, data: {}, updatedAt: 1 },
     }
+    if (version >= 2) {
+      Object.assign(records, {
+        medications: { id: 'm', name: 'Lijek A', createdAt: 1, updatedAt: 1 },
+        medicationPlans: { medicationId: 'm', from: date, state: 'active', kind: 'scheduled', slots: [{ part: 'morning' }], start: date, updatedAt: 1 },
+        medicationIntakes: { id: 'i', medicationId: 'm', date, part: 'morning', time: '08:00', createdAt: 1, updatedAt: 1 },
+      })
+    }
+    await old.open()
     expect(old.tables.map((t) => t.name).sort()).toEqual(Object.keys(records).sort())
     for (const [table, record] of Object.entries(records)) await old.table(table).add(record)
     old.close()
 
     db = new PlannerDb(NAME)
     await db.open()
-    expect(db.verno).toBe(2)
-    for (const [table, record] of Object.entries(records)) expect(await db.table(table).toArray(), table).toEqual([record])
-    for (const table of [db.medications, db.medicationPlans, db.medicationIntakes]) expect(await table.count()).toBe(0)
+    expect(db.verno).toBe(3)
+    // Ciljevi samo mijenjaju mjesto: vlastite vrijednosti ostaju iste i vrijede za sve dotadašnje dane.
+    records.settings = { id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 }
+    records.goals = { from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 }
+    for (const { name } of db.tables) expect(await db.table(name).toArray(), name).toEqual(records[name] ? [records[name]] : [])
   })
 
   it('ponovno otvaranje ne dira postojeće podatke', async () => {

@@ -49,8 +49,18 @@ export async function textContrasts(page: Page) {
   })
 }
 
+/** Crteži voćnjaka, jedino mjesto s prigušenom zelenom. */
+export const orchardBoxes = (page: Page) =>
+  page.locator('.orchard-art').evaluateAll((all) => all.map((e) => {
+    const { left, right, top, bottom } = e.getBoundingClientRect()
+    return { left, right, top, bottom }
+  }))
+
+/** Ondje boja izvan ljubičaste smije biti samo prigušena. */
+const MUTED = 45
+
 /** Zasićeni pikseli izvan ljubičastog raspona nijansi. */
-export function nonPurplePixels(screenshot: Buffer) {
+export function nonPurplePixels(screenshot: Buffer, muted: Awaited<ReturnType<typeof orchardBoxes>> = []) {
   const png = PNG.sync.read(screenshot)
   const bad = new Set<string>()
   for (let i = 0; i < png.data.length; i += 4) {
@@ -58,6 +68,11 @@ export function nonPurplePixels(screenshot: Buffer) {
     const max = Math.max(r, g, b)
     const chroma = max - Math.min(r, g, b)
     if (chroma <= 12) continue
+    if (chroma <= MUTED && muted.length) {
+      const x = (i / 4) % png.width
+      const y = Math.floor(i / 4 / png.width)
+      if (muted.some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)) continue
+    }
     const sector = max === r ? ((g - b) / chroma + 6) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4
     const hue = sector * 60
     if (hue < 243 || hue > 285) bad.add(`rgb(${r} ${g} ${b})`)

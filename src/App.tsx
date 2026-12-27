@@ -4,10 +4,12 @@ import { MonthScreen } from './features/calendar/MonthScreen'
 import { YearScreen } from './features/calendar/YearScreen'
 import { DayScreen } from './features/day/DayScreen'
 import { LibraryScreen } from './features/library/LibraryScreen'
+import { SelfCareScreen } from './features/selfcare/SelfCareScreen'
 import { SettingsScreen } from './features/settings/SettingsScreen'
 import { WeekScreen } from './features/week/WeekScreen'
 import { Button } from './ui/Button'
 import { Sidebar } from './ui/Sidebar'
+import { SoonScreen } from './ui/SoonScreen'
 import { Toaster } from './ui/toast'
 import { UpdatePrompt } from './ui/UpdatePrompt'
 
@@ -46,7 +48,11 @@ const router = createHashRouter([
       { path: '/tjedan/:monday?', element: <WeekScreen /> },
       { path: '/mjesec/:month?', element: <MonthScreen /> },
       { path: '/godina/:year?', element: <YearScreen /> },
+      { path: '/faks', element: <SoonScreen title="Faks" icon="cap" text="Obaveze i rokovi za faks na jednom mjestu." /> },
+      { path: '/self-care/:date?', element: <SelfCareScreen /> },
       { path: '/knjiznica/:id?', element: <LibraryScreen /> },
+      { path: '/zelje/:id?', element: <SoonScreen title="Želje" icon="star" text="Putovanja i stvari koje želiš, sa slikama i cijenom." /> },
+      { path: '/novac/:month?', element: <SoonScreen title="Novac" icon="wallet" text="Troškovi i prihodi po mjesecima." /> },
       { path: '/postavke', element: <SettingsScreen /> },
       { path: '*', element: <Navigate to="/dan" replace /> },
     ],

@@ -46,6 +46,9 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
         tx.objectStore('tasks').put({ id: 't3', title: 'Stara bez datuma', categoryId, createdAt: 3, updatedAt: 3 })
         tx.objectStore('dayNotes').put({ date, text: 'Stara bilješka', updatedAt: 1 })
         tx.objectStore('drinks').put({ id: 'd', date, ml: 700, createdAt: 1, updatedAt: 1 })
+        // Vlastiti ciljevi moraju prijeći u novu tablicu.
+        const settings = tx.objectStore('settings').get('settings')
+        settings.onsuccess = () => tx.objectStore('settings').put({ ...settings.result, waterGoalMl: 1800, name: 'Test' })
         tx.objectStore('sleep').put({ date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 })
       }
       tx.oncomplete = () => { db.close(); resolve() }
@@ -66,11 +69,21 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
   await expect(page.getByRole('checkbox', { name: 'Gotovo: Stara gotova' })).toBeChecked()
   await expect(page.getByRole('textbox', { name: 'Bilješka' })).toHaveValue('Stara bilješka')
   await expect(page.getByRole('region', { name: 'San', exact: true })).toContainText('7 h 30 min')
-  await expect(page.getByRole('region', { name: 'Tekućina' })).toContainText('700 / 2.000 ml')
-  const empty = { medications: [], medicationPlans: [], medicationIntakes: [] }
-  expect(await page.evaluate(dump)).toEqual({ ...empty, ...before })
+  await expect(page.getByRole('region', { name: 'Tekućina' })).toContainText('700 / 1.800 ml')
+  const { sleepGoalMin, waterGoalMl, ...settings } = before.settings[0] as Record<string, unknown>
+  const migrated = {
+    ...before,
+    settings: [settings],
+    goals: [{ from: '0001-01-01', sleepGoalMin, waterGoalMl, stepGoal: 10_000, updatedAt: expect.any(Number) }],
+    steps: [],
+    moods: [],
+  }
+  expect(waterGoalMl).toBe(1800)
+  expect(await page.evaluate(dump)).toEqual(migrated)
 
   // Nove tablice odmah rade, a stari zapisi i dalje ostaju netaknuti.
+  await page.getByRole('radio', { name: 'Dobro' }).check()
+  await expect(page.getByLabel('Rečenica uz raspoloženje')).toBeVisible()
   await page.getByRole('link', { name: 'Postavke' }).click()
   await page.getByRole('button', { name: 'Dodaj lijek' }).click()
   await page.getByLabel('Naziv').fill('Lijek A')
@@ -79,7 +92,9 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Uredi lijek: Lijek A' })).toBeVisible()
   const after = await page.evaluate(dump)
   expect(after.medications).toHaveLength(1)
-  expect({ ...after, ...empty }).toEqual({ ...empty, ...before })
+  expect(after.moods).toMatchObject([{ date: '2027-01-14', score: 4 }])
+  const unchanged = { medications: [], medicationPlans: [], moods: [] }
+  expect({ ...after, ...unchanged }).toEqual(migrated)
 })
 
 test('Provjeri ažuriranje: najnovija, bez interneta, nova verzija', async ({ page, context }) => {

@@ -6,6 +6,8 @@ import { addCategory, listCategories } from '../src/data/categories'
 import { db } from '../src/data/db'
 import { addDrink } from '../src/data/drinks'
 import { markDose, recordAsNeeded, saveMedication, setMedicationState } from '../src/data/medications'
+import { setMood, setMoodText } from '../src/data/moods'
+import { saveSteps } from '../src/data/steps'
 import { pendingNote, saveNote } from '../src/data/notes'
 import { saveName } from '../src/data/settings'
 import { saveSleep } from '../src/data/sleep'
@@ -35,6 +37,11 @@ async function fillAll() {
   await addWorkout(DAY, { type: 'Pilates', durationMin: 45, intensity: 2, note: undefined })
   await addWorkout(DAY, { type: 'Joga', durationMin: 30, intensity: 1, note: 'prvi\n"redak" \\ 🌙' })
   await db.dayNotes.put({ date: DAY, text: 'Bilješka čćđšž', updatedAt: 5 })
+  await saveSteps(DAY, 10_432)
+  await setMood(DAY, 4)
+  await setMoodText(DAY, 'Rečenica čćđšž')
+  await setMood('2027-01-13', 1)
+  await db.goals.put({ from: DAY, sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 8000, updatedAt: 3 })
   const categoryId = await addCategory({ name: 'Vlastita', icon: 'star', shade: 2 })
   const done = await addTask({ title: 'Gotova', categoryId, date: DAY, time: '14:30', note: 'x' })
   await updateTask(done, { doneDate: DAY })
@@ -173,6 +180,10 @@ describe('neispravna datoteka', () => {
     ['neispravno vrijeme', (r) => { r.data.sleep[0].bedTime = '25:00' }],
     ['broj kao tekst', (r) => { r.data.drinks[0].ml = '200' }],
     ['nepoznato doba dana', (r) => { r.data.medicationPlans[0].slots = [{ part: 'x' }] }],
+    ['nepoznato raspoloženje', (r) => { r.data.moods[0].score = 6 }],
+    ['previše koraka', (r) => { r.data.steps[0].count = 100_001 }],
+    ['necijeli koraci', (r) => { r.data.steps[0].count = 1.5 }],
+    ['ciljevi bez koraka', (r) => { delete r.data.goals[0].stepGoal }],
     ['oštećena slika', (r) => { r.data.covers[0].data = '***' }],
     ['dvostruki ključ', (r) => { r.data.drinks.push(r.data.drinks[0]) }],
     ['dvostruki složeni ključ', (r) => { r.data.medicationPlans.push(r.data.medicationPlans[0]) }],
@@ -229,13 +240,21 @@ describe('stanje prije uvoza', () => {
   })
 
   it('stanje spremljeno u starijoj shemi dobiva nove tablice', async () => {
-    const { settings, categories } = await dump()
-    const data = { ...upgradeData({}, 0), settings, categories, dayNotes: [{ date: DAY, text: 'staro', updatedAt: 1 }] } as TableData
-    for (const table of ['medications', 'medicationPlans', 'medicationIntakes']) delete data[table]
+    const { settings: [settings], categories } = await dump()
+    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals']
+    const data = Object.fromEntries(BACKUP_TABLES.filter((t) => !newer.includes(t)).map((t) => [t, []])) as TableData
+    Object.assign(data, {
+      settings: [{ ...settings, sleepGoalMin: 450, waterGoalMl: 1800 }], categories, dayNotes: [{ date: DAY, text: 'staro', updatedAt: 1 }],
+    })
     await fillAll()
     await db.importBackup.put({ id: 'importBackup', createdAt: 1, schemaVersion: 1, data: data as Record<string, unknown[]>, updatedAt: 1 })
     await restoreBeforeImport()
-    expect(await dump()).toEqual({ ...data, medications: [], medicationPlans: [], medicationIntakes: [] })
+    expect(await dump()).toEqual({
+      ...data,
+      settings: [settings],
+      medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [],
+      goals: [{ from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: expect.any(Number) }],
+    })
   })
 
   it('bez spremljenog stanja ne mijenja ništa', async () => {
@@ -255,8 +274,8 @@ describe('stanje prije uvoza', () => {
   })
 })
 
-it('kopija sheme 1 uvozi se s praznim tablicama lijekova', async () => {
-  // Doslovna datoteka verzije 1; ne smije se mijenjati zajedno s kodom.
+it.each([1, 2])('kopija sheme %i uvozi se bez gubitka, a ciljevi prelaze u goals', async (schemaVersion) => {
+  // Doslovne datoteke objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
   const stamp = { createdAt: 1, updatedAt: 1 }
   const data = {
     sleep: [{ date: DAY, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 }],
@@ -270,12 +289,21 @@ it('kopija sheme 1 uvozi se s praznim tablicama lijekova', async () => {
     covers: [{ bookId: 'b', data: 'AQID', mime: 'image/jpeg', updatedAt: 1 }],
     settings: [{ id: 'settings', name: 'x', sleepGoalMin: 450, waterGoalMl: 1800, theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 }],
   }
+  const medications = {
+    medications: [{ id: 'm', name: 'Lijek A', ...stamp }],
+    medicationPlans: [{ medicationId: 'm', from: DAY, state: 'active', kind: 'scheduled', slots: [{ part: 'morning' }], start: DAY, updatedAt: 1 }],
+    medicationIntakes: [{ id: 'i', medicationId: 'm', date: DAY, part: 'morning', time: '08:00', ...stamp }],
+  }
+  if (schemaVersion >= 2) Object.assign(data, medications)
   await fillAll()
-  await importBackup(parsed(JSON.stringify({ app: 'planer-2027', schemaVersion: 1, exportedAt: 1, data })))
+  await importBackup(parsed(JSON.stringify({ app: 'planer-2027', schemaVersion, exportedAt: 1, data })))
   expect(await dump()).toEqual({
+    medications: [], medicationPlans: [], medicationIntakes: [],
     ...data,
     covers: [{ ...data.covers[0], data: new Uint8Array([1, 2, 3]).buffer }],
-    medications: [], medicationPlans: [], medicationIntakes: [],
+    settings: [{ id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 }],
+    steps: [], moods: [],
+    goals: [{ from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 }],
   })
 })
 

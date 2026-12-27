@@ -52,6 +52,13 @@
   --sky-tick: rgb(233 225 248 / .42);
   --sky-field: rgb(23 14 48 / .6);
   --sky-field-line: inset 0 0 0 1px rgb(233 225 248 / .2);
+  --sky-active: rgb(23 14 48 / .8);
+
+  /* Pozdrav: isto nebo prema dobu dana */
+  --sky-morning: linear-gradient(102deg, #2E1C57 0, #4A2F86 34%, #6B46B8 60%, #9678D3 82%, #C4B1EA 102%);
+  --sky-day: linear-gradient(102deg, #4A2F86 0, #6B46B8 48%, #9678D3 80%, #C4B1EA 104%);
+  --sky-evening: linear-gradient(102deg, #170E30 0, #2E1C57 52%, #4A2F86 86%, #6B46B8 112%);
+  --sky-edge: inset 0 0 0 1px rgb(233 225 248 / .22);
   --slept-start: #B79CF0;
   --slept-end: #F3EFFA;
   --moon-disc: #2E1C57;
@@ -65,6 +72,60 @@
   --water-bottom: #6B46B8;
   --cup-line: color-mix(in srgb, var(--ink) 50%, transparent);
   --cup-shine: rgb(255 255 255 / .35);
+
+  /* Voćnjak: jedina prigušena zelena u aplikaciji; krošnje, nebo i voda ostaju ljubičasti. */
+  --o-sky: linear-gradient(180deg, #CDBBEE 0, #E6DBF7 48%, #F6F1FD 100%);
+  --o-star: transparent;
+  --o-cloud: #fff;
+  --o-shine: #fff;
+  --o-glow: #fff;
+  --o-ring: #4A2F86;
+  --o-shadow: #2E1C57;
+  --o-water1: #E4DAF8;
+  --o-water2: #8E70CC;
+  --o-grass1: #D3DCC0;
+  --o-grass2: #B4C29F;
+  --o-grass3: #90A380;
+  --o-grass4: #6C805F;
+  --o-tuft: #5F7553;
+  --o-flower: #F6F1FD;
+  --o-shore: #7F9270;
+  --o-reed: #4F6647;
+  --o-stem: #4F6A45;
+  --o-leaf1: #64825A;
+  --o-leaf2: #4D6A46;
+  --o-vein: #D3DCC0;
+  --o-soil1: #8A7488;
+  --o-soil2: #5F4C6B;
+  --o-soil3: #372A4A;
+  --o-strata: #A48FA3;
+  --o-stone1: #B3A2B4;
+  --o-stone2: #8F8798;
+  --o-root: #B9A6B4;
+  --o-trunk1: #83707F;
+  --o-trunk2: #4C3B52;
+
+  /* Krošnje: svijetla, srednja i tamna, te plod */
+  --o-l1: #A88BE0;
+  --o-m1: #7B57C4;
+  --o-d1: #4E3291;
+  --o-f1: #F0E8FC;
+  --o-l2: #C6B0EF;
+  --o-m2: #9678D3;
+  --o-d2: #6645AC;
+  --o-f2: #EFE6FC;
+  --o-l3: #E0D3F8;
+  --o-m3: #B79FE6;
+  --o-d3: #7F60C4;
+  --o-f3: #4A2F86;
+  --o-l4: #8A69CB;
+  --o-m4: #5A3BA0;
+  --o-d4: #361F6B;
+  --o-f4: #D3C2F2;
+  --o-l5: #BE9BE2;
+  --o-m5: #9064C2;
+  --o-d5: #5F3A95;
+  --o-f5: #F3E9FD;
 
   --r-card: 22px;
   --r-dialog: 24px;
@@ -107,6 +168,37 @@
     --n4: #A48BDC;
     --n5: #C4B1EA;
     --n6: #E9E1F8;
+    --o-sky: linear-gradient(180deg, #150E28 0, #2A1C4E 55%, #46327C 100%);
+    --o-star: #F3EFFA;
+    --o-cloud: #8E72CC;
+    --o-glow: #E9E1F8;
+    --o-ring: #F3EFFA;
+    --o-shadow: #0B0716;
+    --o-water1: #B9A2E5;
+    --o-water2: #4F3592;
+    --o-grass1: #6F8264;
+    --o-grass2: #566A4F;
+    --o-grass3: #40533E;
+    --o-grass4: #2E3E30;
+    --o-tuft: #8BA07C;
+    --o-flower: #D8CAF2;
+    --o-shore: #6A7E5F;
+    --o-reed: #93A983;
+    --o-stem: #A9C09A;
+    --o-leaf1: #A9C09A;
+    --o-leaf2: #86A078;
+    --o-vein: #40533E;
+    --o-soil1: #54455F;
+    --o-soil2: #3A2D48;
+    --o-soil3: #1D152B;
+    --o-strata: #75647D;
+    --o-stone1: #75657D;
+    --o-stone2: #7E748A;
+    --o-root: #857389;
+    --o-d1: #583A9E;
+    --o-l4: #9E7FDA;
+    --o-m4: #7152B8;
+    --o-d4: #46307F;
     color-scheme: dark;
   }
 }
@@ -135,6 +227,37 @@
   --n4: #A48BDC;
   --n5: #C4B1EA;
   --n6: #E9E1F8;
+  --o-sky: linear-gradient(180deg, #150E28 0, #2A1C4E 55%, #46327C 100%);
+  --o-star: #F3EFFA;
+  --o-cloud: #8E72CC;
+  --o-glow: #E9E1F8;
+  --o-ring: #F3EFFA;
+  --o-shadow: #0B0716;
+  --o-water1: #B9A2E5;
+  --o-water2: #4F3592;
+  --o-grass1: #6F8264;
+  --o-grass2: #566A4F;
+  --o-grass3: #40533E;
+  --o-grass4: #2E3E30;
+  --o-tuft: #8BA07C;
+  --o-flower: #D8CAF2;
+  --o-shore: #6A7E5F;
+  --o-reed: #93A983;
+  --o-stem: #A9C09A;
+  --o-leaf1: #A9C09A;
+  --o-leaf2: #86A078;
+  --o-vein: #40533E;
+  --o-soil1: #54455F;
+  --o-soil2: #3A2D48;
+  --o-soil3: #1D152B;
+  --o-strata: #75647D;
+  --o-stone1: #75657D;
+  --o-stone2: #7E748A;
+  --o-root: #857389;
+  --o-d1: #583A9E;
+  --o-l4: #9E7FDA;
+  --o-m4: #7152B8;
+  --o-d4: #46307F;
   color-scheme: dark;
 }
 

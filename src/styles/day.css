@@ -1,38 +1,177 @@
-/* Raspored ekrana Dan i prozor s nebom. Boje su u tokens.css. */
+/* Raspored Početne i Self carea, pozdrav i prozor s nebom. Boje su u tokens.css. */
 @layer components {
-  .day-grid {
+  /* Portret: stupci jedan ispod drugog. Pejzaž: jedan do drugog. */
+  .day-columns {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .day-side {
     display: grid;
     gap: 14px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: 1fr auto auto;
-    grid-template-areas: "tasks tasks" "sleep water" "sleep more";
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "sleep water" "sleep steps" "more more";
   }
 
   @media (orientation: landscape) {
-    .day-grid {
-      grid-template-columns: minmax(0, 1fr) 322px;
-      grid-template-rows: auto auto 1fr;
-      grid-template-areas: "tasks sleep" "tasks water" "tasks more";
+    .day-columns {
+      flex-direction: row;
+    }
+
+    .day-side {
+      flex: none;
+      width: 322px;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto auto 1fr;
+      grid-template-areas: "sleep" "water" "steps" "more";
     }
   }
 
   @media (orientation: landscape) and (min-width: 1300px) {
-    .day-grid {
-      gap: 16px;
-      grid-template-columns: minmax(0, 1fr) 350px;
+    .day-side {
+      width: 350px;
     }
   }
 
-  /* S karticom lijekova; bez nje nema ni praznog retka. */
-  .day-grid[data-medications] {
-    grid-template-rows: 1fr auto auto auto;
-    grid-template-areas: "tasks tasks" "medications medications" "sleep water" "sleep more";
+  /* Pozdrav s nebom. Gumbi i obrub fokusa na njemu koriste boje neba. */
+  .hero {
+    --fill: var(--sky-field);
+    --hairline: var(--sky-field-line);
+    --active: var(--sky-active);
+    --ring: var(--sky-ink);
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 104px;
+    border-radius: var(--r-card);
+    padding: 14px 16px 14px 20px;
+    overflow: hidden;
+    color: var(--sky-ink);
+    background: var(--sky-day);
+    box-shadow: 0 0 0 .5px var(--hair), 0 10px 30px -12px var(--shade);
+  }
+
+  .hero[data-phase="morning"] {
+    background: var(--sky-morning);
+  }
+
+  .hero[data-phase="evening"] {
+    background: var(--sky-evening);
+  }
+
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--sky-edge);
+    pointer-events: none;
+  }
+
+  .hero-text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .hero h1 {
+    font-size: 30px;
+    letter-spacing: -.022em;
+    overflow-wrap: anywhere;
+  }
+
+  .hero p {
+    margin-top: 3px;
+    font-size: 16.5px;
+  }
+
+  .hero-dome {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 132px;
+    width: 240px;
+    height: 104px;
+    overflow: visible;
+    -webkit-mask: linear-gradient(90deg, transparent, black 35%);
+    mask: linear-gradient(90deg, transparent, black 35%);
+  }
+
+  /* Danas je više neba i veći pozdrav. */
+  .hero[data-today] {
+    min-height: 136px;
+  }
+
+  .hero[data-today] h1 {
+    font-size: 38px;
+  }
+
+  .hero[data-today] p {
+    margin-top: 4px;
+    font-size: 17.5px;
+  }
+
+  .hero[data-today] .hero-dome {
+    right: 95px;
+    width: 314px;
+    height: 136px;
+  }
+
+  @media (orientation: portrait) {
+    /* Dulje ime prelazi u drugi red i ne ulazi u sunce ni mjesec. */
+    .hero-text {
+      max-width: calc(100% - 291px);
+    }
+  }
+
+  @media (orientation: portrait) and (max-width: 790px) {
+    .hero[data-today] h1 {
+      font-size: 34px;
+    }
+
+    .hero[data-today] .hero-dome {
+      right: 75px;
+    }
   }
 
   @media (orientation: landscape) {
-    .day-grid[data-medications] {
-      grid-template-rows: auto auto 1fr auto;
-      grid-template-areas: "tasks sleep" "tasks water" "tasks more" "medications more";
+    .hero-dome {
+      right: 260px;
+      width: 260px;
+    }
+
+    .hero[data-today] .hero-dome {
+      right: 235px;
+    }
+  }
+
+  .water-card {
+    gap: 16px;
+    grid-template-columns: 66px minmax(0, 1fr);
+    padding-inline: 14px;
+  }
+
+  .cup {
+    width: 66px;
+    height: 114px;
+  }
+
+  /* iPad mini u portretu */
+  @media (orientation: portrait) and (max-width: 790px) {
+    .water-card {
+      gap: 12px;
+      grid-template-columns: 48px minmax(0, 1fr);
+      padding-inline: 12px;
+    }
+
+    .cup {
+      width: 48px;
+      height: 83px;
     }
   }
 

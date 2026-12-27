@@ -4,11 +4,13 @@ export const NOW = new Date('2027-01-14T10:00:00+01:00')
 export const TODAY = '#/dan/2027-01-14'
 
 export const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+/** Datum prikazan na Početnoj: danas uz pozdrav, a drugim danima kao naslov. */
+export const dayTitle = (page: Page) => page.locator('main header time')
 export const group = (page: Page, category: string) => page.getByRole('region', { name: category, exact: true })
 
 export async function openDay(page: Page, hash: string, title: string) {
   await page.goto(hash)
-  await expect(heading(page)).toHaveText(title)
+  await expect(dayTitle(page)).toHaveText(title)
 }
 
 export async function addTask(page: Page, category: string, title: string, time?: string) {

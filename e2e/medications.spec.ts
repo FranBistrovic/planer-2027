@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, heading, layoutProblems, NOW, openDay, TODAY } from './helpers'
+import { addTask, dayTitle, layoutProblems, NOW, openDay, TODAY } from './helpers'
 import { nonPurplePixels, textContrasts } from './pixels'
 
 const card = (page: Page) => page.getByRole('region', { name: 'Lijekovi' })
@@ -119,7 +119,7 @@ test('po potrebi: zapis s vremenom, zadnji put, prošli dan i brisanje', async (
   const record = card(page).getByRole('button', { name: 'Zabilježi uzimanje: Lijek C' })
   await expect(card(page)).toContainText('Još nije zabilježeno')
   await page.getByRole('link', { name: 'Prethodni dan' }).click()
-  await expect(heading(page)).toHaveText('Srijeda, 13. siječnja')
+  await expect(dayTitle(page)).toHaveText('Srijeda, 13. siječnja')
   await record.click()
   await dialog(page).getByLabel('Vrijeme uzimanja').fill('21:15')
   await dialog(page).getByRole('button', { name: 'Označi uzeto' }).click()

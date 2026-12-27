@@ -1,18 +1,24 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { PNG } from 'pngjs'
-import { nonPurplePixels, textContrasts } from './pixels'
+import { dayTitle, heading } from './helpers'
+import { nonPurplePixels, orchardBoxes, textContrasts } from './pixels'
 
 const NOW = new Date('2027-01-14T10:00:00+01:00')
 const SCREENS = [
-  ['Dan', '#/dan/2027-01-14', 'Četvrtak, 14. siječnja'],
-  ['Tjedan', '#/tjedan/2027-01-11', '11. – 17. siječnja'],
-  ['Mjesec', '#/mjesec/2027-01', 'Siječanj 2027.'],
-  ['Godina', '#/godina/2027', '2027.'],
+  ['Početna', '#/dan/2027-01-14', 'Dobar dan'],
+  ['Kalendar', '#/mjesec/2027-01', 'Siječanj 2027.'],
+  ['Faks', '#/faks', 'Faks'],
+  ['Self care', '#/self-care/2027-01-14', 'Self care'],
   ['Knjižnica', '#/knjiznica', 'Knjižnica'],
+  ['Želje', '#/zelje', 'Želje'],
+  ['Novac', '#/novac', 'Novac'],
   ['Postavke', '#/postavke', 'Postavke'],
 ] as const
-
-const heading = (page: Page) => page.getByRole('heading', { level: 1 })
+/** Ekrani koji u traci pripadaju Kalendaru. */
+const INSIDE_CALENDAR = [
+  ['Tjedan', '#/tjedan/2027-01-11', '11. – 17. siječnja'],
+  ['Godina', '#/godina/2027', '2027.'],
+] as const
 
 let errors: string[]
 
@@ -28,13 +34,13 @@ test.afterEach(() => expect(errors).toEqual([]))
 test('otvara današnji dan s početnim kategorijama', async ({ page }) => {
   await page.goto('')
   await expect(page).toHaveURL(/#\/dan\/2027-01-14$/)
-  await expect(heading(page)).toHaveText('Četvrtak, 14. siječnja')
+  await expect(dayTitle(page)).toHaveText('Četvrtak, 14. siječnja')
   for (const name of ['Faks', 'Posao', 'Bookclub', 'Zabava', 'Trening', 'Rođendan', 'Liječnik']) {
     await expect(page.getByRole('button', { name: `Dodaj u ${name}` }).locator('svg')).toHaveCount(2)
   }
 })
 
-test('navigacija vodi na svih šest ekrana i ističe aktivni', async ({ page }) => {
+test('navigacija vodi na svih osam ekrana i ističe aktivni', async ({ page }) => {
   await page.goto('')
   const nav = page.getByRole('navigation', { name: 'Glavna navigacija' })
   await expect(nav.getByRole('link')).toHaveText(SCREENS.map(([name]) => name))
@@ -45,15 +51,20 @@ test('navigacija vodi na svih šest ekrana i ističe aktivni', async ({ page }) 
     await expect(nav.locator('[aria-current=page]')).toHaveText(name)
     await expect(nav).toBeInViewport({ ratio: 1 })
   }
+  for (const [, hash, title] of INSIDE_CALENDAR) {
+    await page.goto(hash)
+    await expect(heading(page)).toHaveText(title)
+    await expect(nav.locator('[aria-current=page]')).toHaveText('Kalendar')
+  }
 })
 
 test('strelice i "Danas" rade preko ruba godine', async ({ page }) => {
   await page.goto('#/dan/2027-01-01')
   await page.getByRole('link', { name: 'Prethodni dan' }).click()
-  await expect(heading(page)).toHaveText('Četvrtak, 31. prosinca')
+  await expect(dayTitle(page)).toHaveText('Četvrtak, 31. prosinca')
   await expect(page.getByText('2026.', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Danas' }).click()
-  await expect(heading(page)).toHaveText('Četvrtak, 14. siječnja')
+  await expect(dayTitle(page)).toHaveText('Četvrtak, 14. siječnja')
 
   await page.goto('#/tjedan/2027-01-04')
   await page.getByRole('link', { name: 'Prethodni tjedan' }).click()
@@ -75,6 +86,7 @@ test('neispravne adrese vode na važeći ekran', async ({ page }) => {
     ['#/tjedan/2027-01-01', '#/tjedan/2026-12-28'],
     ['#/mjesec/2027-13', '#/mjesec/2027-01'],
     ['#/godina/abc', '#/godina/2027'],
+    ['#/self-care/2027-02-30', '#/self-care/2027-01-14'],
     ['#/nepostojeće', '#/dan/2027-01-14'],
   ]) {
     await page.goto(bad)
@@ -84,14 +96,14 @@ test('neispravne adrese vode na važeći ekran', async ({ page }) => {
 
 test('poslije ponoći prikazani "danas" prelazi na novi dan, a drugi dani ostaju', async ({ page }) => {
   await page.goto('')
-  await expect(heading(page)).toHaveText('Četvrtak, 14. siječnja')
+  await expect(dayTitle(page)).toHaveText('Četvrtak, 14. siječnja')
   await page.clock.fastForward('14:01:00')
-  await expect(heading(page)).toHaveText('Petak, 15. siječnja')
+  await expect(dayTitle(page)).toHaveText('Petak, 15. siječnja')
 
   await page.goto('#/dan/2027-01-10')
-  await expect(heading(page)).toHaveText('Nedjelja, 10. siječnja')
+  await expect(dayTitle(page)).toHaveText('Nedjelja, 10. siječnja')
   await page.clock.fastForward('24:00:00')
-  await expect(heading(page)).toHaveText('Nedjelja, 10. siječnja')
+  await expect(dayTitle(page)).toHaveText('Nedjelja, 10. siječnja')
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -104,14 +116,14 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(base).toBe(colorScheme === 'light' ? 'rgb(237, 230, 248)' : 'rgb(26, 19, 44)')
     expect(await page.evaluate(() => document.fonts.check('16px Onest', 'čćđšž'))).toBe(true)
 
-    for (const [name, hash, title] of SCREENS) {
+    for (const [name, hash, title] of [...SCREENS, ...INSIDE_CALENDAR]) {
       await page.goto(hash)
       await expect(heading(page)).toHaveText(title)
       const texts = await textContrasts(page)
       expect(texts.length).toBeGreaterThan(7)
       expect(texts.filter((t) => !(t.worst >= 4.5)), name).toEqual([])
       const path = `test-results/snimke/${info.project.name}-${colorScheme}-${name}.png`
-      expect(nonPurplePixels(await page.screenshot({ path, scale: 'css' })), name).toEqual([])
+      expect(nonPurplePixels(await page.screenshot({ path, scale: 'css' }), await orchardBoxes(page)), name).toEqual([])
       const { small, overflow, blurred } = await page.evaluate(() => ({
         small: [...document.querySelectorAll('a, button')]
           .map((e) => [e.textContent, e.getBoundingClientRect()] as const)
