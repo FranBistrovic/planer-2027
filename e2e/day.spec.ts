@@ -22,11 +22,11 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('san: povlačenje mišem i tipkovnica, sprema se tek nakon pomaka', async ({ page }) => {
-  await expect(sleep(page)).toContainText('Povuci mjesec i sunce')
+  await expect(sleep(page)).toContainText('Još nije upisano')
   await expect(moon(page)).toHaveAttribute('aria-valuetext', 'nije upisano')
   await moon(page).click() // dodir bez pomaka
   await page.reload()
-  await expect(sleep(page)).toContainText('Povuci mjesec')
+  await expect(sleep(page)).toContainText('Još nije upisano')
 
   const from = await center(page, 'moon')
   await page.mouse.move(from.x, from.y)
@@ -82,17 +82,56 @@ test('san: točan upis, vrijeme izvan luka, jednaka vremena i brisanje', async (
   await page.reload()
   await expect(sleep(page)).toContainText('15 h 38 min')
 
+  // Brisanje kroz birač vremena može se poništiti jednako kao i gumbom.
   await wake.fill('')
   await wake.blur()
-  const dialog = page.getByRole('dialog', { name: 'Obrisati unos sna?' })
-  await dialog.getByRole('button', { name: 'Odustani' }).click()
+  await expect(sleep(page)).toContainText('Još nije upisano')
+  await sleep(page).getByRole('button', { name: 'Poništi brisanje' }).click()
   await expect(sleep(page)).toContainText('15 h 38 min')
-  await wake.fill('')
-  await wake.blur()
-  await dialog.getByRole('button', { name: 'Obriši' }).click()
-  await expect(sleep(page)).toContainText('Povuci mjesec')
+})
+
+test('san: početni položaji nisu podaci, brisanje se može poništiti', async ({ page }) => {
+  const stored = () => page.evaluate(() => new Promise<unknown[]>((resolve) => {
+    const open = indexedDB.open('planer-2027')
+    open.onsuccess = () => {
+      const all = open.result.transaction('sleep').objectStore('sleep').getAll()
+      all.onsuccess = () => { open.result.close(); resolve(all.result) }
+    }
+  }))
+  const remove = sleep(page).getByRole('button', { name: 'Obriši unos' })
+  const undo = sleep(page).getByRole('button', { name: 'Poništi brisanje' })
+  await expect(sleep(page)).toContainText('23:00 i 07:00 samo su početni položaji.')
+  await expect(sleep(page).getByText('Upiši', { exact: true })).toHaveCount(2)
+  await expect(remove).toHaveCount(0)
+  await expect(undo).toHaveCount(0)
+  expect(await stored()).toEqual([])
+
+  await page.getByLabel('Točno vrijeme odlaska na spavanje').fill('23:40')
+  await page.getByLabel('Točno vrijeme odlaska na spavanje').blur()
+  await expect(sleep(page)).toContainText('7 h 20 min')
+  await expect(sleep(page)).not.toContainText('početni položaji')
+  await remove.press('Enter')
+  await expect(sleep(page)).toContainText('Još nije upisano')
+  await expect(undo).toBeFocused()
+  await page.screenshot({ path: `test-results/snimke/${test.info().project.name}-san-obrisan.png`, scale: 'css' })
+  expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5))).toEqual([])
+  expect(await layoutProblems(page)).toEqual({ small: [], overflow: 0 })
+  await expect.poll(stored).toEqual([])
+
+  await undo.click()
+  await expect(sleep(page)).toContainText('7 h 20 min')
+  await expect(remove).toBeVisible()
+  await expect.poll(stored).toMatchObject([{ date: '2027-01-14', bedTime: '23:40', wakeTime: '07:00' }])
   await page.reload()
-  await expect(sleep(page)).toContainText('Povuci mjesec')
+  await expect(sleep(page)).toContainText('7 h 20 min')
+
+  // Obrisano ostaje obrisano, a novi unos nema što poništiti.
+  await remove.click()
+  await expect(undo).toBeVisible()
+  await expect.poll(stored).toEqual([])
+  await page.reload()
+  await expect(sleep(page)).toContainText('Još nije upisano')
+  await expect(undo).toHaveCount(0)
 })
 
 test('tekućina: dodavanje, drugi iznos i poništavanje', async ({ page }) => {
@@ -176,7 +215,7 @@ test('sve se može upisati za prošli dan, a drugi dani ostaju prazni', async ({
   await expect(water(page)).toContainText('300 / 2.000 ml')
   await page.getByRole('link', { name: 'Sljedeći dan' }).click()
   await expect(heading(page)).toHaveText('Petak, 1. siječnja')
-  await expect(sleep(page)).toContainText('Povuci mjesec')
+  await expect(sleep(page)).toContainText('Još nije upisano')
   await expect(water(page).getByRole('button', { name: 'Poništi' })).toBeDisabled()
   await expect(note(page)).toHaveValue('')
   await expect(page.getByText('Odaberi kategoriju i upiši prvu obavezu')).toBeVisible()

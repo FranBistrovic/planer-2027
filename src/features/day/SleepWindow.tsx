@@ -4,8 +4,7 @@ import type { Sleep } from '../../data/types'
 import type { DateStr } from '../../domain/dates'
 import { ARC, arcPoint, handlePosition, isOnArc, moveHandle, pointPosition, type Handle, type SkyTimes } from '../../domain/sky'
 import { formatDuration, goalText, sleepMinutes, toMinutes, toTime } from '../../domain/sleep'
-import { Button } from '../../ui/Button'
-import { Dialog } from '../../ui/Dialog'
+import { Icon } from '../../ui/icons'
 import { saved as savedOk } from '../../ui/toast'
 
 /** Položaj mjeseca i sunca dok ništa nije upisano; ne sprema se. */
@@ -21,7 +20,7 @@ const KEYS: Record<string, number> = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5,
 /** Položaj, veličina i sjaj; nijedna nije iza teksta u sredini. */
 const STARS = [
   [58, 92, .9, .8], [96, 64, .7, .6], [118, 24, 1, .8], [52, 156, .7, .6], [28, 176, 1, .7],
-  [104, 196, .7, .5], [152, 66, .8, .6], [56, 212, .8, .6], [150, 212, .7, .4],
+  [76, 190, .7, .5], [152, 66, .8, .6], [56, 212, .8, .6], [232, 206, .7, .4],
 ]
 
 interface Drag {
@@ -37,7 +36,6 @@ export function SleepWindow({ date, saved, goal }: { date: DateStr; saved: Sleep
   // Izmjena koja se još povlači ili sprema; kad baza vrati isto, više nije potrebna.
   const [local, setLocalState] = useState<SkyTimes>()
   const [dragging, setDragging] = useState<Handle>()
-  const [clearing, setClearing] = useState(false)
   const stored = saved && { bed: toMinutes(saved.bedTime), wake: toMinutes(saved.wakeTime) }
   const times = local ?? stored ?? RESTING
   const isSet = !!(local ?? stored)
@@ -55,20 +53,43 @@ export function SleepWindow({ date, saved, goal }: { date: DateStr; saved: Sleep
     setLocalState((current) => (current === local ? undefined : current))
   })
 
-  // Brzi pomaci ne čekaju u redu: dok jedan upis traje, pamti se samo zadnje stanje.
+  // Brzi pomaci ne čekaju u redu: dok jedan upis traje, pamti se samo zadnje stanje (`null` briše unos).
   const writing = useRef(false)
-  const unsaved = useRef<SkyTimes>(undefined)
-  async function commit() {
-    if (latest.current.bed === latest.current.wake) return
-    unsaved.current = latest.current
+  const unsaved = useRef<SkyTimes | null>(undefined)
+  async function write(next: SkyTimes | null) {
+    unsaved.current = next
     if (writing.current) return
     writing.current = true
-    while (unsaved.current) {
-      const { bed, wake }: SkyTimes = unsaved.current
+    while (unsaved.current !== undefined) {
+      const times: SkyTimes | null = unsaved.current
       unsaved.current = undefined
-      await savedOk(saveSleep({ date, bedTime: toTime(bed), wakeTime: toTime(wake) }))
+      await savedOk(
+        times ? saveSleep({ date, bedTime: toTime(times.bed), wakeTime: toTime(times.wake) }) : deleteSleep(date),
+      )
     }
     writing.current = false
+  }
+
+  function commit() {
+    if (latest.current.bed !== latest.current.wake) void write(latest.current)
+  }
+
+  // Obrisani unos može se vratiti sve do novog unosa ili odlaska s dana.
+  const [removed, setRemoved] = useState<SkyTimes>()
+  function edit(next: SkyTimes) {
+    setRemoved(undefined)
+    setLocal(next)
+  }
+  const entry = local && local.bed !== local.wake ? local : stored
+  function remove() {
+    if (!entry) return
+    setRemoved(entry)
+    setLocal(undefined)
+    void write(null)
+  }
+  function restore(times: SkyTimes) {
+    edit(times)
+    commit()
   }
 
   const dial = useRef<HTMLDivElement>(null)
@@ -115,7 +136,7 @@ export function SleepWindow({ date, saved, goal }: { date: DateStr; saved: Sleep
     const next = moveHandle(latest.current, d.handle!, pos + d.offset)
     if (!d.moved && next.bed === bed && next.wake === wake) return
     d.moved = true
-    setLocal(next)
+    edit(next)
   }
 
   function onPointerEnd(e: PointerEvent) {
@@ -130,7 +151,7 @@ export function SleepWindow({ date, saved, goal }: { date: DateStr; saved: Sleep
     const delta = KEYS[e.key]
     if (!delta) return
     e.preventDefault()
-    setLocal(moveHandle(latest.current, handle, handlePosition(handle, latest.current[handle]) + delta))
+    edit(moveHandle(latest.current, handle, handlePosition(handle, latest.current[handle]) + delta))
     commit()
   }
 
@@ -217,9 +238,25 @@ export function SleepWindow({ date, saved, goal }: { date: DateStr; saved: Sleep
                 <p className="text-[14px]">{goalText(minutes, goal)}</p>
               </>
             ) : (
-              <p className="mx-auto mt-1 max-w-[46cqw] text-[16px] font-medium text-balance">Povuci mjesec i sunce</p>
+              <div className="mx-auto max-w-[50cqw]">
+                <p className="text-[17px] leading-snug font-semibold">Još nije upisano</p>
+                <p className="mt-0.5 text-[13px] leading-tight text-balance">
+                  {toTime(RESTING.bed)} i {toTime(RESTING.wake)} samo su početni položaji. Pomakni ih ili upiši vrijeme.
+                </p>
+              </div>
             )}
           </div>
+
+          {(entry || removed) && (
+            <button
+              type="button"
+              onClick={() => (entry ? remove() : restore(removed!))}
+              className="absolute bottom-[72px] left-1/2 z-2 flex min-h-11 -translate-x-1/2 items-center gap-1.5 rounded-button px-3 text-[14px] font-medium whitespace-nowrap focus-visible:outline-current active:underline"
+            >
+              {!entry && <Icon name="undo" className="size-4" />}
+              {entry ? 'Obriši unos' : 'Poništi brisanje'}
+            </button>
+          )}
 
           <div className="absolute inset-x-2.5 bottom-2.5 z-2 grid grid-cols-2 gap-2">
             {HANDLES.map((h) => (
@@ -230,34 +267,16 @@ export function SleepWindow({ date, saved, goal }: { date: DateStr; saved: Sleep
                   label={LABELS[h].input}
                   value={toTime(times[h])}
                   onChange={(value) => {
-                    setLocal({ ...latest.current, [h]: toMinutes(value) })
+                    edit({ ...latest.current, [h]: toMinutes(value) })
                     commit()
                   }}
-                  onClear={() => { if (isSet) setClearing(true) }}
+                  onClear={remove}
                 />
               </label>
             ))}
           </div>
         </div>
       </div>
-
-      <Dialog open={clearing} title="Obrisati unos sna?" onClose={() => setClearing(false)}>
-        <p className="mb-4 text-muted">Dan će ostati bez podatka o snu i neće ulaziti u prosjek.</p>
-        <div className="flex justify-end gap-2">
-          <Button variant="plain" className="px-3" onClick={() => setClearing(false)}>Odustani</Button>
-          <Button
-            variant="primary"
-            className="px-[18px]"
-            onClick={async () => {
-              if (!(await savedOk(deleteSleep(date)))) return
-              setLocal(undefined)
-              setClearing(false)
-            }}
-          >
-            Obriši
-          </Button>
-        </div>
-      </Dialog>
     </section>
   )
 }
