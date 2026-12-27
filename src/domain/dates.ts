@@ -84,6 +84,15 @@ export function formatShort(date: DateStr, reference: DateStr): string {
   return `${d}. ${m}.${y === parts(reference)[0] ? '' : ` ${y}.`}`
 }
 
+/** "12. – 16. 3. 2027.", a mjesec i godina ponavljaju se samo ako nisu isti. */
+export function formatRange(from: DateStr, to: DateStr): string {
+  const [y1, m1, d1] = parts(from)
+  const [y2, m2, d2] = parts(to)
+  const end = `${d2}. ${m2}. ${y2}.`
+  if (from === to) return end
+  return `${d1}.${y1 === y2 && m1 === m2 ? '' : ` ${m1}.`}${y1 === y2 ? '' : ` ${y1}.`} – ${end}`
+}
+
 /** "14. siječnja 2027." */
 export function formatFull(date: DateStr): string {
   const [y, m, d] = parts(date)

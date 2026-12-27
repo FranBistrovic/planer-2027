@@ -97,16 +97,23 @@
   }
 
   .wish-price {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 12px;
     margin-top: 3px;
     font-size: 15px;
     font-variant-numeric: tabular-nums;
   }
 
-  .wish-badge {
+  .wish-badges {
     position: absolute;
-    top: 10px;
-    left: 10px;
+    inset: 10px 10px auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .wish-badge {
     display: inline-flex;
     align-items: center;
     gap: 5px;

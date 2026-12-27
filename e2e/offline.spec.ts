@@ -8,5 +8,5 @@ test('nakon prvog otvaranja radi bez mreže', { tag: '@oba' }, async ({ page, co
   await page.goto('#/tjedan/2027-01-04')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('4. – 10. siječnja')
   await page.getByRole('link', { name: 'Početna' }).click()
-  await expect(page.getByRole('button', { name: /^Dodaj u / })).toHaveCount(7)
+  await expect(page.getByText('Nemaš obaveza')).toBeVisible()
 })

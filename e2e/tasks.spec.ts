@@ -7,9 +7,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('brzi unos, kvačica, uređivanje i brisanje ostaju nakon osvježavanja', async ({ page }) => {
-  await expect(page.getByText('Odaberi kategoriju i upiši prvu obavezu')).toBeVisible()
   await addTask(page, 'Faks', 'Prva obaveza')
-  // Polje ostaje otvoreno za sljedeći unos.
+  await page.getByRole('button', { name: 'Dodaj u Faks' }).click()
   await page.keyboard.type('Druga obaveza')
   await page.getByRole('button', { name: 'Spremi obavezu' }).click()
   await expect(page.getByText('0 od 2 gotovo')).toBeVisible()
@@ -38,6 +37,36 @@ test('brzi unos, kvačica, uređivanje i brisanje ostaju nakon osvježavanja', a
   await page.reload()
   await expect(page.getByText('1 od 1 gotovo')).toBeVisible()
   await expect(page.getByText('Izmijenjena')).toHaveCount(0)
+})
+
+test('prazan dan je miran, a kategorija postoji samo dok u njoj nešto ima', async ({ page }) => {
+  const board = page.getByRole('region', { name: 'Obaveze' })
+  const categories = board.getByRole('region')
+  const dialog = page.getByRole('dialog', { name: 'Obaveza' })
+  const undo = page.getByRole('status').getByRole('button', { name: 'Poništi' })
+  await expect(board.getByRole('status')).toHaveText('Nemaš obaveza')
+  await expect(board.getByRole('button')).toHaveText(['Obaveza', 'Događaj'])
+  expect((await board.boundingBox())!.height).toBeLessThan(90)
+
+  await addTask(page, 'Posao', 'Prva', '09:00')
+  await expect(categories).toHaveCount(1)
+  await expect(board.getByRole('status')).toHaveText('0 od 1 gotovo')
+  // Otvoren, a prazan brzi unos ne zadržava ispražnjenu kategoriju.
+  await page.getByRole('button', { name: 'Dodaj u Posao' }).click()
+  await page.getByRole('button', { name: 'Uredi: Prva' }).click()
+  await dialog.getByRole('button', { name: 'Obriši' }).click()
+  await expect(board.getByRole('status')).toHaveText('Nemaš obaveza')
+  await expect(categories).toHaveCount(0)
+  await undo.click()
+  await expect(group(page, 'Posao').getByRole('button', { name: 'Uredi: Prva' })).toHaveText('09:00Prva')
+  await expect(page.getByRole('textbox', { name: 'Nova obaveza u kategoriji Posao' })).toHaveCount(0)
+
+  // Dan samo s događajem prikazuje njega, bez praznih kategorija.
+  await put(page, { events: [{ category: 'Zabava', title: 'Kino', date: '2027-01-20' }] })
+  await openDay(page, '#/dan/2027-01-20', 'Srijeda, 20. siječnja')
+  await expect(page.getByRole('button', { name: 'Uredi događaj: Kino' })).toBeVisible()
+  await expect(categories).toHaveCount(1)
+  await expect(page.getByText('Nemaš obaveza')).toHaveCount(0)
 })
 
 test('zaostale, bez datuma i premještanje na drugi dan', async ({ page }) => {
@@ -74,6 +103,7 @@ const rows = (page: Page, category: string) =>
   group(page, category).getByRole('listitem').getByRole('button').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')!.replace(/^Uredi( događaj)?: /, '')))
 
 test('vrijeme obaveze: brzi unos, uređivanje, uklanjanje i veza s datumom', async ({ page }) => {
+  await addTask(page, 'Faks', 'Ranija')
   await page.getByRole('button', { name: 'Dodaj u Faks' }).click()
   const time = page.getByLabel('Vrijeme nove obaveze (neobavezno)')
   await page.keyboard.type('Predavanje')
@@ -191,8 +221,19 @@ test('obrisana obaveza može se vratiti nekoliko sekundi, i s drugog ekrana', as
 })
 
 test('nova kategorija s ikonom i nijansom', async ({ page }) => {
-  await page.getByRole('button', { name: 'Nova kategorija' }).click()
+  await page.getByRole('button', { name: 'Dodaj obavezu' }).click()
+  const task = page.getByRole('dialog', { name: 'Nova obaveza' })
+  const choice = task.getByLabel('Kategorija')
+  await expect(task.getByLabel('Naslov')).toBeFocused()
+  await page.keyboard.type('Kupiti kartu')
+  await choice.selectOption('Posao')
   const dialog = page.getByRole('dialog', { name: 'Nova kategorija' })
+  // Odustajanje čuva prijašnji izbor i upisani naslov.
+  await choice.selectOption('Nova kategorija…')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(choice.locator('option:checked')).toHaveText('Posao')
+  await choice.selectOption('Nova kategorija…')
   await expect(dialog.getByLabel('Naziv')).toBeFocused()
   expect((await layoutProblems(page)).small).toEqual([])
   await dialog.getByLabel('Naziv').fill('Putovanja')
@@ -200,9 +241,9 @@ test('nova kategorija s ikonom i nijansom', async ({ page }) => {
   await dialog.getByRole('radio', { name: 'Avion' }).check()
   await dialog.getByRole('button', { name: 'Stvori' }).click()
 
-  await expect(page.getByRole('textbox', { name: 'Nova obaveza u kategoriji Putovanja' })).toBeFocused()
-  await page.keyboard.type('Kupiti kartu')
-  await page.keyboard.press('Enter')
+  await expect(dialog).toBeHidden()
+  await expect(choice.locator('option:checked')).toHaveText('Putovanja')
+  await task.getByRole('button', { name: 'Spremi' }).click()
   await expect(page.getByRole('button', { name: 'Uredi: Kupiti kartu' })).toBeVisible()
   await page.reload()
   const icon = group(page, 'Putovanja').locator('span[style*="--n5"] svg path')
@@ -223,10 +264,11 @@ test('povratkom na Početnu sve se vidi u prvom iscrtavanju', async ({ page }) =
       .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
   }), TODAY)
   expect(first).toContain('Odmah vidljiva')
-  expect(first).toContain('Liječnik')
+  expect(first).toContain('Kako si danas?')
 })
 
 test('ponoć ne prekida započet unos', async ({ page }) => {
+  await addTask(page, 'Faks', 'Ranija')
   await page.getByRole('button', { name: 'Dodaj u Faks' }).click()
   await page.keyboard.type('Kasni unos')
   await page.clock.fastForward('14:01:00')

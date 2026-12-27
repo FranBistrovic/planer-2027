@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlannerEvent, Recurrence, Task } from '../src/data/types'
-import { itemsByDay, monthGrid, monthOfWeek, monthOfYear, weekOfMonth } from '../src/domain/calendar'
+import { categoryLooks, itemsByDay, monthGrid, monthOfWeek, monthOfYear, weekOfMonth } from '../src/domain/calendar'
 import { datesOfMonth, diffDays } from '../src/domain/dates'
 import { eventError, type EventFields } from '../src/domain/events'
 import { easter, holidayOn, holidaysOf } from '../src/domain/holidays'
@@ -129,10 +129,22 @@ describe('mjesec i godina', () => {
     const days = itemsByDay(
       [event('2027-01-13', undefined, { id: 'dugi', title: 'dugi', endDate: '2027-01-15' }), event('2027-01-14', 'weekly', { id: 'niz', title: 'niz', startTime: '09:00' })],
       [task('bez', '2027-01-14'), task('gotova', '2027-01-14', { doneDate: '2027-01-14', time: '07:00' }), task('u 8', '2027-01-14', { time: '08:00' }), task('bez datuma')],
-      '2027-01-14', '2027-01-21',
+      [], '2027-01-14', '2027-01-21',
     )
     expect(days.get('2027-01-14')!.map((i) => i.title)).toEqual(['dugi', 'u 8', 'niz', 'bez', 'gotova'])
     expect([...days.keys()].sort()).toEqual(['2027-01-14', '2027-01-15', '2027-01-21'])
+  })
+
+  it('putovanje se vidi kroz sve dane, i preko ruba godine, a dan ga prikazuje prvo', () => {
+    const trip = { wishId: 'z', title: 'put', start: '2026-12-30', end: '2027-01-02', dates: '' }
+    const at = (from: string, to: string) => itemsByDay([event('2027-01-01', undefined, { title: 'cijeli' })], [], [trip], from, to)
+    expect([...at('2026-12-01', '2027-01-31').keys()]).toEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'])
+    expect([...at('2027-01-01', '2027-12-31').keys()]).toEqual(['2027-01-01', '2027-01-02'])
+    expect(at('2027-01-03', '2027-01-31').size).toBe(0)
+    const items = at('2027-01-01', '2027-01-01').get('2027-01-01')!
+    expect(items.map((i) => i.title)).toEqual(['put', 'cijeli'])
+    expect(items[0]).toMatchObject({ key: 'z', kind: 'trip' })
+    expect(categoryLooks([]).get(items[0].categoryId)?.name).toBe('Putovanje')
   })
 
   it('mreža mjeseca počinje ponedjeljkom i prelazi rub godine', () => {

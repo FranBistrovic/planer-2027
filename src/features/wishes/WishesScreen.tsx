@@ -1,9 +1,9 @@
-import { useLayoutEffect, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 import type { Wish } from '../../data/types'
-import { useWishes, useWishImages } from '../../data/wishes'
+import { useWishes, useWishImages, wishExists } from '../../data/wishes'
 import { formatEuro } from '../../domain/money'
-import { sortWishes } from '../../domain/wishes'
+import { paidTrip, sortWishes, tripDates } from '../../domain/wishes'
 import { Button } from '../../ui/Button'
 import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
@@ -27,8 +27,19 @@ export function WishesScreen() {
   const image = (wishId: string) => storedUrl(`zelja-${wishId}`, images.get(wishId))
   if (id === undefined) return <Board wishes={wishes} image={image} />
   const wish = wishes.find((w) => w.id === id)
-  if (!wish) return <Navigate to="/zelje" replace />
+  if (!wish) return <Missing key={id} id={id} />
   return <WishScreen key={id} wish={wish} image={image(id)} today={today} />
+}
+
+/** Popis zna kasniti za bazom, npr. kad je brisanje poništeno na drugom ekranu, pa se na ploču vraća tek nakon provjere. */
+function Missing({ id }: { id: string }) {
+  const navigate = useNavigate()
+  useEffect(() => {
+    let active = true
+    void wishExists(id).then((exists) => { if (active && !exists) navigate('/zelje', { replace: true }) })
+    return () => { active = false }
+  }, [id, navigate])
+  return <ScreenHeader title="Želje" />
 }
 
 /** Mjesto na ploči ostaje pri povratku sa želje. */
@@ -68,7 +79,7 @@ function Board({ wishes, image }: { wishes: Wish[]; image: (wishId: string) => s
                 {part.map((wish) => (
                   <li key={wish.id}>
                     <Link to={`/zelje/${wish.id}`} onClick={() => { keptScroll = scrollY }} aria-label={describe(wish)} className="block rounded-group active:opacity-90">
-                      <WishTile {...wish} image={image(wish.id)} fulfilled={!!wish.fulfilledDate} />
+                      <WishTile {...wish} image={image(wish.id)} fulfilled={!!wish.fulfilledDate} paid={paidTrip(wish)} />
                     </Link>
                   </li>
                 ))}
@@ -108,5 +119,8 @@ function Board({ wishes, image }: { wishes: Wish[]; image: (wishId: string) => s
   )
 }
 
-const describe = ({ title, priceCents, fulfilledDate }: Wish) =>
-  [title, priceCents !== undefined && formatEuro(priceCents), fulfilledDate && 'ostvareno'].filter(Boolean).join(', ')
+function describe(wish: Wish) {
+  const paid = paidTrip(wish)
+  const cents = paid ? paid.cents : wish.priceCents
+  return [wish.title, paid && 'uplaćeno', paid && tripDates(paid), cents !== undefined && formatEuro(cents), wish.fulfilledDate && 'ostvareno'].filter(Boolean).join(', ')
+}

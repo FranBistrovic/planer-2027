@@ -148,9 +148,9 @@ export const FULL: Data = {
   ],
   covers: [{ bookId: 'k4', data: photo(60, 90), mime: 'image/png' }],
   wishes: [
-    { id: 'z1', kind: 'travel', title: 'Vikend u Beču', shade: 1, priceCents: 32_000, note: 'Muzeji i stare kavane.', fulfilledDate: '2027-01-09' },
-    { id: 'z2', kind: 'travel', title: 'Skijanje s ekipom', shade: 4, priceCents: 68_000 },
-    { id: 'z3', kind: 'travel', title: 'Pješice kroz Škotsku, od Glasgowa do Fort Williama i natrag', shade: 5, priceCents: 90_000 },
+    { id: 'z1', kind: 'travel', title: 'Vikend u Beču', shade: 1, priceCents: 32_000, note: 'Muzeji i stare kavane.', fulfilledDate: '2027-01-09', paid: { cents: 34_550, arrival: '2027-01-08', departure: '2027-01-11' } },
+    { id: 'z2', kind: 'travel', title: 'Skijanje s ekipom', shade: 4, priceCents: 68_000, paid: { cents: 123_456, arrival: '2027-01-22', departure: '2027-02-02' } },
+    { id: 'z3', kind: 'travel', title: 'Pješice kroz Škotsku, od Glasgowa do Fort Williama i natrag', shade: 5, priceCents: 90_000, paid: { cents: 123_456, arrival: '2027-12-30', departure: '2028-01-02' } },
     {
       id: 'z4', kind: 'travel', title: 'Fjordovi u Norveškoj', shade: 3, priceCents: 125_000, url: 'https://www.example.com/fjordovi',
       note: 'Najbolje krajem svibnja, kad su slapovi najjači.\nVlak pa brod.',

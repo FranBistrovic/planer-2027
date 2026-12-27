@@ -1,5 +1,6 @@
 import type { DateStr } from '../domain/dates'
 import { goalsOn } from '../domain/orchard'
+import { tripsOf } from '../domain/wishes'
 import { listCategories } from './categories'
 import { db } from './db'
 import { listDrinks } from './drinks'
@@ -11,7 +12,7 @@ import { listWorkouts } from './workouts'
 
 /** Sve što prikazuju Početna i Self care, učitano odjednom da se dijelovi ne pojavljuju jedan po jedan. */
 async function loadDay(date: DateStr, today: DateStr) {
-  const [settings, categories, tasks, events, sleep, drinks, workouts, note, medications, medicationCount, steps, mood, goals] = await Promise.all([
+  const [settings, categories, tasks, events, sleep, drinks, workouts, note, medications, medicationCount, steps, mood, goals, wishes] = await Promise.all([
     db.settings.get('settings'),
     listCategories(),
     listTasksForDay(date, today),
@@ -25,6 +26,7 @@ async function loadDay(date: DateStr, today: DateStr) {
     db.steps.get(date),
     db.moods.get(date),
     db.goals.toArray(),
+    db.wishes.toArray(),
   ])
   const trained = await listTrained(events.map((o) => o.event.id))
   return {
@@ -35,6 +37,8 @@ async function loadDay(date: DateStr, today: DateStr) {
     categories,
     tasks,
     events,
+    /** Uplaćena putovanja koja obuhvaćaju dan. */
+    trips: tripsOf(wishes).filter((t) => t.start <= date && t.end >= date),
     /** Pojavljivanja za koja je trening već zapisan. */
     trained,
     sleep,

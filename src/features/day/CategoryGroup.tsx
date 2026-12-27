@@ -38,33 +38,12 @@ interface Props {
 
 export const EMPTY_DRAFT: Draft = { title: '', time: '' }
 
-const card = 'rounded-group bg-fill shadow-hairline'
+export const groupCard = 'rounded-group bg-fill shadow-hairline'
 
 export function CategoryGroup({ tasks, draft, onDraft, onAdd, ...list }: Props) {
-  const { category, entries } = list
+  const { category } = list
   const input = useRef<HTMLInputElement>(null)
   const open = tasks.filter((t) => !t.doneDate).length
-  const addLabel = `Dodaj u ${category.name}`
-
-  // Prazna kategorija je cijela poziv na unos.
-  if (draft === undefined && !entries.length) {
-    return (
-      <button
-        type="button"
-        data-add={category.id}
-        aria-label={addLabel}
-        onClick={() => onDraft(EMPTY_DRAFT)}
-        className={`${card} flex min-h-[64px] w-full landscape:min-h-[88px] items-center gap-2.5 py-2 pr-[19px] pl-3.5 text-left active:bg-active`}
-      >
-        <CategoryIcon icon={category.icon} shade={category.shade} />
-        <span className="min-w-0 flex-1 leading-tight">
-          <b className="block text-[17px] font-semibold wrap-anywhere">{category.name}</b>
-          <span className="text-[14px] text-muted">Dodaj obavezu</span>
-        </span>
-        <Icon name="plus" className="size-[22px] text-accent" />
-      </button>
-    )
-  }
 
   const close = () => {
     onDraft(undefined)
@@ -72,7 +51,7 @@ export function CategoryGroup({ tasks, draft, onDraft, onAdd, ...list }: Props) 
   }
 
   return (
-    <section aria-label={category.name} className={`${card} p-2`}>
+    <section aria-label={category.name} className={`${groupCard} p-2`}>
       <div className="flex items-center gap-2.5 pb-1 pl-1.5">
         <CategoryIcon icon={category.icon} shade={category.shade} />
         <h3 className="min-w-0 text-[17px] wrap-anywhere">{category.name}</h3>
@@ -82,7 +61,7 @@ export function CategoryGroup({ tasks, draft, onDraft, onAdd, ...list }: Props) 
         <button
           type="button"
           data-add={category.id}
-          aria-label={addLabel}
+          aria-label={`Dodaj u ${category.name}`}
           onClick={() => (draft === undefined ? onDraft(EMPTY_DRAFT) : input.current?.focus())}
           className="grid size-11 flex-none place-items-center rounded-button text-accent active:bg-active"
         >

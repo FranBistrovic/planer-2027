@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('kartica se pojavljuje tek s lijekom; dodir, dvostruki dodir, ispravak i poništavanje', async ({ page }) => {
-  await expect(page.getByRole('button', { name: 'Dodaj u Faks' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Dodaj obavezu' })).toBeVisible()
   await expect(card(page)).toHaveCount(0)
   await addMedication(page, { name: 'Lijek B', parts: ['Navečer', 'Ujutro'], times: { Ujutro: '09:00' } })
   await addMedication(page, { name: 'Lijek A', amount: '1 tableta', parts: ['Ujutro'], times: { Ujutro: '08:00' } })
@@ -163,7 +163,7 @@ test('Postavke: provjera unosa, promjena od danas, pauza i arhiva', async ({ pag
   await page.getByRole('button', { name: 'Pauziraj: Lijek A' }).click()
   await expect(row).toContainText('Pauzirano')
   await showToday(page)
-  await expect(page.getByRole('button', { name: 'Dodaj u Faks' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Dodaj obavezu' })).toBeVisible()
   await expect(card(page)).toHaveCount(0)
   await page.goto('#/postavke')
   await page.getByRole('button', { name: 'Nastavi: Lijek A' }).click()

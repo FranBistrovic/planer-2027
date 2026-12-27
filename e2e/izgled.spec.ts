@@ -26,7 +26,7 @@ const EMPTY = [...SCREENS, ...INSIDE_CALENDAR, ['Raspoloženje', '#/raspolozenje
 for (const [part, screens] of [EMPTY.slice(0, 5), EMPTY.slice(5)].entries()) {
   test(`prazni ekrani, ${part + 1}. dio`, ALL, async ({ page }, info) => {
     await page.goto('')
-    await expect(page.getByRole('button', { name: /^Dodaj u / })).toHaveCount(7)
+    await expect(page.getByText('Nemaš obaveza')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.fonts.check('16px Onest', 'čćđšž'))).toBe(true)
     for (const [colorScheme, base] of [['light', 'rgb(237, 230, 248)'], ['dark', 'rgb(26, 19, 44)']] as const) {
@@ -112,7 +112,7 @@ test('dijalozi i poruke na Početnoj', ALL, async ({ page }, info) => {
 
   for (const [button, name] of [
     [/^Uredi: Poslati raspored smjena/, 'dijalog-obaveza'],
-    ['Nova kategorija', 'dijalog-kategorija'],
+    ['Dodaj obavezu', 'dijalog-nova-obaveza'],
     ['Dodaj trening', 'dijalog-trening'],
     [/^Uredi događaj: Statistika/, 'dijalog-događaj'],
     ['Odrađeno: Trčanje', 'dijalog-odrađeno'],
@@ -120,6 +120,14 @@ test('dijalozi i poruke na Početnoj', ALL, async ({ page }, info) => {
     await page.getByRole('button', { name: button }).click()
     await expect(dialog(page)).toBeVisible()
     await look(page, info, name, { dialog: true })
+    if (name === 'dijalog-nova-obaveza') {
+      await dialog(page).getByLabel('Vrijeme (neobavezno)').fill('18:00')
+      await dialog(page).getByLabel('Kategorija').selectOption('Nova kategorija…')
+      await expect(page.getByRole('dialog', { name: 'Nova kategorija' })).toBeVisible()
+      await look(page, info, 'dijalog-kategorija', { dialog: true })
+      await page.keyboard.press('Escape')
+      await expect(dialog(page)).toHaveCount(1)
+    }
     if (name === 'dijalog-događaj') {
       await dialog(page).getByRole('button', { name: 'Obriši' }).click()
       await look(page, info, 'dijalog-brisanje-događaja', { dialog: true })
@@ -133,6 +141,13 @@ test('dijalozi i poruke na Početnoj', ALL, async ({ page }, info) => {
   await expect(page.getByText('Obaveza je obrisana')).toBeVisible()
   // Samo poruka: tekst koji ona prekriva ne može se mjeriti.
   await look(page, info, 'Dan-obrisano', { only: ['Obaveza je obrisana', 'Poništi'] })
+})
+
+test('dan samo s putovanjem i događajem', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  await openDay(page, '#/dan/2027-01-23', 'Subota, 23. siječnja')
+  await expect(page.getByRole('link', { name: /^Putovanje: Skijanje/ })).toBeVisible()
+  await look(page, info, 'Dan-putovanje', { fullPage: true })
 })
 
 test('popunjen Kalendar i Faks', ALL, async ({ page }, info) => {
@@ -224,17 +239,23 @@ test('popunjene Želje, želja i dijalozi', ALL, async ({ page }, info) => {
   await look(page, info, 'dijalog-želja', { dialog: true })
   await closeDialog(page)
 
-  for (const [id, title, name] of [['z4', 'Fjordovi u Norveškoj', 'slika'], ['z8', 'Gradski bicikl', 'uspravna'], ['z1', 'Vikend u Beču', 'ostvarena']]) {
+  for (const [id, title, name] of [['z4', 'Fjordovi u Norveškoj', 'slika'], ['z8', 'Gradski bicikl', 'uspravna'], ['z2', 'Skijanje s ekipom', 'uplacena'], ['z1', 'Vikend u Beču', 'ostvarena']]) {
     await page.goto(`#/zelje/${id}`)
     await expect(heading(page)).toHaveText(title)
     await look(page, info, `Zelja-${name}`)
   }
-  await page.getByRole('button', { name: 'Uredi' }).click()
+  await page.getByRole('button', { name: 'Uredi', exact: true }).click()
   await look(page, info, 'dijalog-želja-ostvarena', { dialog: true })
+  await closeDialog(page)
+  await page.getByRole('button', { name: 'Uredi uplatu' }).click()
+  await dialog(page).getByLabel('Odlazak (neobavezno)').fill('2027-01-01')
+  await dialog(page).getByRole('button', { name: 'Spremi' }).click()
+  await expect(dialog(page).getByRole('alert')).toBeVisible()
+  await look(page, info, 'dijalog-uplaćeno', { dialog: true })
   await closeDialog(page)
   await page.goto('#/zelje/z4')
   await expect(photo).toBeVisible()
-  await page.getByRole('button', { name: 'Uredi' }).click()
+  await page.getByRole('button', { name: 'Uredi', exact: true }).click()
   await look(page, info, 'dijalog-želja-slika', { dialog: true })
   await closeDialog(page)
 

@@ -4,12 +4,13 @@ import type { Wish } from '../../data/types'
 import { deleteWish, setFulfilled } from '../../data/wishes'
 import { formatFull, type DateStr } from '../../domain/dates'
 import { formatEuro } from '../../domain/money'
-import { siteName } from '../../domain/wishes'
+import { paidTrip, siteName, tripDates, tripNights } from '../../domain/wishes'
 import { Button } from '../../ui/Button'
 import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
 import { withUndo } from '../../ui/toast'
 import { KINDS } from './kinds'
+import { PaidDialog } from './PaidDialog'
 import { WishDialog } from './WishDialog'
 import { WishTile } from './WishTile'
 
@@ -18,10 +19,14 @@ const small = 'grid-flow-col gap-[7px] px-3.5 text-[15px]'
 export function WishScreen({ wish, image, today }: { wish: Wish; image: string | undefined; today: DateStr }) {
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
+  const [paying, setPaying] = useState(false)
   // Vitičaste zagrade su nužne: `scrollTo` negdje vraća Promise, a React bi ga uzeo za čišćenje.
   useLayoutEffect(() => { scrollTo(0, 0) }, [])
 
   const { title, note, url, priceCents, fulfilledDate } = wish
+  const paid = paidTrip(wish)
+  const dates = paid && tripDates(paid)
+  const nights = paid && tripNights(paid)
   const { name, icon } = KINDS.find((k) => k.kind === wish.kind)!
   const mark = () => withUndo(
     setFulfilled(wish.id, fulfilledDate ? undefined : today), (undo) => undo, () => (fulfilledDate ? 'Oznaka je uklonjena' : 'Želja je ostvarena'))
@@ -49,10 +54,22 @@ export function WishScreen({ wish, image, today }: { wish: Wish; image: string |
             <p className="mb-1.5 flex items-center gap-1.5 text-[15px] text-muted"><Icon name={icon} className="size-[18px]" />{name}</p>
             <h1 className="max-w-full text-[29px] tracking-[-.02em] wrap-anywhere">{title}</h1>
             <dl className="grid gap-3.5 pt-3.5 empty:hidden">
+              {paid && (
+                <div>
+                  <dt className="text-[15px] text-muted">Uplaćeno</dt>
+                  <dd className="text-[22px] font-semibold tabular-nums">{paid.cents === undefined ? 'Bez upisane cijene' : formatEuro(paid.cents)}</dd>
+                </div>
+              )}
+              {dates && (
+                <div>
+                  <dt className="text-[15px] text-muted">Datumi</dt>
+                  <dd className="mt-0.5 font-[550] tabular-nums">{[dates, nights].filter(Boolean).join(', ')}</dd>
+                </div>
+              )}
               {priceCents !== undefined && (
                 <div>
-                  <dt className="text-[15px] text-muted">Cijena</dt>
-                  <dd className="text-[22px] font-semibold tabular-nums">{formatEuro(priceCents)}</dd>
+                  <dt className="text-[15px] text-muted">{paid ? 'Početna cijena' : 'Cijena'}</dt>
+                  <dd className={paid ? 'mt-0.5 font-[550] tabular-nums' : 'text-[22px] font-semibold tabular-nums'}>{formatEuro(priceCents)}</dd>
                 </div>
               )}
               {note && (
@@ -69,9 +86,14 @@ export function WishScreen({ wish, image, today }: { wish: Wish; image: string |
               )}
             </dl>
             <div className="mt-5 flex max-w-full flex-wrap gap-2">
+              {wish.kind === 'travel' && (
+                <Button className={small} onClick={() => setPaying(true)}>
+                  <Icon name="wallet" className="size-[18px] text-accent" />{paid ? 'Uredi uplatu' : 'Uplaćeno'}
+                </Button>
+              )}
               <Button variant={fulfilledDate ? 'quiet' : 'primary'} className={small} onClick={() => void mark()}>
                 <Icon name={fulfilledDate ? 'undo' : 'check'} className={`size-[18px] ${fulfilledDate ? 'text-accent' : ''}`} />
-                {fulfilledDate ? 'Ukloni oznaku' : 'Ostvareno'}
+                {fulfilledDate ? 'Ukloni „Ostvareno“' : 'Ostvareno'}
               </Button>
               {url && (
                 <a
@@ -90,6 +112,7 @@ export function WishScreen({ wish, image, today }: { wish: Wish; image: string |
         </GlassCard>
       </div>
       <WishDialog target={editing ? wish : undefined} image={image} today={today} onClose={() => setEditing(false)} />
+      <PaidDialog open={paying} wish={wish} onClose={() => setPaying(false)} />
     </>
   )
 }

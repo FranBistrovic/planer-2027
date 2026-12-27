@@ -14,10 +14,13 @@ export async function openDay(page: Page, hash: string, title: string) {
 }
 
 export async function addTask(page: Page, category: string, title: string, time?: string) {
-  await page.getByRole('button', { name: `Dodaj u ${category}` }).click()
-  await page.getByRole('textbox', { name: `Nova obaveza u kategoriji ${category}` }).fill(title)
-  if (time) await page.getByLabel('Vrijeme nove obaveze (neobavezno)').fill(time)
-  await page.getByRole('button', { name: 'Spremi obavezu' }).click()
+  await page.getByRole('button', { name: 'Dodaj obavezu' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Nova obaveza' })
+  await dialog.getByLabel('Naslov').fill(title)
+  await dialog.getByLabel('Kategorija').selectOption(category)
+  if (time) await dialog.getByLabel('Vrijeme (neobavezno)').fill(time)
+  await dialog.getByRole('button', { name: 'Spremi' }).click()
+  await expect(dialog).toBeHidden()
   await expect(group(page, category).getByRole('button', { name: `Uredi: ${title}` })).toBeVisible()
 }
 

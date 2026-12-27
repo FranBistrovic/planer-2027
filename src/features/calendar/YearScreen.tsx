@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { useAgenda, type Agenda } from '../../data/events'
-import { itemsByDay, monthOfYear, weekOfMonth } from '../../domain/calendar'
+import { categoryLooks, itemsByDay, monthOfYear, weekOfMonth } from '../../domain/calendar'
 import { datesOfMonth, isYearStr, monthName, weekdayIndex, type DateStr } from '../../domain/dates'
 import { holidayOn, holidaysOf } from '../../domain/holidays'
 import { WEEKDAYS_SHORT } from '../../domain/medications'
@@ -49,9 +49,9 @@ interface MonthsProps extends Agenda {
   today: DateStr
 }
 
-function Months({ year, month, today, categories, events, tasks }: MonthsProps) {
-  const days = useMemo(() => itemsByDay(events, tasks, `${year}-01-01`, `${year}-12-31`), [events, tasks, year])
-  const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+function Months({ year, month, today, categories, events, tasks, trips }: MonthsProps) {
+  const days = useMemo(() => itemsByDay(events, tasks, trips, `${year}-01-01`, `${year}-12-31`), [events, tasks, trips, year])
+  const byId = useMemo(() => categoryLooks(categories), [categories])
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
 
   // Godina se pomiče, pa se otvara na mjesecu koji se gledao. Prvi redak već je vidljiv.

@@ -1,6 +1,6 @@
 import { useMemo, useRef, type CSSProperties, type MouseEvent } from 'react'
 import { useNavigate } from 'react-router'
-import type { Category } from '../../data/types'
+import type { CategoryLook } from '../../domain/calendar'
 import { formatDay, weekdayShort, type DateStr } from '../../domain/dates'
 import { softHyphens } from '../../domain/hyphens'
 import { toMinutes, toTime } from '../../domain/sleep'
@@ -17,7 +17,7 @@ interface Props {
   slots: Slot[][]
   columns: Column[]
   compact: boolean
-  categories: Map<string, Category>
+  categories: Map<string, CategoryLook>
   onOpen: (slot: Slot) => void
   /** Dodir na prazno mjesto; početak je zaokružen na pola sata. */
   onCreate: (day: number, minutes: number) => void
@@ -86,7 +86,7 @@ interface BlockProps {
   hours: Hours
   width: number
   compact: boolean
-  category: Category | undefined
+  category: CategoryLook | undefined
   lifted: boolean
   onOpen: () => void
   onPress: (event: React.PointerEvent) => void
@@ -172,7 +172,7 @@ function Hidden({ slots, date, hours, width }: { slots: Slot[]; date: DateStr; h
 }
 
 /** Stavka pod prstom, s novim danom i vremenom iznad nje. */
-function Ghost({ drag: { slot, day, from }, date, hours, category }: { drag: Drag; date: DateStr; hours: Hours; category: Category | undefined }) {
+function Ghost({ drag: { slot, day, from }, date, hours, category }: { drag: Drag; date: DateStr; hours: Hours; category: CategoryLook | undefined }) {
   const height = Math.min(Math.max(SHORTEST, slot.to - slot.from), hours.last * 60 - from)
   const ends = slot.kind === 'event' && !slot.continues && slot.time!.includes('–')
   return (

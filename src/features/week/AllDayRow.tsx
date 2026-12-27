@@ -1,6 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import type { Category } from '../../data/types'
-import type { CalendarItem } from '../../domain/calendar'
+import type { CalendarItem, CategoryLook } from '../../domain/calendar'
 import { formatDay, type DateStr } from '../../domain/dates'
 import { holidayOn } from '../../domain/holidays'
 import { softHyphens } from '../../domain/hyphens'
@@ -11,7 +10,7 @@ import { ItemIcon } from '../calendar/ItemIcon'
 interface Props {
   days: WeekDay[]
   items: Map<DateStr, CalendarItem[]>
-  categories: Map<string, Category>
+  categories: Map<string, CategoryLook>
   empty: boolean
   onOpen: (item: CalendarItem) => void
 }
@@ -19,9 +18,9 @@ interface Props {
 /** Više od ovoga skraćuje se na dvije stavke i "+n". */
 const MOST = 3
 
-export const shadeStyle = (category: Category | undefined) => ({ '--week-shade': `var(--n${category?.shade ?? 4})` }) as CSSProperties
+export const shadeStyle = (category: CategoryLook | undefined) => ({ '--week-shade': `var(--n${category?.shade ?? 4})` }) as CSSProperties
 
-/** Blagdani, cjelodnevni događaji i obaveze bez vremena. */
+/** Blagdani, putovanja, cjelodnevni događaji i obaveze bez vremena. */
 export function AllDayRow({ days, items, categories, empty, onOpen }: Props) {
   const [open, setOpen] = useState(false)
   return (
@@ -46,7 +45,7 @@ export function AllDayRow({ days, items, categories, empty, onOpen }: Props) {
                 style={shadeStyle(categories.get(item.categoryId))}
                 aria-label={[
                   `${categories.get(item.categoryId)?.name ?? ''}: ${item.title}`,
-                  item.kind === 'event' ? 'cijeli dan' : item.done ? 'obaveza, gotovo' : 'obaveza bez vremena',
+                  item.kind !== 'task' ? 'cijeli dan' : item.done ? 'obaveza, gotovo' : 'obaveza bez vremena',
                   formatDay(date),
                 ].join(', ')}
                 onClick={() => onOpen(item)}

@@ -9,7 +9,7 @@ import { Choices } from '../../ui/Choices'
 import { Dialog } from '../../ui/Dialog'
 import { DialogActions } from '../../ui/DialogActions'
 import { Field, inputClass, NOT_BLANK } from '../../ui/Field'
-import { Icon } from '../../ui/icons'
+import { MAX_DATE, OptionalField } from '../../ui/OptionalField'
 import { saved, showToast } from '../../ui/toast'
 
 /** Novi događaj na danu, po potrebi s vremenom, ili postojeći, otvoren na jednom svom pojavljivanju (`start`). */
@@ -157,7 +157,7 @@ function EventForm({ target, categories, today, step, onStep, onClose }: FormPro
         <Field label={event?.recurrence ? 'Početak niza' : 'Datum'}>
           {(id) => <input id={id} type="date" max={MAX_DATE} className={inputClass} value={date} onChange={(e) => setDate(e.target.value)} required />}
         </Field>
-        <Optional label="Završetak (neobavezno)" clearLabel="Ukloni datum završetka" type="date" value={endDate} onChange={optional(setEndDate)} />
+        <OptionalField label="Završetak (neobavezno)" clearLabel="Ukloni datum završetka" type="date" value={endDate} onChange={optional(setEndDate)} />
       </div>
       <Choices
         legend="Trajanje"
@@ -171,7 +171,7 @@ function EventForm({ target, categories, today, step, onStep, onClose }: FormPro
           <Field label="Od">
             {(id) => <input id={id} type="time" className={inputClass} value={startTime} onChange={(e) => setStartTime(e.target.value)} required />}
           </Field>
-          <Optional label="Do (neobavezno)" clearLabel="Ukloni vrijeme završetka" type="time" value={endTime} onChange={optional(setEndTime)} />
+          <OptionalField label="Do (neobavezno)" clearLabel="Ukloni vrijeme završetka" type="time" value={endTime} onChange={optional(setEndTime)} />
         </div>
       )}
       <div className={pair}>
@@ -183,7 +183,7 @@ function EventForm({ target, categories, today, step, onStep, onClose }: FormPro
             </select>
           )}
         </Field>
-        {freq && <Optional label="Do datuma (neobavezno)" clearLabel="Ukloni kraj ponavljanja" type="date" value={until} onChange={optional(setUntil)} />}
+        {freq && <OptionalField label="Do datuma (neobavezno)" clearLabel="Ukloni kraj ponavljanja" type="date" value={until} onChange={optional(setUntil)} />}
       </div>
       <Field label="Bilješka">
         {(id) => <textarea id={id} rows={2} className={`${inputClass} resize-none`} value={note} onChange={(e) => setNote(e.target.value)} />}
@@ -202,43 +202,3 @@ function EventForm({ target, categories, today, step, onStep, onClose }: FormPro
 }
 
 const pair = 'grid grid-cols-2 gap-2.5 *:min-w-0'
-/** Preglednici inače primaju i godine s više od četiri znamenke. */
-const MAX_DATE = '9999-12-31'
-
-interface OptionalProps {
-  label: string
-  clearLabel: string
-  type: 'date' | 'time'
-  value: string
-  onChange: (value: string) => void
-}
-
-/** Neobavezno polje s gumbom za brisanje, jer ga birač na iPadu ne nudi uvijek. */
-function Optional({ label, clearLabel, type, value, onChange }: OptionalProps) {
-  return (
-    <Field label={label}>
-      {(id) => (
-        <div className="relative">
-          <input
-            id={id}
-            type={type}
-            max={type === 'date' ? MAX_DATE : undefined}
-            className={`${inputClass} ${value ? '!pr-11' : ''}`}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-          />
-          {value && (
-            <button
-              type="button"
-              aria-label={clearLabel}
-              onClick={() => onChange('')}
-              className="absolute top-px right-0 grid size-11 place-items-center rounded-button text-muted active:bg-active"
-            >
-              <Icon name="close" className="size-[18px]" />
-            </button>
-          )}
-        </div>
-      )}
-    </Field>
-  )
-}

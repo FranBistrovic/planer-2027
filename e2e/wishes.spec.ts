@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PNG } from 'pngjs'
-import { heading, NOW, put, read, seed } from './helpers'
+import { heading, NOW, openDay, put, read, seed } from './helpers'
 import { FULL } from './look'
 
 const dialog = (page: Page) => page.getByRole('dialog')
@@ -41,14 +41,14 @@ test('od samog naslova do ostvarene želje', async ({ page }) => {
   await expect(site).toHaveAttribute('href', 'https://www.example.com/salica')
   await expect(site).toHaveAttribute('target', '_blank')
 
-  await page.getByRole('button', { name: 'Ostvareno' }).click()
+  await page.getByRole('button', { name: 'Ostvareno', exact: true }).click()
   await expect(page.getByText('14. siječnja 2027.')).toBeVisible()
   await page.getByRole('button', { name: 'Uredi' }).click()
   await dialog(page).getByLabel('Ostvareno').fill('2027-01-10')
   await save(page)
   await expect(page.getByText('10. siječnja 2027.')).toBeVisible()
-  await page.getByRole('button', { name: 'Ukloni oznaku' }).click()
-  await expect(page.getByRole('button', { name: 'Ostvareno' })).toBeVisible()
+  await page.getByRole('button', { name: 'Ukloni „Ostvareno“' }).click()
+  await expect(page.getByRole('button', { name: 'Ostvareno', exact: true })).toBeVisible()
   await undo(page).click()
   await expect(page.getByText('10. siječnja 2027.')).toBeVisible()
   await page.getByRole('main').getByRole('link', { name: 'Želje' }).click()
@@ -106,4 +106,95 @@ test('redoslijed na ploči, povratak na isto mjesto i brisanje', async ({ page }
   expect(await read(page, 'wishImages')).toHaveLength(3)
   await undo(page).click()
   await expect(part(page, 'Stvari').getByRole('link', { name: /^Gradski bicikl/ }).locator('.wish-photo')).toBeVisible()
+})
+
+test('uplaćeno putovanje: datumi, kalendar, izmjena, brisanje i poništavanje', async ({ page }) => {
+  await seed(page, {})
+  await put(page, { wishes: [
+    { id: 'p', kind: 'travel', title: 'Lisabon', shade: 2, priceCents: 30_000 },
+    { id: 's', kind: 'thing', title: 'Lampa', shade: 3 },
+  ] })
+  await page.goto('#/zelje/s')
+  await expect(page.getByRole('button', { name: 'Ostvareno', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Uplaćeno' })).toHaveCount(0)
+
+  // Bez datuma: oznaka postoji, a u kalendaru putovanja nema.
+  await page.goto('#/zelje/p')
+  await page.getByRole('button', { name: 'Uplaćeno' }).click()
+  const price = dialog(page).getByLabel('Plaćena cijena')
+  const arrival = dialog(page).getByLabel('Dolazak')
+  const departure = dialog(page).getByLabel('Odlazak')
+  await expect(price).toHaveValue('300')
+  await price.fill('320,5')
+  await save(page)
+  await expect(dialog(page)).toBeHidden()
+  await expect(page.getByText('320,50 €')).toBeVisible()
+  await expect(page.getByText('300 €')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Uredi uplatu' }).click()
+  await arrival.fill('2026-12-30')
+  await departure.fill('2026-12-29')
+  await save(page)
+  await expect(dialog(page).getByRole('alert')).toHaveText('Odlazak ne može biti prije dolaska.')
+  await departure.fill('2027-01-02')
+  await save(page)
+  await expect(page.getByText('30. 12. 2026. – 2. 1. 2027., 3 noći')).toBeVisible()
+  await page.getByRole('button', { name: 'Ostvareno', exact: true }).click()
+  await page.getByRole('main').getByRole('link', { name: 'Želje' }).click()
+  const tile = part(page, 'Putovanja').getByRole('link', { name: /^Lisabon, uplaćeno, 30\. 12\. 2026\. – 2\. 1\. 2027\., 320,50.€, ostvareno$/ })
+  await expect(tile).toContainText('Uplaćeno')
+
+  // Isti zapis u sva tri prikaza i u danu, i preko ruba godine.
+  const day = (name: string) => page.getByRole('main').getByRole('link', { name: new RegExp(`^${name}.*Putovanje: Lisabon`) })
+  for (const hash of ['#/mjesec/2026-12', '#/godina/2026']) {
+    await page.goto(hash)
+    await expect(day('Četvrtak, 31. prosinca')).toBeVisible()
+  }
+  await page.goto('#/godina/2027')
+  await expect(page.getByRole('link', { name: /Putovanje: Lisabon/ })).toHaveCount(2)
+  await page.goto('#/tjedan/2026-12-28')
+  const inWeek = page.getByRole('button', { name: /^Putovanje: Lisabon, cijeli dan/ })
+  await expect(inWeek).toHaveCount(4)
+  await inWeek.last().click()
+  await expect(heading(page)).toHaveText('Lisabon')
+  await openDay(page, '#/dan/2027-01-01', 'Petak, 1. siječnja')
+  const inDay = page.getByRole('link', { name: 'Putovanje: Lisabon, 30. 12. 2026. – 2. 1. 2027.' })
+  await expect(page.getByRole('region', { name: 'Obaveze' }).getByRole('region')).toHaveCount(0)
+  await expect(page.getByText('Nemaš obaveza')).toHaveCount(0)
+  await inDay.click()
+  await expect(heading(page)).toHaveText('Lisabon')
+
+  // Jedan dan, pa "Poništi" vraća prijašnje datume; vidi se i u kalendaru.
+  await page.getByRole('button', { name: 'Uredi uplatu' }).click()
+  await arrival.fill('2027-01-13')
+  await departure.fill('2027-01-13')
+  await save(page)
+  await expect(page.getByText('13. 1. 2027., bez noćenja')).toBeVisible()
+  await page.getByRole('link', { name: 'Kalendar' }).click()
+  await expect(page.getByRole('link', { name: /Putovanje: Lisabon/ })).toHaveCount(1)
+  await expect(day('Srijeda, 13. siječnja')).toBeVisible()
+  await undo(page).click()
+  await expect(day('Srijeda, 13. siječnja')).toHaveCount(0)
+  await expect(day('Petak, 1. siječnja')).toBeVisible()
+
+  await page.goto('#/zelje/p')
+  await page.getByRole('button', { name: 'Obriši' }).click()
+  await expect(heading(page)).toHaveText('Želje')
+  await expect(page.getByText('Želja je obrisana')).toBeVisible()
+  await page.getByRole('link', { name: 'Kalendar' }).click()
+  await expect(page.locator('.month-day').first()).toBeVisible()
+  await expect(page.getByRole('link', { name: /Putovanje: Lisabon/ })).toHaveCount(0)
+  await undo(page).click()
+  await expect(day('Petak, 1. siječnja')).toBeVisible()
+
+  await page.goto('#/zelje/p')
+  await page.getByRole('button', { name: 'Uredi uplatu' }).click()
+  await dialog(page).getByRole('button', { name: 'Ukloni oznaku' }).click()
+  await expect(page.getByRole('button', { name: 'Uplaćeno' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ukloni „Ostvareno“' })).toBeVisible()
+  const [wish] = await read(page, 'wishes')
+  expect(wish).toMatchObject({ priceCents: 30_000, fulfilledDate: '2027-01-14' })
+  expect(wish).not.toHaveProperty('paid')
+  expect(await read(page, 'moneyEntries')).toEqual([])
+  expect(await read(page, 'events')).toEqual([])
 })

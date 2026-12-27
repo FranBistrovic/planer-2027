@@ -8,15 +8,16 @@ import { isOverdue, isShownOn, movedMessage, orderEntries } from '../../domain/t
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { GlassCard } from '../../ui/GlassCard'
-import { categoryIconName, Icon } from '../../ui/icons'
+import { Icon } from '../../ui/icons'
 import { saved, showToast } from '../../ui/toast'
 import { useHeldDone } from '../../ui/useHeldDone'
 import { EventDialog, type EventTarget } from '../events/EventDialog'
-import { CategoryDialog } from './CategoryDialog'
 import { CategoryGroup, EMPTY_DRAFT, type Draft } from './CategoryGroup'
 import { assignColumns, type Columns } from './columns'
+import { NewTaskDialog } from './NewTaskDialog'
 import { removeTask } from './removeTask'
 import { TaskDialog } from './TaskDialog'
+import { TripCard } from './TripCard'
 import { WorkoutForm } from './Workouts'
 
 const wide = matchMedia('(min-width: 1700px)')
@@ -26,20 +27,14 @@ const subscribeWide = (onChange: () => void) => {
   return () => wide.removeEventListener('change', onChange)
 }
 
-type Props = Pick<DayData, 'date' | 'today' | 'categories' | 'tasks' | 'events' | 'trained'>
+type Props = Pick<DayData, 'date' | 'today' | 'categories' | 'tasks' | 'events' | 'trips' | 'trained'>
 
-export function TaskBoard({ date, today, categories, tasks, events, trained }: Props) {
+export function TaskBoard({ date, today, categories, tasks, events, trips, trained }: Props) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [editing, setEditing] = useState<Task>()
-  const [creating, setCreating] = useState(false)
+  const [adding, setAdding] = useState(false)
   const [target, setTarget] = useState<EventTarget>()
   const [training, setTraining] = useState<Occurrence>()
-
-  // Na praznom danu sve su kategorije pune kartice i ostaju takve do odlaska s dana,
-  // da se ekran ne presloži nakon prve upisane obaveze.
-  const empty = !tasks.length && !events.length
-  const [roomy, setRoomy] = useState(empty)
-  if (empty && !roomy) setRoomy(true)
 
   const { isDone, hold } = useHeldDone()
 
@@ -51,11 +46,11 @@ export function TaskBoard({ date, today, categories, tasks, events, trained }: P
       entries: orderEntries(own, events.filter((o) => o.event.categoryId === category.id), date, isDone),
     }
   })
-  const isUsed = (g: (typeof groups)[number]) =>
-    roomy || g.entries.length > 0 || drafts[g.category.id] !== undefined
-  const visible = groups.filter(isUsed)
+  // Ispražnjena kategorija nestaje, osim ako se u njoj upravo nešto piše.
+  const visible = groups.filter((g) => g.entries.length > 0 || !!drafts[g.category.id]?.title.trim())
 
-  const count = useSyncExternalStore(subscribeWide, () => (wide.matches ? 3 : 2))
+  // Kategorija koja je sama na danu zauzima cijelu širinu.
+  const count = Math.min(useSyncExternalStore(subscribeWide, () => (wide.matches ? 3 : 2)), visible.length)
   const columns = useRef<Columns>({})
   columns.current = assignColumns(
     visible.map((g) => ({ id: g.category.id, size: 1.4 + g.entries.length })),
@@ -69,6 +64,10 @@ export function TaskBoard({ date, today, categories, tasks, events, trained }: P
       const next = Object.fromEntries(Object.entries(current).filter(([key, d]) => key !== id && d.title.trim()))
       return draft ? { ...next, [id]: draft } : next
     })
+
+  // Prazan brzi unos ne čeka u skrivenoj kategoriji, da se kasnije sam ne otvori.
+  const hidden = groups.find((g) => drafts[g.category.id] && !visible.includes(g))
+  if (hidden) setDraft(hidden.category.id, undefined)
 
   async function add(categoryId: string, draft: Draft) {
     setDraft(categoryId, EMPTY_DRAFT)
@@ -92,21 +91,28 @@ export function TaskBoard({ date, today, categories, tasks, events, trained }: P
   const overdue = tasks.filter((t) => isOverdue(t, today)).length
   const summary = tasks.length
     ? `${done} od ${tasks.length} gotovo${overdue ? `, zaostalo: ${overdue}` : ''}`
-    : 'Odaberi kategoriju i upiši prvu obavezu'
+    : events.length || trips.length ? '' : 'Nemaš obaveza'
 
   return (
-    <GlassCard aria-labelledby="obaveze" className="flex flex-1 flex-col gap-3 p-4 landscape:min-[1300px]:p-5">
+    <GlassCard aria-labelledby="obaveze" className="flex flex-col gap-3 p-4 landscape:min-[1300px]:p-5">
       <div className="flex items-center justify-between gap-x-3.5 pl-1">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5">
           <h2 id="obaveze" className="text-[23px]">Obaveze</h2>
           <p role="status" className="text-[15px] text-muted">{summary}</p>
         </div>
-        <Button aria-label="Dodaj događaj" className={`${chip} flex-none`} onClick={() => setTarget({ date, categoryId: categories[0].id })}>
-          <Icon name="plus" className="size-[18px] text-accent" />Događaj
-        </Button>
+        <div className="flex flex-none gap-2">
+          <Button aria-label="Dodaj obavezu" className={chip} onClick={() => setAdding(true)}>
+            <Icon name="plus" className="size-[18px] text-accent" />Obaveza
+          </Button>
+          <Button aria-label="Dodaj događaj" className={chip} onClick={() => setTarget({ date, categoryId: categories[0].id })}>
+            <Icon name="plus" className="size-[18px] text-accent" />Događaj
+          </Button>
+        </div>
       </div>
 
-      <div className="flex items-start gap-3">
+      {trips.map((trip) => <TripCard key={trip.wishId} trip={trip} />)}
+
+      <div className="flex items-start gap-3 empty:hidden">
         {Array.from({ length: count }, (_, column) => (
           <div key={column} className="grid min-w-0 flex-1 grid-cols-1 gap-3">
             {visible.filter((g) => columns.current[g.category.id] === column).map((g) => (
@@ -128,23 +134,6 @@ export function TaskBoard({ date, today, categories, tasks, events, trained }: P
         ))}
       </div>
 
-      <div className="mt-auto flex flex-wrap gap-2">
-        {groups.filter((g) => !isUsed(g)).map(({ category }) => (
-          <Button
-            key={category.id}
-            data-add={category.id}
-            aria-label={`Dodaj u ${category.name}`}
-            className={chip}
-            onClick={() => setDraft(category.id, EMPTY_DRAFT)}
-          >
-            <Icon name={categoryIconName(category.icon)} className="size-[18px] text-accent" />{category.name}
-          </Button>
-        ))}
-        <Button className={chip} onClick={() => setCreating(true)}>
-          <Icon name="plus" className="size-[18px] text-accent" />Nova kategorija
-        </Button>
-      </div>
-
       <TaskDialog
         task={editing}
         categories={categories}
@@ -156,7 +145,7 @@ export function TaskBoard({ date, today, categories, tasks, events, trained }: P
       <Dialog open={!!training} title="Odrađeno" onClose={() => setTraining(undefined)}>
         {training && <WorkoutForm date={training.start} plan={training} onClose={() => setTraining(undefined)} />}
       </Dialog>
-      <CategoryDialog open={creating} onClose={() => setCreating(false)} onCreated={(id) => setDraft(id, EMPTY_DRAFT)} />
+      <NewTaskDialog open={adding} categories={categories} onClose={() => setAdding(false)} onSave={(task) => saved(addTask({ ...task, date }))} />
     </GlassCard>
   )
 }

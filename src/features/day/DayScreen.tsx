@@ -23,7 +23,7 @@ export function DayScreen() {
       <WeekStrip date={shown} today={today} />
       {day && (
         <div key={day.date} className="day-columns">
-          <div className="flex min-w-0 flex-1 flex-col gap-3.5">
+          <div className="flex min-w-0 flex-col gap-3.5 landscape:flex-1">
             <TaskBoard {...day} />
             <MoodCard date={day.date} today={today} mood={day.mood} />
             {hasMedications(day.medications) && <MedicationCard date={day.date} today={today} {...day.medications} />}

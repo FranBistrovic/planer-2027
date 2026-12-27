@@ -211,7 +211,7 @@ test('sve se može upisati za prošli dan, a drugi dani ostaju prazni', async ({
   await expect(sleep(page)).toContainText('Još nije upisano')
   await expect(water(page).getByRole('button', { name: 'Poništi' })).toBeDisabled()
   await expect(note(page)).toHaveValue('')
-  await expect(page.getByText('Odaberi kategoriju i upiši prvu obavezu')).toBeVisible()
+  await expect(page.getByText('Nemaš obaveza')).toBeVisible()
 
   await openDay(page, '#/dan/2026-12-31', 'Četvrtak, 31. prosinca')
   await page.reload()

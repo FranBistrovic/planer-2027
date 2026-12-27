@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import type { Category } from '../../data/types'
+import type { CategoryLook } from '../../domain/calendar'
 import { categoryIconName, Icon } from '../../ui/icons'
 
 /** Sličica kategorije uz stavku: četvrtasta je događaj, okrugla obaveza. */
-export function ItemIcon({ category, task }: { category: Category | undefined; task: boolean }) {
+export function ItemIcon({ category, task }: { category: CategoryLook | undefined; task: boolean }) {
   const shade = category?.shade ?? 4
   return (
     <span className={`item-icon ${task ? 'is-task' : ''}`} style={{ background: `var(--n${shade})`, color: `var(--g${shade})` }}>

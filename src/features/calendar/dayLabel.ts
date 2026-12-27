@@ -1,10 +1,9 @@
-import type { Category } from '../../data/types'
-import type { CalendarItem } from '../../domain/calendar'
+import type { CalendarItem, CategoryLook } from '../../domain/calendar'
 import { formatDay, type DateStr } from '../../domain/dates'
 import { holidayOn } from '../../domain/holidays'
 
 /** Cijeli sadržaj dana riječima, i ono što u ćeliju ne stane. */
-export function dayLabel(date: DateStr, today: DateStr, items: CalendarItem[], categories: Map<string, Category>) {
+export function dayLabel(date: DateStr, today: DateStr, items: CalendarItem[], categories: Map<string, CategoryLook>) {
   const holiday = holidayOn(date)
   return [
     formatDay(date) + (date === today ? ', danas' : ''),

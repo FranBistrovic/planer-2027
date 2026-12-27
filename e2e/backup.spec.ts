@@ -134,7 +134,7 @@ test('cijeli krug: unos, izvoz, brisanje svega, uvoz i povratak', { tag: '@oba' 
 
   await eraseEverything(page)
   await openDay(page, TODAY, TITLE)
-  await expect(page.getByRole('button', { name: 'Dodaj u Faks' })).toBeVisible()
+  await expect(page.getByText('Nemaš obaveza')).toBeVisible()
   await expect(page.getByRole('button', { name: /^Uredi: / })).toHaveCount(0)
   await addTask(page, 'Zabava', 'Uneseno poslije')
   await page.goto('#/postavke')

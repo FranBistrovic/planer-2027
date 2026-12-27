@@ -1,32 +1,49 @@
-import type { PlannerEvent, Task } from '../data/types'
+import type { Category, PlannerEvent, Task } from '../data/types'
 import { addDays, startOfWeek, type DateStr } from './dates'
 import { occurrenceKey, occurrences } from './recurrence'
+import type { Trip } from './wishes'
 
 export interface CalendarItem {
+  /** Za putovanje je to ID želje. */
   key: string
-  kind: 'event' | 'task'
+  kind: 'event' | 'task' | 'trip'
   title: string
   categoryId: string
   time?: string
   done: boolean
 }
 
-const rank = (i: CalendarItem) => (i.done ? 3 : i.time ? 1 : i.kind === 'event' ? 0 : 2)
+export type CategoryLook = Pick<Category, 'name' | 'icon' | 'shade'>
 
-/** Stavke po danima: cjelodnevni događaji, pa po vremenu, pa obaveze bez vremena, a gotove zadnje. */
-export function itemsByDay(events: PlannerEvent[], tasks: Task[], from: DateStr, to: DateStr): Map<DateStr, CalendarItem[]> {
+/** Putovanja nemaju kategoriju korisnika, ali se u kalendaru prikazuju kao da je imaju. */
+export const TRIP_LOOK: CategoryLook = { name: 'Putovanje', icon: 'plane', shade: 2 }
+const TRIP_CATEGORY = 'putovanje'
+
+/** Izgled po `categoryId` stavke kalendara. */
+export const categoryLooks = (categories: Category[]) =>
+  new Map<string, CategoryLook>([[TRIP_CATEGORY, TRIP_LOOK], ...categories.map((c) => [c.id, c] as const)])
+
+const rank = (i: CalendarItem) => (i.done ? 3 : i.time ? 1 : i.kind === 'task' ? 2 : 0)
+
+/** Stavke po danima: putovanja, cjelodnevni događaji, pa po vremenu, pa obaveze bez vremena, a gotove zadnje. */
+export function itemsByDay(events: PlannerEvent[], tasks: Task[], trips: Trip[], from: DateStr, to: DateStr): Map<DateStr, CalendarItem[]> {
   const days = new Map<DateStr, CalendarItem[]>()
   const put = (date: DateStr, item: CalendarItem) => {
     const list = days.get(date)
     if (list) list.push(item)
     else days.set(date, [item])
   }
+  const putAll = (start: DateStr, end: DateStr, item: CalendarItem) => {
+    for (let d = start < from ? from : start; d <= end && d <= to; d = addDays(d, 1)) put(d, item)
+  }
+  for (const { wishId, title, start, end } of trips) {
+    putAll(start, end, { key: wishId, kind: 'trip', title, categoryId: TRIP_CATEGORY, done: false })
+  }
   for (const event of events) {
     for (const o of occurrences(event, from, to)) {
-      const item: CalendarItem = {
+      putAll(o.start, o.end, {
         key: occurrenceKey(o), kind: 'event', title: event.title, categoryId: event.categoryId, time: event.startTime, done: false,
-      }
-      for (let d = o.start < from ? from : o.start; d <= o.end && d <= to; d = addDays(d, 1)) put(d, item)
+      })
     }
   }
   for (const t of tasks) {

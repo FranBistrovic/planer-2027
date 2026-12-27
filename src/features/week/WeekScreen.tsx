@@ -1,11 +1,11 @@
 import { useMemo, useState, type CSSProperties } from 'react'
-import { Navigate, useLocation, useParams } from 'react-router'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { moveEvent, moveOccurrence, useAgenda, type Agenda } from '../../data/events'
 import { useLatest } from '../../data/live'
 import { updateTask, type TaskFields } from '../../data/tasks'
 import type { Task } from '../../data/types'
 import { useWeek } from '../../data/week'
-import { itemsByDay, monthOfWeek } from '../../domain/calendar'
+import { categoryLooks, itemsByDay, monthOfWeek } from '../../domain/calendar'
 import { addDays, formatDay, formatWeek, isDateStr, startOfWeek, type DateStr } from '../../domain/dates'
 import { eventError } from '../../domain/events'
 import { holidayOn } from '../../domain/holidays'
@@ -60,14 +60,15 @@ export function WeekScreen() {
   )
 }
 
-function Week({ today, records, categories, events, tasks }: Agenda & { today: DateStr; records: WeekRecords }) {
+function Week({ today, records, categories, events, tasks, trips }: Agenda & { today: DateStr; records: WeekRecords }) {
   const { monday } = records
+  const navigate = useNavigate()
   const [target, setTarget] = useState<EventTarget>()
   const [editing, setEditing] = useState<Task>()
   const [moving, setMoving] = useState<Move>()
-  const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const byId = useMemo(() => categoryLooks(categories), [categories])
   const slots = useMemo(() => weekSlots(events, tasks, monday), [events, tasks, monday])
-  const items = useMemo(() => itemsByDay(events, tasks, monday, addDays(monday, 6)), [events, tasks, monday])
+  const items = useMemo(() => itemsByDay(events, tasks, trips, monday, addDays(monday, 6)), [events, tasks, trips, monday])
   const days = useMemo(() => summarizeDays(records, today), [records, today])
   const { ref, columns, compact } = useColumns(slots)
 
@@ -77,6 +78,7 @@ function Week({ today, records, categories, events, tasks }: Agenda & { today: D
   }
 
   function open({ key, kind }: Pick<Slot, 'key' | 'kind'>) {
+    if (kind === 'trip') return void navigate(`/zelje/${key}`)
     if (kind === 'task') return setEditing(tasks.find((t) => t.id === key))
     const { event, start } = eventOf(key)
     if (event) setTarget({ event, start })

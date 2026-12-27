@@ -125,6 +125,14 @@ export interface Cover extends StoredImage, Stamped {
   bookId: string
 }
 
+/** Dogovoren put. Svako je polje neobavezno; odlazak nije prije dolaska. */
+export interface PaidTrip {
+  /** Plaćena cijena, zasebno od cijene želje. */
+  cents?: number
+  arrival?: DateStr
+  departure?: DateStr
+}
+
 export interface Wish extends Stamped {
   id: string
   /** Putovanja ili Stvari. */
@@ -138,6 +146,8 @@ export interface Wish extends Stamped {
   shade: Shade
   /** Postoji samo ako je želja ostvarena. */
   fulfilledDate?: DateStr
+  /** Postoji samo ako je putovanje uplaćeno, i kad je bez podataka. Čita se kroz `paidTrip`. */
+  paid?: PaidTrip
   createdAt: Timestamp
 }
 

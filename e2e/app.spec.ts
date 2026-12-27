@@ -18,9 +18,6 @@ test('otvara današnji dan, a navigacija vodi na svih osam ekrana i ističe akti
   await page.goto('')
   await expect(page).toHaveURL(/#\/dan\/2027-01-14$/)
   await expect(dayTitle(page)).toHaveText('Četvrtak, 14. siječnja')
-  for (const name of ['Faks', 'Posao', 'Bookclub', 'Zabava', 'Trening', 'Rođendan', 'Liječnik']) {
-    await expect(page.getByRole('button', { name: `Dodaj u ${name}` }).locator('svg')).toHaveCount(2)
-  }
 
   const nav = page.getByRole('navigation', { name: 'Glavna navigacija' })
   await expect(nav.getByRole('link')).toHaveText(SCREENS.map(([name]) => name))

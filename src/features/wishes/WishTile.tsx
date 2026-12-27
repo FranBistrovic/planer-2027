@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import type { Shade, Wish } from '../../data/types'
+import type { PaidTrip, Shade, Wish } from '../../data/types'
 import { coverArt } from '../../domain/books'
 import { formatEuro } from '../../domain/money'
+import { tripDates } from '../../domain/wishes'
 import { Icon } from '../../ui/icons'
 
 const ART: Record<Wish['kind'], ReactNode[]> = {
@@ -27,12 +28,16 @@ interface Props {
   image?: string
   priceCents?: number
   fulfilled?: boolean
+  /** Uplaćeno putovanje umjesto cijene želje prikazuje datume i plaćenu cijenu. */
+  paid?: PaidTrip
   /** Samo crtež, bez teksta. */
   blank?: boolean
 }
 
 /** Ukras: naslov, cijenu i oznaku uvijek nosi i naziv poveznice ili tekst uz pločicu. */
-export function WishTile({ kind, title, shade, image, priceCents, fulfilled, blank }: Props) {
+export function WishTile({ kind, title, shade, image, priceCents, fulfilled, paid, blank }: Props) {
+  const cents = paid ? paid.cents : priceCents
+  const dates = paid && tripDates(paid)
   return (
     <span
       aria-hidden="true"
@@ -48,10 +53,20 @@ export function WishTile({ kind, title, shade, image, priceCents, fulfilled, bla
         // Podloga u boji pločice drži crtež izvan teksta, koliko god redaka imao.
         <span className="wish-caption" style={image ? undefined : { background: `linear-gradient(transparent, var(--n${shade}) 20px)` }}>
           <span className="wish-title">{title}</span>
-          {priceCents !== undefined && <span className="wish-price">{formatEuro(priceCents)}</span>}
+          {(dates || cents !== undefined) && (
+            <span className="wish-price">
+              {dates && <span>{dates}</span>}
+              {cents !== undefined && <span>{formatEuro(cents)}</span>}
+            </span>
+          )}
         </span>
       )}
-      {fulfilled && <span className="wish-badge"><Icon name="check" className="size-4 text-accent" />Ostvareno</span>}
+      {(paid || fulfilled) && (
+        <span className="wish-badges">
+          {paid && <span className="wish-badge"><Icon name="wallet" className="size-4 text-accent" />Uplaćeno</span>}
+          {fulfilled && <span className="wish-badge"><Icon name="check" className="size-4 text-accent" />Ostvareno</span>}
+        </span>
+      )}
     </span>
   )
 }

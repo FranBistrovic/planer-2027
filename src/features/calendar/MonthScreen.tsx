@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import { useAgenda, type Agenda } from '../../data/events'
-import { itemsByDay, monthGrid, weekOfMonth } from '../../domain/calendar'
+import { categoryLooks, itemsByDay, monthGrid, weekOfMonth } from '../../domain/calendar'
 import { addMonths, datesOfMonth, formatMonth, isMonthStr, type DateStr } from '../../domain/dates'
 import { holidayOn } from '../../domain/holidays'
 import { WEEKDAYS_SHORT } from '../../domain/medications'
@@ -41,10 +41,10 @@ export function MonthScreen() {
   )
 }
 
-function MonthGrid({ month, today, categories, events, tasks }: Agenda & { month: string; today: DateStr }) {
+function MonthGrid({ month, today, categories, events, tasks, trips }: Agenda & { month: string; today: DateStr }) {
   const dates = useMemo(() => monthGrid(datesOfMonth(month)), [month])
-  const days = useMemo(() => itemsByDay(events, tasks, dates[0], dates.at(-1)!), [events, tasks, dates])
-  const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const days = useMemo(() => itemsByDay(events, tasks, trips, dates[0], dates.at(-1)!), [events, tasks, trips, dates])
+  const byId = useMemo(() => categoryLooks(categories), [categories])
   const grid = useFit()
   const any = dates.some((d) => d.startsWith(month) && days.has(d))
 

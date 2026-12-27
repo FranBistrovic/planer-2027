@@ -121,7 +121,8 @@ const RECORDS = {
   covers: record({ bookId: id, data: bytes, mime: text, updatedAt: timestamp }),
   wishes: record({
     id, kind: z.enum(['travel', 'thing']), title: text, note: text.optional(), url: text.refine(isWebUrl).optional(),
-    priceCents: z.int().min(0).optional(), shade, fulfilledDate: date.optional(), ...stamps,
+    priceCents: z.int().min(0).optional(), shade, fulfilledDate: date.optional(),
+    paid: record({ cents: z.int().min(0).optional(), arrival: date.optional(), departure: date.optional() }).optional(), ...stamps,
   }),
   wishImages: record({ wishId: id, data: bytes, mime: text, updatedAt: timestamp }),
   moneyEntries: record({

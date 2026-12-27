@@ -69,6 +69,10 @@ async function fillAll() {
   const image = Uint8Array.from({ length: 100_001 }, (_, i) => (i * 7) % 256)
   await db.covers.add({ bookId: 'b2', data: image.buffer, mime: 'image/jpeg', updatedAt: 1 })
   await saveWish(undefined, { kind: 'travel', title: 'Samo naslov', shade: 1 })
+  await db.wishes.bulkAdd([
+    { id: 'z1', kind: 'travel', title: 'Uplaćeno', shade: 2, priceCents: 30_000, paid: { cents: 32_050, arrival: '2026-12-30', departure: '2027-01-02' }, createdAt: 1, updatedAt: 1 },
+    { id: 'z2', kind: 'travel', title: 'Uplaćeno bez podataka', shade: 2, paid: {}, createdAt: 2, updatedAt: 1 },
+  ])
   await saveWish(undefined, {
     kind: 'thing', title: 'Sve čćđšž', note: 'prvi\ndrugi', url: 'https://example.com/a?b=c', priceCents: 123_456, shade: 6, fulfilledDate: DAY,
   }, { data: image.slice(0, 50_001).buffer, mime: 'image/jpeg' })
@@ -206,6 +210,8 @@ describe('neispravna datoteka', () => {
     ['oštećena slika želje', (r) => { r.data.wishImages[0].data = '***' }],
     ['nepoznat dio želja', (r) => { r.data.wishes[0].kind = 'x' }],
     ['necijela cijena', (r) => { r.data.wishes[0].priceCents = 1.5 }],
+    ['necijela plaćena cijena', (r) => { r.data.wishes[0].paid = { cents: 1.5 } }],
+    ['nepostojeći datum dolaska', (r) => { r.data.wishes[0].paid = { arrival: '2027-02-30' } }],
     ['poveznica koja nije web-adresa', (r) => { r.data.wishes[0].url = 'javascript:alert(1)' }],
     ['nepoznata vrsta unosa', (r) => { r.data.moneyEntries[0].kind = 'x' }],
     ['necijeli iznos', (r) => { r.data.moneyEntries[0].amountCents = 0.5 }],
