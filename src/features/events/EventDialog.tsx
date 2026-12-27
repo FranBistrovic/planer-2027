@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addEvent, deleteEvent, deleteOccurrence, restoreEvent, restoreOccurrence, updateEvent } from '../../data/events'
-import type { Category, PlannerEvent, Recurrence } from '../../data/types'
+import type { Category, PlannerEvent, Recurrence, TimeStr } from '../../data/types'
 import { formatDay, formatShort, type DateStr } from '../../domain/dates'
 import { eventError, FREQUENCIES, frequencyName, type EventFields } from '../../domain/events'
 import { movesSeries } from '../../domain/recurrence'
@@ -12,9 +12,9 @@ import { Field, inputClass, NOT_BLANK } from '../../ui/Field'
 import { Icon } from '../../ui/icons'
 import { saved, showToast } from '../../ui/toast'
 
-/** Novi događaj na danu ili postojeći, otvoren na jednom svom pojavljivanju (`start`). */
+/** Novi događaj na danu, po potrebi s vremenom, ili postojeći, otvoren na jednom svom pojavljivanju (`start`). */
 export type EventTarget =
-  | { event?: undefined; date: DateStr; categoryId: string }
+  | { event?: undefined; date: DateStr; categoryId: string; startTime?: TimeStr; endTime?: TimeStr }
   | { event: PlannerEvent; start: DateStr }
 
 interface Props {
@@ -49,13 +49,14 @@ interface FormProps extends Omit<Props, 'target'> {
 
 function EventForm({ target, categories, today, step, onStep, onClose }: FormProps) {
   const { event } = target
+  const times = target.event ?? target
   const [title, setTitle] = useState(event?.title ?? '')
   const [categoryId, setCategoryId] = useState(event?.categoryId ?? (target.event ? '' : target.categoryId))
   const [date, setDate] = useState(event?.date ?? (target.event ? '' : target.date))
   const [endDate, setEndDate] = useState(event?.endDate ?? '')
-  const [allDay, setAllDay] = useState(!event?.startTime)
-  const [startTime, setStartTime] = useState(event?.startTime ?? '')
-  const [endTime, setEndTime] = useState(event?.endTime ?? '')
+  const [allDay, setAllDay] = useState(!times.startTime)
+  const [startTime, setStartTime] = useState(times.startTime ?? '')
+  const [endTime, setEndTime] = useState(times.endTime ?? '')
   const [freq, setFreq] = useState<Recurrence['freq'] | ''>(event?.recurrence?.freq ?? '')
   const [until, setUntil] = useState(event?.recurrence?.until ?? '')
   const [note, setNote] = useState(event?.note ?? '')

@@ -1,19 +1,41 @@
+import { useMemo, useState, type CSSProperties } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router'
-import { useAgenda } from '../../data/events'
-import { monthOfWeek } from '../../domain/calendar'
-import { addDays, formatWeek, isDateStr, startOfWeek } from '../../domain/dates'
-import { EmptyState } from '../../ui/EmptyState'
+import { moveEvent, moveOccurrence, useAgenda, type Agenda } from '../../data/events'
+import { useLatest } from '../../data/live'
+import { updateTask, type TaskFields } from '../../data/tasks'
+import type { Task } from '../../data/types'
+import { useWeek } from '../../data/week'
+import { itemsByDay, monthOfWeek } from '../../domain/calendar'
+import { addDays, formatDay, formatWeek, isDateStr, startOfWeek, type DateStr } from '../../domain/dates'
+import { eventError } from '../../domain/events'
+import { holidayOn } from '../../domain/holidays'
+import { toMinutes, toTime } from '../../domain/sleep'
+import { movedMessage } from '../../domain/tasks'
+import { movedPosition, summarizeDays, weekSlots, type Slot, type WeekRecords } from '../../domain/week'
 import { GlassCard } from '../../ui/GlassCard'
+import { saved, showToast } from '../../ui/toast'
 import { useToday } from '../../ui/useToday'
 import { CalendarHeader } from '../calendar/CalendarHeader'
+import { Legend } from '../calendar/ItemIcon'
+import { removeTask } from '../day/removeTask'
+import { TaskDialog } from '../day/TaskDialog'
+import { EventDialog, type EventTarget } from '../events/EventDialog'
+import { AllDayRow } from './AllDayRow'
+import { DayHeads } from './DayHeads'
+import { MoveDialog, type Move } from './MoveDialog'
+import { TimeGrid } from './TimeGrid'
+import { useColumns } from './useColumns'
+import { WeekRows, WeekSummary } from './WeekSummary'
 
 export function WeekScreen() {
   const { monday } = useParams()
   const today = useToday()
   const agenda = useAgenda()
+  const valid = isDateStr(monday) ? startOfWeek(monday) : startOfWeek(today)
+  // Dok se novi tjedan učitava, ispod zaglavlja ostaje prethodni, bez praznog međukoraka.
+  const records = useLatest(useWeek(valid))
   const { state } = useLocation() as { state: { month?: string } | null }
-  if (!isDateStr(monday)) return <Navigate to={`/tjedan/${startOfWeek(today)}`} replace />
-  if (startOfWeek(monday) !== monday) return <Navigate to={`/tjedan/${startOfWeek(monday)}`} replace />
+  if (monday !== valid) return <Navigate to={`/tjedan/${valid}`} replace />
 
   const { range, years } = formatWeek(monday)
   return (
@@ -33,9 +55,114 @@ export function WeekScreen() {
         today={today}
         categories={agenda?.categories}
       />
-      <GlassCard className="flex flex-1">
-        <EmptyState icon="week" title="Pregled tjedna" text="Uskoro: sedam dana na jednom mjestu, sa snom, tekućinom i treninzima." />
-      </GlassCard>
+      {agenda && records && <Week key={records.monday} today={today} records={records} {...agenda} />}
     </>
   )
 }
+
+function Week({ today, records, categories, events, tasks }: Agenda & { today: DateStr; records: WeekRecords }) {
+  const { monday } = records
+  const [target, setTarget] = useState<EventTarget>()
+  const [editing, setEditing] = useState<Task>()
+  const [moving, setMoving] = useState<Move>()
+  const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const slots = useMemo(() => weekSlots(events, tasks, monday), [events, tasks, monday])
+  const items = useMemo(() => itemsByDay(events, tasks, monday, addDays(monday, 6)), [events, tasks, monday])
+  const days = useMemo(() => summarizeDays(records, today), [records, today])
+  const { ref, columns, compact } = useColumns(slots)
+
+  const eventOf = (key: string) => {
+    const [id, start] = key.split(' ')
+    return { event: events.find((e) => e.id === id), start }
+  }
+
+  function open({ key, kind }: Pick<Slot, 'key' | 'kind'>) {
+    if (kind === 'task') return setEditing(tasks.find((t) => t.id === key))
+    const { event, start } = eventOf(key)
+    if (event) setTarget({ event, start })
+  }
+
+  function create(day: number, minutes: number) {
+    const end = minutes + 60
+    setTarget({
+      date: addDays(monday, day), categoryId: categories[0].id, startTime: toTime(minutes), endTime: end < 24 * 60 ? toTime(end) : undefined,
+    })
+  }
+
+  async function run(action: Promise<() => Promise<void>>, message: string) {
+    let undo: (() => Promise<void>) | undefined
+    if (await saved(action.then((u) => { undo = u }))) showToast(message, () => { void saved(undo!()) })
+  }
+
+  function move(slot: Slot, dayShift: number, minuteShift: number) {
+    if (slot.kind === 'task') {
+      const task = tasks.find((t) => t.id === slot.key)
+      if (!task?.date || !task.time) return
+      const { id, date, time } = task
+      const next = { date: addDays(date, dayShift), time: toTime(toMinutes(time) + minuteShift) }
+      void run(updateTask(id, next).then(() => () => updateTask(id, { date, time })), movedTo(next.date, next.time))
+      return
+    }
+    const { event, start } = eventOf(slot.key)
+    if (!event) return
+    const { date, startTime } = movedPosition(event, start, dayShift, minuteShift)
+    const message = movedTo(date, startTime!)
+    if (!event.recurrence) return void run(moveEvent(event.id, dayShift, minuteShift), message)
+    setMoving({
+      event, start, date, time: startTime!, returning: dayShift ? event.excludedDates : [],
+      one: () => void run(moveOccurrence(event.id, start, dayShift, minuteShift), message),
+      all: () => {
+        const problem = eventError({ ...event, ...movedPosition(event, event.date, dayShift, minuteShift), recurrence: { freq: event.recurrence!.freq } })
+        if (problem) showToast(problem)
+        else void run(moveEvent(event.id, dayShift, minuteShift), 'Cijeli niz je premješten')
+      },
+    })
+  }
+
+  async function saveTask(changes: TaskFields) {
+    const ok = await saved(updateTask(editing!.id, changes))
+    const inside = changes.date && startOfWeek(changes.date) === monday
+    if (ok && !inside) showToast(movedMessage(changes, today))
+    return ok
+  }
+
+  const empty = !items.size && !days.some((d) => holidayOn(d.date) || d.sleep !== undefined || d.water !== undefined || d.workouts.length || d.taken)
+
+  return (
+    <>
+      <GlassCard
+        ref={ref}
+        aria-label="Satnica tjedna"
+        className="week-card"
+        style={{ '--week-columns': columns.map((c) => `minmax(0, ${c.weight}fr)`).join(' ') } as CSSProperties}
+      >
+        <DayHeads dates={days.map((d) => d.date)} today={today} />
+        <AllDayRow days={days} items={items} categories={byId} empty={empty} onOpen={open} />
+        <TimeGrid
+          dates={days.map((d) => d.date)}
+          today={today}
+          slots={slots}
+          columns={columns}
+          compact={compact}
+          categories={byId}
+          onOpen={open}
+          onCreate={create}
+          onMove={move}
+        />
+        <WeekRows days={days} today={today} medications={records.medications.length > 0} />
+      </GlassCard>
+      <WeekSummary days={days} today={today} />
+      <Legend>
+        <span className="flex items-center gap-1.5">
+          <svg width="22" height="4" aria-hidden="true"><path d="M0 2H22" className="week-goal" /></svg>Dnevni cilj
+        </span>
+      </Legend>
+
+      <EventDialog target={target} categories={categories} today={today} onClose={() => setTarget(undefined)} />
+      <TaskDialog task={editing} categories={categories} onClose={() => setEditing(undefined)} onSave={saveTask} onDelete={removeTask} />
+      <MoveDialog move={moving} today={today} onClose={() => setMoving(undefined)} />
+    </>
+  )
+}
+
+const movedTo = (date: DateStr, time: string) => `Premješteno: ${formatDay(date).toLowerCase()} u ${time}`

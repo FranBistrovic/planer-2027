@@ -3,6 +3,8 @@
 @import "./day.css";
 @import "./orchard.css";
 @import "./calendar.css";
+@import "./week.css";
+@import "./moods.css";
 
 @font-face {
   font-family: "Onest";

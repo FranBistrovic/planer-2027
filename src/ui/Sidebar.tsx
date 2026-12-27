@@ -10,7 +10,7 @@ export function Sidebar() {
     ['/dan', `/${today}`, 'home', 'Početna'],
     ['/mjesec', `/${today.slice(0, 7)}`, 'day', 'Kalendar', ['/tjedan', '/godina']],
     ['/faks', '', 'cap', 'Faks'],
-    ['/self-care', `/${today}`, 'leaf', 'Self care'],
+    ['/self-care', `/${today}`, 'leaf', 'Self care', ['/raspolozenje']],
     ['/knjiznica', '', 'library', 'Knjižnica'],
     ['/zelje', '', 'star', 'Želje'],
     ['/novac', '', 'wallet', 'Novac'],

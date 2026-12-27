@@ -4,6 +4,7 @@ import { MonthScreen } from './features/calendar/MonthScreen'
 import { YearScreen } from './features/calendar/YearScreen'
 import { DayScreen } from './features/day/DayScreen'
 import { LibraryScreen } from './features/library/LibraryScreen'
+import { MoodScreen } from './features/selfcare/MoodScreen'
 import { SelfCareScreen } from './features/selfcare/SelfCareScreen'
 import { SettingsScreen } from './features/settings/SettingsScreen'
 import { StudyScreen } from './features/study/StudyScreen'
@@ -51,6 +52,7 @@ const router = createHashRouter([
       { path: '/godina/:year?', element: <YearScreen /> },
       { path: '/faks', element: <StudyScreen /> },
       { path: '/self-care/:date?', element: <SelfCareScreen /> },
+      { path: '/raspolozenje/:month?', element: <MoodScreen /> },
       { path: '/knjiznica/:id?', element: <LibraryScreen /> },
       { path: '/zelje/:id?', element: <SoonScreen title="Želje" icon="star" text="Putovanja i stvari koje želiš, sa slikama i cijenom." /> },
       { path: '/novac/:month?', element: <SoonScreen title="Novac" icon="wallet" text="Troškovi i prihodi po mjesecima." /> },

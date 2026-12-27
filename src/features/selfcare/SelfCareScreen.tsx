@@ -32,7 +32,7 @@ export function SelfCareScreen() {
       {day && orchard && (
         <div key={day.date} className="day-columns">
           <div className="flex min-w-0 flex-col gap-3.5 landscape:flex-1">
-            <MoodCard date={day.date} today={today} mood={day.mood} />
+            <MoodCard date={day.date} today={today} mood={day.mood} overview />
             <MedicationCard date={day.date} today={today} {...day.medications} manage={{ any: day.anyMedication }} />
             {/* Uz visoku karticu lijekova stoje jedno do drugog, da lijevi stupac ne postane predug. */}
             <div className="care-pair" data-stacked={hasMedications(day.medications) ? undefined : ''}>

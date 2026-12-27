@@ -1,0 +1,525 @@
+/* Tjedan: satnica u kojoj je jedna minuta jedan piksel. */
+@layer components {
+  .week-card {
+    --week-gutter: 36px;
+    --week-font: 12.5px;
+    --week-line: 14.5px;
+    --week-surface: color-mix(in srgb, var(--accent) 11%, var(--solid));
+    padding: 0 6px 8px;
+  }
+
+  .week-row {
+    display: grid;
+    grid-template-columns: var(--week-gutter) var(--week-columns);
+  }
+
+  .week-heads {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 3;
+    margin: 0 -6px;
+    padding: 5px 6px;
+    border-radius: var(--r-card) var(--r-card) 0 0;
+    background: var(--solid);
+    box-shadow: inset 0 0 0 1px var(--edge), 0 1px 0 var(--hair);
+  }
+
+  /* Satnica koja se pomiče ne vidi se ni ispod statusne trake. */
+  .week-heads::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 100%;
+    height: env(safe-area-inset-top, 0px);
+    background: var(--solid);
+  }
+
+  .week-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-width: 0;
+    min-height: 56px;
+    border-radius: var(--r-nav);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .week-head:active {
+    background: var(--active);
+  }
+
+  .week-head small {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .week-head b {
+    display: grid;
+    place-items: center;
+    min-width: 32px;
+    height: 30px;
+    border-radius: 15px;
+    font-size: 18.5px;
+    font-weight: 600;
+  }
+
+  .week-head.is-holiday b,
+  .week-holiday {
+    color: var(--holiday);
+  }
+
+  .week-head[aria-current] small {
+    font-weight: 650;
+    color: var(--ink);
+  }
+
+  .week-head[aria-current] b {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .week-gutter {
+    display: grid;
+    place-items: start center;
+    padding-top: 10px;
+    color: var(--muted);
+  }
+
+  .week-allday {
+    border-bottom: 1px solid var(--hair);
+    padding: 5px 0;
+  }
+
+  .week-holiday {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px;
+    font-size: var(--week-font);
+    font-weight: 600;
+    line-height: var(--week-line);
+    overflow-wrap: anywhere;
+  }
+
+  .week-item,
+  .week-slab {
+    font-size: var(--week-font);
+    font-weight: 500;
+    line-height: var(--week-line);
+    text-align: left;
+    background: var(--week-surface);
+  }
+
+  .week-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 3px 3px 3px 7px;
+    border-radius: 9px;
+  }
+
+  /* Nijansa kategorije je samo tanka crta, da tekst ima istu čitljivost u svakoj. */
+  .week-item::before,
+  .week-slab::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    border-radius: 3px 0 0 3px;
+    background: var(--week-shade);
+  }
+
+  .week-title {
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  .is-done .week-title {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-thickness: 1px;
+  }
+
+  .week-card .item-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .week-card .item-icon svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .week-more {
+    min-height: 44px;
+    border-radius: 9px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    box-shadow: var(--hairline);
+  }
+
+  .week-grid {
+    position: relative;
+    isolation: isolate;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .week-hours {
+    position: relative;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .week-hours span {
+    position: absolute;
+    right: 7px;
+    translate: 0 -50%;
+  }
+
+  .week-hours span:first-child {
+    translate: 0 2px;
+  }
+
+  .week-column {
+    --week-lines-of-hours: repeating-linear-gradient(var(--hair) 0 1px, transparent 1px 60px);
+    position: relative;
+    min-width: 0;
+    background: var(--week-lines-of-hours);
+    box-shadow: inset 1px 0 0 var(--hair);
+    cursor: pointer;
+  }
+
+  .week-column.is-today {
+    background: var(--week-lines-of-hours), color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+
+  /*
+   * Gumb je proziran i barem 44x44, a iscrtana je samo stavka u njemu. Ona je iznad
+   * prozirnih rubova susjeda, pa dodir na nju uvijek otvara baš nju.
+   */
+  .week-block {
+    position: absolute;
+    display: block;
+    -webkit-touch-callout: none;
+  }
+
+  .week-slab {
+    position: absolute;
+    z-index: 1;
+    display: block;
+    padding: 2px 1px 1px 5px;
+    border-radius: 8px;
+    box-shadow: 0 0 0 1.5px var(--solid), var(--hairline);
+  }
+
+  .week-block:focus-visible {
+    outline: none;
+  }
+
+  .week-block:focus-visible .week-slab {
+    z-index: 2;
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+
+  .week-block.is-lifted .week-slab {
+    opacity: .35;
+  }
+
+  .week-inner {
+    display: block;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .week-time {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 17px;
+    margin-bottom: 1px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .week-slab .week-title {
+    -webkit-line-clamp: var(--week-lines);
+  }
+
+  .is-small .week-slab {
+    --week-line: 13px;
+    padding: 0 1px 0 5px;
+    font-size: 12px;
+  }
+
+  .is-small .week-inner {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .is-small.is-slim .week-inner {
+    display: block;
+  }
+
+  .is-small.is-slim .item-icon {
+    float: left;
+    width: 14px;
+    height: 14px;
+    margin: 1px 2px 0 0;
+  }
+
+  .is-small.is-slim .week-title {
+    display: block;
+    max-height: calc(var(--week-lines) * var(--week-line));
+  }
+
+  .week-hidden {
+    position: absolute;
+    z-index: 2;
+    right: 0;
+    display: grid;
+    place-items: center end;
+    width: 44px;
+    height: 44px;
+    padding-right: 3px;
+  }
+
+  /* Dovoljno uska da u najužoj stavci ne prekrije ikonu. */
+  .week-hidden span {
+    height: 18px;
+    padding: 0 3px;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .week-now {
+    position: absolute;
+    z-index: 1;
+    left: -1px;
+    right: 0;
+    height: 2px;
+    background: var(--ring);
+    pointer-events: none;
+  }
+
+  .week-now::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    top: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: inherit;
+  }
+
+  .week-ghost {
+    position: absolute;
+    z-index: 4;
+    left: 1px;
+    right: 1px;
+    padding: 3px 4px 0 7px;
+    border-radius: 10px;
+    font-size: var(--week-font);
+    font-weight: 550;
+    line-height: var(--week-line);
+    background: var(--week-surface);
+    box-shadow: 0 0 0 2px var(--accent), var(--dialog-shadow);
+    pointer-events: none;
+  }
+
+  .week-ghost b {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    translate: -50%;
+    padding: 5px 9px;
+    border-radius: var(--r-icon);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    background: var(--ink);
+    color: var(--solid);
+  }
+
+  .week-ghost[data-edge="left"] b {
+    left: 0;
+    translate: none;
+  }
+
+  .week-ghost[data-edge="right"] b {
+    right: 0;
+    left: auto;
+    translate: none;
+  }
+
+  .week-ghost > span {
+    display: block;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  .week-metric {
+    border-top: 1px solid var(--hair);
+    padding: 6px 0;
+    font-size: var(--week-font);
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: break-word;
+  }
+
+  .week-metric .week-gutter {
+    padding-top: 0;
+  }
+
+  .week-summaries {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .week-summary {
+    min-width: 0;
+    padding: 12px 14px 10px;
+  }
+
+  .week-value {
+    font-size: 23px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -.015em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .week-note {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .week-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 8px;
+    overflow: visible;
+  }
+
+  .week-chart text {
+    font-size: 12px;
+    font-weight: 500;
+    text-anchor: middle;
+    fill: currentColor;
+    color: var(--muted);
+  }
+
+  .week-chart text.is-today {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .week-goal,
+  .week-base {
+    fill: none;
+    stroke: var(--muted);
+  }
+
+  .week-goal {
+    stroke-width: 1.3;
+    stroke-dasharray: 3 3;
+  }
+
+  .week-base {
+    opacity: .55;
+  }
+
+  @media (orientation: portrait) {
+    .week-item .week-title {
+      -webkit-line-clamp: 3;
+    }
+  }
+
+  @media (orientation: landscape) {
+    .week-card {
+      --week-gutter: 44px;
+      --week-font: 13.5px;
+      --week-line: 16px;
+    }
+
+    .is-small .week-slab {
+      --week-line: 14px;
+      font-size: 12.5px;
+    }
+  }
+
+  /* iPad mini u portretu */
+  @media (orientation: portrait) and (max-width: 790px) {
+    .week-card {
+      --week-gutter: 32px;
+      --week-font: 12px;
+      --week-line: 14px;
+      padding-inline: 3px;
+    }
+
+    .week-heads {
+      margin-inline: -3px;
+      padding-inline: 3px;
+    }
+
+    .week-hours span {
+      right: 4px;
+    }
+
+    .week-item {
+      gap: 3px;
+      padding: 3px 1px 3px 5px;
+    }
+
+    .is-small .week-inner {
+      gap: 3px;
+    }
+
+    .is-small .item-icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    .week-summaries {
+      gap: 10px;
+    }
+
+    .week-summary {
+      padding-inline: 11px;
+    }
+
+    .week-value {
+      font-size: 20px;
+    }
+
+    .week-note {
+      font-size: 13px;
+    }
+  }
+}

@@ -22,7 +22,7 @@ const closeDialog = async (page: Page) => {
   await expect(dialog(page)).toBeHidden()
 }
 
-const EMPTY = [...SCREENS, ...INSIDE_CALENDAR]
+const EMPTY = [...SCREENS, ...INSIDE_CALENDAR, ['Raspoloženje', '#/raspolozenje/2027-01', 'Raspoloženje']] as const
 for (const [part, screens] of [EMPTY.slice(0, 5), EMPTY.slice(5)].entries()) {
   test(`prazni ekrani, ${part + 1}. dio`, ALL, async ({ page }, info) => {
     await page.goto('')
@@ -36,6 +36,9 @@ for (const [part, screens] of [EMPTY.slice(0, 5), EMPTY.slice(5)].entries()) {
     for (const [name, hash, title] of screens) {
       await page.goto(hash)
       await expect(heading(page)).toHaveText(title)
+      // Sadržaj ovih ekrana dolazi iz baze nakon naslova.
+      const content = { Tjedan: '.week-grid', Raspoloženje: '.mood-day' }[name as string]
+      if (content) await expect(page.locator(content).first()).toBeVisible()
       await look(page, info, name)
     }
   })
@@ -163,6 +166,20 @@ test('popunjen Kalendar i Faks', ALL, async ({ page }, info) => {
   await expect(group(page, 'Gotovo').getByRole('listitem')).toHaveCount(7)
 })
 
+test('popunjen Tjedan i pregled raspoloženja', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  await page.goto('#/tjedan/2027-01-11')
+  await expect(page.getByRole('button', { name: /^Posao: Sastanak tima, 10:00–11:30/ })).toBeVisible()
+  await look(page, info, 'Tjedan-popunjen', { fullPage: true })
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  // Samo sažetak: ono što je pod ljepljivim zaglavljem ne može se mjeriti.
+  await look(page, info, 'Tjedan-dno', { only: ['Prosječan san', '7 h 55 min', 'Prosječna tekućina', '1.700 ml', 'Treninzi', 'ukupno 90 min', 'Dnevni cilj'] })
+
+  await page.goto('#/raspolozenje/2027-01')
+  await expect(page.getByText('Dana s unosom: 8 u siječnju, 5 u prosincu 2026.')).toBeVisible()
+  await look(page, info, 'Raspolozenje-popunjeno', { fullPage: true })
+})
+
 test('Postavke: lijekovi i kopija', ALL, async ({ page }, info) => {
   // Bez dijeljenja, kao na laptopu.
   await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
@@ -276,7 +293,8 @@ test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', {
   await put(page, FULL)
   for (const [name, hash, ready] of [
     ['Početna', TODAY, 'main li'], ['Self care', '#/self-care/2027-01-14', '.island-touch'],
-    ['Mjesec', '#/mjesec/2027-08', '.month-item'], ['Godina', '#/godina/2027', '.year-day'], ['Faks', '#/faks', 'main li'],
+    ['Mjesec', '#/mjesec/2027-08', '.month-item'], ['Godina', '#/godina/2027', '.year-day'],
+    ['Tjedan', '#/tjedan/2027-01-11', '.week-block'], ['Raspoloženje', '#/raspolozenje/2027-01', '.mood-face'], ['Faks', '#/faks', 'main li'],
   ]) {
     await page.goto(hash)
     await expect(page.locator(ready).first()).toBeAttached()

@@ -1,6 +1,7 @@
-import type { DateStr } from '../domain/dates'
+import { addDays, type DateStr } from '../domain/dates'
 import type { EventFields } from '../domain/events'
 import { hasOccurrence, movesSeries, occurrences } from '../domain/recurrence'
+import { movedPosition } from '../domain/week'
 import { listCategories } from './categories'
 import { db } from './db'
 import { useLive } from './live'
@@ -66,6 +67,63 @@ export function restoreOccurrence(event: PlannerEvent, start: DateStr): Promise<
   return db.transaction('rw', db.events, async () => {
     const current = (await db.events.get(event.id)) ?? event
     await db.events.put({ ...current, excludedDates: current.excludedDates.filter((d) => d !== start), updatedAt: Date.now() })
+  })
+}
+
+type Undo = () => Promise<void>
+
+/** Odrađeni treninzi ostaju vezani uz premješteni plan; sam dan treninga se ne mijenja. */
+const relink = (from: string, to: string, date: (occurrence: DateStr) => DateStr | undefined) =>
+  db.workouts.where({ eventId: from }).modify((w) => {
+    const next = w.occurrenceDate && date(w.occurrenceDate)
+    if (next) Object.assign(w, { eventId: to, occurrenceDate: next, updatedAt: Date.now() })
+  })
+
+/**
+ * Premješta događaj ili cijeli niz. Kao i u uređivanju, drugi dan početka prazni
+ * obrisana pojavljivanja, a samo drugo vrijeme ih čuva.
+ */
+export function moveEvent(id: string, days: number, minutes: number): Promise<Undo> {
+  return db.transaction('rw', db.events, db.workouts, async () => {
+    const before = await db.events.get(id)
+    if (!before?.startTime) throw new Error('Događaj više ne postoji')
+    const moved = movedPosition(before, before.date, days, minutes)
+    const recurrence = before.recurrence?.until
+      ? { ...before.recurrence, until: addDays(before.recurrence.until, days) }
+      : before.recurrence
+    const excludedDates = moved.date === before.date ? before.excludedDates : []
+    await db.events.put(clean({ ...before, ...moved, recurrence, excludedDates, updatedAt: Date.now() }))
+    if (days) await relink(id, id, (d) => addDays(d, days))
+
+    return () => db.transaction('rw', db.events, db.workouts, async () => {
+      const current = await db.events.get(id)
+      if (!current) return
+      const { date, endDate, startTime, endTime } = before
+      await db.events.put(clean({
+        ...current, date, endDate, startTime, endTime, recurrence: before.recurrence, excludedDates: before.excludedDates, updatedAt: Date.now(),
+      }))
+      if (days) await relink(id, id, (d) => addDays(d, -days))
+    })
+  })
+}
+
+/** Premješta samo jedno pojavljivanje: ono postaje zaseban događaj, a ostatak niza je isti. */
+export function moveOccurrence(id: string, start: DateStr, days: number, minutes: number): Promise<Undo> {
+  return db.transaction('rw', db.events, db.workouts, async () => {
+    const series = await db.events.get(id)
+    if (!series?.startTime || series.excludedDates.includes(start)) throw new Error('Događaj više ne postoji')
+    const single = clean({
+      ...series, ...movedPosition(series, start, days, minutes), id: crypto.randomUUID(), recurrence: undefined, excludedDates: [], updatedAt: Date.now(),
+    })
+    await db.events.add(single)
+    await deleteOccurrence(id, start)
+    await relink(id, single.id, (d) => (d === start ? single.date : undefined))
+
+    return () => db.transaction('rw', db.events, db.workouts, async () => {
+      await db.events.delete(single.id)
+      await restoreOccurrence(series, start)
+      await relink(single.id, id, () => start)
+    })
   })
 }
 

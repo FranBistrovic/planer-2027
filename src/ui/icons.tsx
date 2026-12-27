@@ -32,6 +32,9 @@ const ICONS = {
   home: <path d="M4 11.5L12 5l8 6.5V20h-5.5v-5h-5v5H4z" />,
   plane: <path d="M20.5 4L3.5 11l6 2.5L12 20zM9.5 13.5L20.5 4" />,
   cart: <><path d="M3 5h2.5l2 10h10l2-7H6.3" /><circle cx="9" cy="19" r="1.3" /><circle cx="16.5" cy="19" r="1.3" /></>,
+  moon: <path d="M19.5 14.5A8 8 0 119.5 4.5a6.5 6.5 0 0010 10z" />,
+  cup: <path d="M5.5 4h13l-1.6 15a1.8 1.8 0 01-1.8 1.6H8.9A1.8 1.8 0 017.1 19zM6.3 11h11.4" />,
+  pill: <><rect x="2.8" y="8" width="18.4" height="8" rx="4" transform="rotate(-45 12 12)" /><path d="M9.2 9.2l5.6 5.6" /></>,
   note: <><path d="M9 17.5V6l10-2v11.5" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15.5" r="2.5" /></>,
 } satisfies Record<string, ReactNode>
 

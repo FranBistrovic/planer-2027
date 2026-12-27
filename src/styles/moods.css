@@ -1,0 +1,156 @@
+/* Pregled raspoloženja: kalendar smajlića i usporedba s prošlim mjesecom. */
+@layer components {
+  .mood-columns {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .mood-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-auto-rows: minmax(80px, 1fr);
+    gap: 4px;
+  }
+
+  .mood-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 5px 2px 7px;
+    border-radius: var(--r-nav);
+    background: var(--fill);
+    box-shadow: var(--hairline);
+  }
+
+  .mood-day:active {
+    background: var(--active);
+  }
+
+  .mood-day .day-number {
+    align-self: center;
+  }
+
+  .mood-day.is-future {
+    background: none;
+  }
+
+  .mood-day.is-future .day-number {
+    font-weight: 450;
+    color: var(--muted);
+  }
+
+  .mood-day[aria-current] .day-number {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .mood-face {
+    flex: 0 1 46px;
+    width: min(46px, 100%);
+    min-height: 38px;
+    margin: auto 0;
+  }
+
+  .mood-comparison {
+    padding: 14px 16px 12px;
+  }
+
+  .mood-comparison table {
+    width: 100%;
+    margin-top: 8px;
+    table-layout: fixed;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mood-comparison .is-name {
+    width: 34%;
+  }
+
+  .mood-comparison col.is-count {
+    width: 96px;
+  }
+
+  .mood-comparison th {
+    font-weight: 500;
+    text-align: left;
+  }
+
+  .mood-comparison thead th {
+    padding: 4px 0 6px;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--muted);
+  }
+
+  .mood-comparison thead th + th,
+  .mood-comparison td {
+    text-align: right;
+  }
+
+  .mood-comparison tbody tr {
+    border-top: 1px solid var(--hair);
+  }
+
+  .mood-comparison tbody th {
+    padding: 7px 0;
+  }
+
+  .mood-comparison td {
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .mood-comparison td.is-previous {
+    font-weight: 450;
+    color: var(--muted);
+  }
+
+  .mood-bar {
+    display: block;
+    height: 8px;
+    border-radius: 0 4px 4px 0;
+    background: var(--accent);
+  }
+
+  .mood-bar.is-previous {
+    height: 5px;
+    background: var(--muted);
+    opacity: .6;
+  }
+
+  thead .mood-bar {
+    display: inline-block;
+    width: 10px;
+    margin-right: 6px;
+    border-radius: 2px;
+  }
+
+  @media (orientation: landscape) {
+    .mood-columns {
+      flex-direction: row;
+    }
+
+    .mood-comparison {
+      flex: none;
+      align-self: flex-start;
+      width: 350px;
+    }
+
+    .mood-comparison .is-name {
+      width: 118px;
+    }
+
+    .mood-comparison col.is-count {
+      width: 40px;
+    }
+
+    .mood-comparison col.is-previous {
+      width: 80px;
+    }
+  }
+}
