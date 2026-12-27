@@ -1,53 +1,76 @@
 import { useEffect, useRef } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
-import { useCategories } from '../../data/categories'
+import { useDay, type DayData } from '../../data/day'
 import { addDays, formatDay, isDateStr } from '../../domain/dates'
-import { CategoryIcon } from '../../ui/CategoryIcon'
-import { GlassCard } from '../../ui/GlassCard'
+import { greeting } from '../../domain/greeting'
 import { ScreenHeader } from '../../ui/ScreenHeader'
-import { useToday } from '../../ui/useToday'
+import { useHour, useToday } from '../../ui/useToday'
+import { TaskBoard } from './TaskBoard'
+
+const typing = () => {
+  const active = document.activeElement
+  return active instanceof HTMLElement && active.matches('main textarea, main [type=time]') ? active : null
+}
+
+/** Otvoren dijalog, nedovršen brzi unos ili pisanje u polju. */
+const isEntering = () => !!document.querySelector('dialog[open], [data-unsaved]') || !!typing()
+
+/** Ako je bio prikazan današnji dan, a prošla je ponoć, prelazi na novi, ali ne usred unosa. */
+function useFollowToday(date: string | undefined, today: string) {
+  const navigate = useNavigate()
+  const previousToday = useRef(today)
+
+  // Fokus ostavljen preko noći ne smije zadržati jučerašnji dan.
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === 'hidden') typing()?.blur() }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [])
+
+  useEffect(() => {
+    if (previousToday.current === today) return
+    const follow = () => {
+      if (isEntering()) return
+      stop()
+      if (date === previousToday.current) navigate(`/dan/${today}`, { replace: true })
+      previousToday.current = today
+    }
+    const later = () => setTimeout(follow)
+    const events = ['focusout', 'close', 'submit'] as const
+    const stop = () => events.forEach((e) => document.removeEventListener(e, later, true))
+    events.forEach((e) => document.addEventListener(e, later, true))
+    follow()
+    return stop
+  }, [today, date, navigate])
+}
 
 export function DayScreen() {
   const { date } = useParams()
   const today = useToday()
-  const navigate = useNavigate()
-  const categories = useCategories()
+  const hour = useHour()
+  useFollowToday(date, today)
 
-  // Ako je bio prikazan današnji dan, a u međuvremenu je prošla ponoć, prelazi na novi.
-  const previousToday = useRef(today)
-  useEffect(() => {
-    if (previousToday.current === today) return
-    if (date === previousToday.current) navigate(`/dan/${today}`, { replace: true })
-    previousToday.current = today
-  }, [today, date, navigate])
+  // Dok se novi dan učitava, cijeli ekran ostaje na prethodnom, bez praznog međukoraka.
+  const loaded = useDay(isDateStr(date) ? date : today, today)
+  const last = useRef<DayData>(undefined)
+  if (loaded) last.current = loaded
+  const day = loaded ?? last.current
 
   if (!isDateStr(date)) return <Navigate to={`/dan/${today}`} replace />
 
+  const shown = day?.date ?? date
   return (
     <>
       <ScreenHeader
-        title={formatDay(date)}
-        subtitle={date.slice(0, 4) === today.slice(0, 4) ? undefined : `${date.slice(0, 4)}.`}
+        title={formatDay(shown)}
+        subtitle={shown === today ? greeting(hour, day?.name) : `${shown.slice(0, 4)}.`}
         nav={{
           previous: { to: `/dan/${addDays(date, -1)}`, label: 'Prethodni dan' },
           next: { to: `/dan/${addDays(date, 1)}`, label: 'Sljedeći dan' },
           current: `/dan/${today}`,
         }}
       />
-      <GlassCard aria-labelledby="obaveze" className="flex flex-1 flex-col gap-3 p-4">
-        <div className="px-1 py-0.5">
-          <h2 id="obaveze" className="text-[23px]">Obaveze</h2>
-          <p className="mt-0.5 text-[15px] text-muted">Unos obaveza stiže uskoro. Kategorije su već spremne.</p>
-        </div>
-        <ul className="grid grid-cols-2 gap-3 landscape:grid-cols-3">
-          {categories?.map((c) => (
-            <li key={c.id} className="flex min-h-[60px] items-center gap-2.5 rounded-group bg-fill px-3.5 shadow-hairline">
-              <CategoryIcon icon={c.icon} shade={c.shade} />
-              <h3 className="text-[17px]">{c.name}</h3>
-            </li>
-          ))}
-        </ul>
-      </GlassCard>
+      {day && <TaskBoard key={day.date} {...day} />}
     </>
   )
 }

@@ -15,7 +15,12 @@ export function Dialog({ open, title, onClose, children }: Props) {
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      // Bez [data-autofocus] fokus ide na naslov, da se na iPadu ne otvori tipkovnica.
+      const target = dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog.querySelector('h2')
+      target?.focus({ preventScroll: true })
+    }
     if (!open && dialog.open) dialog.close()
   }, [open])
 
@@ -26,7 +31,7 @@ export function Dialog({ open, title, onClose, children }: Props) {
       onClose={onClose}
       className="m-auto max-h-[calc(100dvh-28px)] w-[min(440px,calc(100vw-28px))] rounded-dialog bg-solid p-[22px] text-ink shadow-dialog"
     >
-      <h2 id={titleId} className="mb-4 text-[21px]">{title}</h2>
+      <h2 id={titleId} tabIndex={-1} className="mb-4 text-[21px] outline-none">{title}</h2>
       {open && children}
     </dialog>
   )

@@ -53,6 +53,12 @@ export function formatDay(date: DateStr): string {
   return `${WEEKDAYS[weekdayIndex(date)]}, ${d}. ${MONTHS_GENITIVE[m - 1]}`
 }
 
+/** "14. 1.", a s godinom samo ako nije ista kao u `reference`. */
+export function formatShort(date: DateStr, reference: DateStr): string {
+  const [y, m, d] = parts(date)
+  return `${d}. ${m}.${y === parts(reference)[0] ? '' : ` ${y}.`}`
+}
+
 export function formatMonth(month: string): string {
   const [y, m] = parts(month)
   return `${MONTHS[m - 1]} ${y}.`

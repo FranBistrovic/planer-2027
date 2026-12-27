@@ -8,6 +8,7 @@ import { SettingsScreen } from './features/settings/SettingsScreen'
 import { WeekScreen } from './features/week/WeekScreen'
 import { Button } from './ui/Button'
 import { Sidebar } from './ui/Sidebar'
+import { Toaster } from './ui/toast'
 import { UpdatePrompt } from './ui/UpdatePrompt'
 
 function Layout() {
@@ -17,7 +18,10 @@ function Layout() {
       <main className="flex min-w-0 flex-col gap-3.5">
         <Outlet />
       </main>
-      <UpdatePrompt />
+      <div className="pointer-events-none fixed bottom-[calc(var(--inset-bottom)+12px)] left-1/2 z-10 grid -translate-x-1/2 justify-items-center gap-2 *:pointer-events-auto">
+        <Toaster />
+        <UpdatePrompt />
+      </div>
     </div>
   )
 }

@@ -28,8 +28,9 @@ test('otvara današnji dan s početnim kategorijama', async ({ page }) => {
   await page.goto('')
   await expect(page).toHaveURL(/#\/dan\/2027-01-14$/)
   await expect(heading(page)).toHaveText('Četvrtak, 14. siječnja')
-  await expect(page.locator('main li h3')).toHaveText(['Faks', 'Posao', 'Bookclub', 'Zabava', 'Trening', 'Rođendan', 'Liječnik'])
-  await expect(page.locator('main li svg')).toHaveCount(7)
+  for (const name of ['Faks', 'Posao', 'Bookclub', 'Zabava', 'Trening', 'Rođendan', 'Liječnik']) {
+    await expect(page.getByRole('button', { name: `Dodaj u ${name}` }).locator('svg')).toHaveCount(2)
+  }
 })
 
 test('navigacija vodi na svih šest ekrana i ističe aktivni', async ({ page }) => {
@@ -96,7 +97,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`izgled prati uređaj: ${colorScheme}`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme })
     await page.goto('')
-    await expect(page.locator('main li')).toHaveCount(7)
+    await expect(page.getByRole('button', { name: /^Dodaj u / })).toHaveCount(7)
     await page.evaluate(() => document.fonts.ready)
     const base = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)
     expect(base).toBe(colorScheme === 'light' ? 'rgb(237, 230, 248)' : 'rgb(26, 19, 44)')
@@ -143,7 +144,7 @@ test('PWA: manifest i ikone', async ({ page, request }) => {
 })
 
 test('osnovne komponente: kvačica i dijalog', async ({ page }) => {
-  await page.goto('http://localhost:5174/planer-2027/e2e/components.html')
+  await page.goto(`${process.env.E2E_DEV_URL}e2e/components.html`)
   const check = page.getByRole('checkbox', { name: 'Gotovo' })
   await check.click()
   await expect(check).toBeChecked()

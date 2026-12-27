@@ -11,6 +11,8 @@ const ICONS = {
   left: <path d="M14.5 5.5L8 12l6.5 6.5" />,
   right: <path d="M9.5 5.5L16 12l-6.5 6.5" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   cap: <path d="M2.5 9.5L12 5l9.5 4.5L12 14zM6.5 11.5V16c3 2.3 8 2.3 11 0v-4.5M21.5 9.5V15" />,
   case: <><rect x="3.5" y="8" width="17" height="11.5" rx="3" /><path d="M9 8V5.5h6V8M3.5 13h17" /></>,
   book: <path d="M12 6.5C9.5 4.5 6 4.5 3.5 5.5v13c2.5-1 6-1 8.5 1 2.5-2 6-2 8.5-1v-13c-2.5-1-6-1-8.5 1zM12 6.5v13" />,
@@ -19,9 +21,21 @@ const ICONS = {
   cake: <path d="M4.5 20v-7a2 2 0 012-2h11a2 2 0 012 2v7zM4.5 15.5c2.5 2 5 0 7.5 0s5 2 7.5 0M12 11V7.5M12 4.5v.2" />,
   cross: <path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z" />,
   star: <path d="M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />,
+  heart: <path d="M12 19.5C5 15 3.5 11.5 4 8.8c.8-4 6-4.5 8-.8 2-3.7 7.2-3.2 8 .8.5 2.7-1 6.2-8 10.7z" />,
+  home: <path d="M4 11.5L12 5l8 6.5V20h-5.5v-5h-5v5H4z" />,
+  plane: <path d="M20.5 4L3.5 11l6 2.5L12 20zM9.5 13.5L20.5 4" />,
+  cart: <><path d="M3 5h2.5l2 10h10l2-7H6.3" /><circle cx="9" cy="19" r="1.3" /><circle cx="16.5" cy="19" r="1.3" /></>,
+  note: <><path d="M9 17.5V6l10-2v11.5" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15.5" r="2.5" /></>,
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof ICONS
+
+/** Ikone koje se mogu odabrati za kategoriju; ključ se sprema u bazu. */
+export const CATEGORY_ICONS: [key: IconName, label: string][] = [
+  ['star', 'Zvijezda'], ['heart', 'Srce'], ['home', 'Kuća'], ['plane', 'Avion'], ['cart', 'Kolica'],
+  ['note', 'Nota'], ['cap', 'Studentska kapa'], ['case', 'Aktovka'], ['book', 'Knjiga'],
+  ['ticket', 'Ulaznica'], ['dumbbell', 'Uteg'], ['cake', 'Torta'], ['cross', 'Križ'],
+]
 
 const isIconName = (name: string): name is IconName => Object.hasOwn(ICONS, name)
 

@@ -29,6 +29,8 @@
   --color-fill: var(--fill);
   --color-active: var(--active);
   --color-field: var(--field);
+  --color-ring: var(--ring);
+  --color-hair: var(--hair);
   --color-transparent: transparent;
 
   --radius-*: initial;
@@ -42,8 +44,15 @@
   --shadow-*: initial;
   --shadow-hairline: var(--hairline);
   --shadow-dialog: var(--dialog-shadow);
+  --shadow-focus: var(--focus-line);
 
   --font-sans: var(--font);
+
+  --animate-pop: pop .3s ease-out;
+}
+
+@keyframes pop {
+  0% { scale: .8; }
 }
 
 @layer base {

@@ -16,3 +16,5 @@ function subscribe(onChange: () => void) {
 }
 
 export const useToday = () => useSyncExternalStore(subscribe, today)
+
+export const useHour = () => useSyncExternalStore(subscribe, () => new Date().getHours())

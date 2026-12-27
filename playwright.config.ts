@@ -10,23 +10,32 @@ const projects: Project[] = (['webkit', 'chromium'] as const).flatMap((browserNa
   sizes.map(({ name, ...use }) => ({ name: `${browserName}-${name}`, use: { browserName, ...use } })),
 )
 
+// Drugi port omogućuje da WebKit i Chromium rade kao dva istodobna pokretanja.
+const port = Number(process.env.E2E_PORT ?? 4173)
+const preview = `http://localhost:${port}/planer-2027/`
+process.env.E2E_DEV_URL = `http://localhost:${port + 1000}/planer-2027/`
+
 export default defineConfig({
+  outputDir: `test-results/${port}`,
   testDir: 'e2e',
   fullyParallel: true,
-  workers: process.env.CI ? 2 : 6,
+  workers: process.env.CI ? 2 : 10,
   forbidOnly: !!process.env.CI,
   reporter: 'list',
   use: {
-    baseURL: 'http://localhost:4173/planer-2027/',
+    baseURL: preview,
     locale: 'hr-HR',
     timezoneId: 'Europe/Zagreb',
-    trace: 'retain-on-failure',
+    // Tragovi usporavaju testove za četvrtinu; po potrebi `--trace on`.
+    trace: 'off',
+    // Pad se vidi odmah, umjesto nakon isteka cijelog testa.
+    actionTimeout: 10_000,
   },
   projects,
   webServer: [
     // Produkcijska verzija (prije pokretanja treba `npm run build`).
-    { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/planer-2027/', reuseExistingServer: false },
+    { command: `npx vite preview --port ${port} --strictPort`, url: preview, reuseExistingServer: false },
     // Razvojni poslužitelj samo za e2e/components.html, koji ne ulazi u objavu.
-    { command: 'npx vite --port 5174 --strictPort', url: 'http://localhost:5174/planer-2027/', reuseExistingServer: false },
+    { command: `npx vite --port ${port + 1000} --strictPort`, url: process.env.E2E_DEV_URL, reuseExistingServer: false },
   ],
 })

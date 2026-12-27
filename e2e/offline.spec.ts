@@ -8,5 +8,5 @@ test('nakon prvog otvaranja radi bez mreže', async ({ page, context }) => {
   await page.goto('#/tjedan/2027-01-04')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('4. – 10. siječnja')
   await page.getByRole('link', { name: 'Dan', exact: true }).click()
-  await expect(page.locator('main li')).toHaveCount(7)
+  await expect(page.getByRole('button', { name: /^Dodaj u / })).toHaveCount(7)
 })

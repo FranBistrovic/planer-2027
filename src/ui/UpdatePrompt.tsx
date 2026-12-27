@@ -20,7 +20,7 @@ export function UpdatePrompt() {
   }, [registration])
 
   return (
-    <div role="status" className="fixed bottom-[calc(var(--inset-bottom)+12px)] left-1/2 z-10 -translate-x-1/2">
+    <div role="status">
       {needRefresh && (
         <div className="flex items-center gap-3 rounded-card bg-solid py-2 pr-2 pl-[18px] whitespace-nowrap shadow-dialog">
           Dostupna je nova verzija
