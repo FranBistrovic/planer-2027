@@ -1,0 +1,255 @@
+import { expect, test, type Page } from '@playwright/test'
+import { dayTitle, goalDays, group, heading, layoutProblems, NOW, openDay, put, seed, TODAY } from './helpers'
+import { FULL, INSIDE_CALENDAR, look, SCREENS } from './look'
+import { textContrasts } from './pixels'
+
+// Jedini testovi koji uz san idu na sve veličine i u oba preglednika.
+const ALL = { tag: '@sve' }
+
+let errors: string[]
+test.beforeEach(async ({ page }) => {
+  errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  await page.clock.install({ time: NOW })
+})
+test.afterEach(() => expect(errors).toEqual([]))
+
+const dialog = (page: Page) => page.getByRole('dialog')
+const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
+const closeDialog = async (page: Page) => {
+  await page.keyboard.press('Escape')
+  await expect(dialog(page)).toBeHidden()
+}
+
+const EMPTY = [...SCREENS, ...INSIDE_CALENDAR]
+for (const [part, screens] of [EMPTY.slice(0, 5), EMPTY.slice(5)].entries()) {
+  test(`prazni ekrani, ${part + 1}. dio`, ALL, async ({ page }, info) => {
+    await page.goto('')
+    await expect(page.getByRole('button', { name: /^Dodaj u / })).toHaveCount(7)
+    await page.evaluate(() => document.fonts.ready)
+    expect(await page.evaluate(() => document.fonts.check('16px Onest', 'čćđšž'))).toBe(true)
+    for (const [colorScheme, base] of [['light', 'rgb(237, 230, 248)'], ['dark', 'rgb(26, 19, 44)']] as const) {
+      await page.emulateMedia({ colorScheme })
+      await expect(page.locator('html')).toHaveCSS('background-color', base)
+    }
+    for (const [name, hash, title] of screens) {
+      await page.goto(hash)
+      await expect(heading(page)).toHaveText(title)
+      await look(page, info, name)
+    }
+  })
+}
+
+test('puna Početna u tri doba dana i Self care', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  for (const [hour, name] of [['08', 'jutro'], ['13', 'dan'], ['20', 'vecer']]) {
+    await page.clock.setSystemTime(new Date(`2027-01-14T${hour}:00:00+01:00`))
+    await page.reload()
+    await expect(page.getByText('1 od 8 gotovo, zaostalo: 2')).toBeVisible()
+    await expect(region(page, 'Koraci')).toContainText('6.400')
+    await expect(region(page, 'Lijekovi')).toContainText('uzeto u 08:10')
+    await look(page, info, `Pocetna-${name}`, { fullPage: true })
+  }
+  // Najdulji tekst u prozorčiću ostaje čitljiv i u jednom retku.
+  await page.getByLabel('Točno vrijeme buđenja').fill('10:05')
+  await page.getByLabel('Točno vrijeme buđenja').blur()
+  await expect(region(page, 'San')).toContainText('2 h 35 min više od cilja')
+  expect((await region(page, 'San').getByText('10 h 35 min').boundingBox())!.height).toBeLessThan(45)
+  await page.getByRole('link', { name: 'Self care' }).click()
+  await expect(heading(page)).toHaveText('Self care')
+  await expect(region(page, 'Koraci')).toContainText('6.400')
+  await expect(region(page, 'San')).toContainText('10 h 35 min')
+  await look(page, info, 'Self-care-popunjen', { fullPage: true })
+})
+
+test('dijalozi i poruke na Početnoj', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  await page.getByRole('button', { name: 'Dodaj u Posao' }).click()
+  await page.keyboard.type('Još jedna')
+  await page.getByLabel('Vrijeme nove obaveze (neobavezno)').fill('18:00')
+  await look(page, info, 'Dan-obaveze')
+  await page.keyboard.press('Escape')
+
+  for (const [button, name] of [
+    [/^Uredi: Poslati raspored smjena/, 'dijalog-obaveza'],
+    ['Nova kategorija', 'dijalog-kategorija'],
+    ['Dodaj trening', 'dijalog-trening'],
+    [/^Uredi događaj: Statistika/, 'dijalog-događaj'],
+    ['Odrađeno: Trčanje', 'dijalog-odrađeno'],
+  ] as const) {
+    await page.getByRole('button', { name: button }).click()
+    await expect(dialog(page)).toBeVisible()
+    await look(page, info, name, { dialog: true })
+    if (name === 'dijalog-događaj') {
+      await dialog(page).getByRole('button', { name: 'Obriši' }).click()
+      await look(page, info, 'dijalog-brisanje-događaja', { dialog: true })
+    }
+    await closeDialog(page)
+  }
+
+  await page.getByRole('button', { name: /^Uredi: Poslati raspored smjena/ }).click()
+  await dialog(page).getByRole('button', { name: 'Obriši' }).click()
+  await expect(dialog(page)).toBeHidden()
+  await expect(page.getByText('Obaveza je obrisana')).toBeVisible()
+  // Samo poruka: tekst koji ona prekriva ne može se mjeriti.
+  await look(page, info, 'Dan-obrisano', { only: ['Obaveza je obrisana', 'Poništi'] })
+})
+
+test('popunjen Kalendar i Faks', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  const today = page.getByRole('main').getByRole('link', { name: /^Četvrtak, 14. siječnja, danas/ })
+  await page.goto('#/mjesec/2027-01')
+  await expect(today).toBeVisible()
+  await look(page, info, 'Mjesec-popunjen')
+  // Cijeli mjesec stane na ekran, uz svaku stavku stoji ikona, a višak je izbrojen.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+  expect(await page.locator('.month-item').evaluateAll((all) => all.every((e) => e.querySelector('svg')))).toBe(true)
+  const { visible, more, clipped } = await today.evaluate((cell) => {
+    const items = [...cell.querySelectorAll<HTMLElement>('[data-item], [data-more]')].filter((e) => !e.hidden)
+    return {
+      visible: items.filter((e) => 'item' in e.dataset).length,
+      more: Number(cell.querySelector('[data-more]')!.textContent!.replace(/\D/g, '')),
+      clipped: items.some((e) => e.getBoundingClientRect().bottom > cell.getBoundingClientRect().bottom),
+    }
+  })
+  expect(visible).toBeGreaterThan(0)
+  expect(visible + more).toBe(7)
+  expect(clipped).toBe(false)
+
+  await page.goto('#/godina/2027')
+  await expect(today).toBeVisible()
+  await look(page, info, 'Godina-popunjena')
+  await page.goto('#/faks')
+  await expect(group(page, 'Zaostalo')).toBeVisible()
+  await look(page, info, 'Faks-popunjen')
+  await page.getByRole('button', { name: 'Prikaži sve (7)' }).click()
+  await expect(group(page, 'Gotovo').getByRole('listitem')).toHaveCount(7)
+})
+
+test('Postavke: lijekovi i kopija', ALL, async ({ page }, info) => {
+  // Bez dijeljenja, kao na laptopu.
+  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
+  await seed(page, FULL)
+  await page.goto('#/postavke')
+  const edit = page.getByRole('button', { name: 'Uredi lijek: Lijek A' })
+  await expect(edit).toBeVisible()
+  await look(page, info, 'Postavke-lijekovi')
+  await edit.click()
+  await dialog(page).getByRole('radio', { name: 'Odabrani dani' }).check()
+  await look(page, info, 'dijalog-lijek', { dialog: true })
+  await closeDialog(page)
+
+  const card = region(page, 'Sigurnosna kopija')
+  const started = page.waitForEvent('download')
+  await card.getByRole('button', { name: 'Spremi kopiju', exact: true }).click()
+  const file = await (await started).path()
+  await expect(card).toContainText('Kopija je spremljena.')
+  await card.getByLabel('Datoteka s kopijom').setInputFiles(file)
+  await dialog(page).getByRole('button', { name: 'Zamijeni podatke' }).click()
+  await expect(card.getByRole('button', { name: 'Vrati stanje prije uvoza' })).toBeVisible()
+  await card.scrollIntoViewIfNeeded()
+  await look(page, info, 'kopija')
+  await card.getByLabel('Datoteka s kopijom').setInputFiles(file)
+  await expect(dialog(page)).toContainText('pritom se briše')
+  await look(page, info, 'dijalog-uvoz', { dialog: true })
+})
+
+test('traka tjedna: ime iznad broja, danas i odabrani dan', ALL, async ({ page }) => {
+  await openDay(page, '#/dan/2027-01-12', 'Utorak, 12. siječnja')
+  const week = page.getByRole('group', { name: 'Dani u tjednu' })
+  const days = await week.getByRole('link').evaluateAll((links) => links.map((link) => {
+    const box = link.getBoundingClientRect()
+    const [name, number] = [...link.children].map((e) => e.getBoundingClientRect())
+    const off = (r: DOMRect) => Math.abs(r.x + r.width / 2 - box.x - box.width / 2)
+    return { stacked: name.bottom <= number.top, centered: off(name) < 1 && off(number) < 1, touch: Math.min(box.width, box.height) >= 44 }
+  }))
+  expect(days).toEqual(Array(7).fill({ stacked: true, centered: true, touch: true }))
+  expect((await week.boundingBox())!.height).toBeLessThanOrEqual(64)
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    const looks = await Promise.all(['Utorak', 'danas', 'Petak'].map((name) => week.getByRole('link', { name }).evaluate((e) => {
+      const { backgroundColor, boxShadow } = getComputedStyle(e)
+      return `${backgroundColor} ${boxShadow}`
+    })))
+    expect(new Set(looks).size, colorScheme).toBe(3)
+    expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5)), colorScheme).toEqual([])
+  }
+  // Dodir uz sam rub polja, izvan teksta.
+  await week.getByRole('link', { name: 'Petak' }).click({ position: { x: 4, y: 27 } })
+  await expect(dayTitle(page)).toHaveText('Petak, 15. siječnja')
+})
+
+test('otok voćnjaka: sredina, pun, godina i najmanji iPad', ALL, async ({ page }, info) => {
+  const card = page.getByRole('region', { name: /^Voćnjak/ })
+  const spots = page.getByRole('group', { name: 'Otok voćnjaka' }).locator('a')
+  const january = (count: number, goals: (i: number) => number) =>
+    goalDays(Object.fromEntries(Array.from({ length: count }, (_, i) => [`2027-01-${String(i + 1).padStart(2, '0')}`, goals(i)])))
+  await page.clock.setSystemTime(new Date('2027-01-31T10:00:00+01:00'))
+  await page.goto('#/self-care/2027-01-14')
+  await expect(card).toBeVisible()
+  await put(page, january(16, (i) => i % 4))
+  await expect(spots).toHaveCount(13)
+  await look(page, info, 'otok-sredina')
+  await put(page, january(31, () => 3))
+  await expect(card).toContainText('31 stablo')
+  await look(page, info, 'otok-pun')
+  // Svako od 31 stabla može se zasebno dodirnuti u sredini svoje površine.
+  expect(await spots.evaluateAll((all) => all.filter((a) => {
+    const box = a.querySelector('.island-touch')!.getBoundingClientRect()
+    return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('a') !== a
+  }).map((a) => a.getAttribute('aria-label')))).toEqual([])
+  await page.getByRole('button', { name: 'Godina' }).click()
+  await expect(card.locator('.island-month')).toHaveCount(12)
+  await look(page, info, 'otok-godina')
+  await page.setViewportSize({ width: 744, height: 1133 })
+  await page.getByRole('button', { name: 'Mjesec', exact: true }).click()
+  await expect(spots).toHaveCount(31)
+  await look(page, info, 'otok-mini')
+  // Najmanje slike: iPad mini u oba smjera, i u Safariju s trakom adrese.
+  for (const [width, height] of [[744, 1133], [1133, 744], [1133, 660]]) {
+    await page.setViewportSize({ width, height })
+    const touch = await spots.locator('.island-touch').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().width))
+    expect(Math.min(...touch), `${width}x${height}`).toBeGreaterThanOrEqual(44)
+  }
+})
+
+// Veličine zadaje sam test, pa je dovoljan jedan projekt po pregledniku.
+test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', { tag: '@oba' }, async ({ page }, info) => {
+  const sizes = [[820, 1180], [1180, 820], [744, 1133], [1133, 744]]
+  await page.goto('#/postavke')
+  await page.getByRole('textbox', { name: 'Ime za pozdrav' }).fill('Duže Probno Ime')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Ime je spremljeno')).toBeVisible()
+  await seed(page, { tasks: [{ category: 'Faks', title: 'Prva obaveza', date: '2027-01-14' }, { category: 'Posao', title: 'Druga obaveza', date: '2027-01-14' }] })
+  await expect(heading(page)).toHaveText('Dobar dan, Duže Probno Ime')
+  const links = page.getByRole('navigation').getByRole('link')
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+    await expect(links).toHaveCount(8)
+    for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 })
+    for (const title of ['Prva obaveza', 'Druga obaveza']) {
+      await expect(page.getByRole('button', { name: `Uredi: ${title}` })).toBeInViewport({ ratio: 1 })
+    }
+    expect(await layoutProblems(page), `${width}x${height}`).toEqual({ small: [], overflow: 0 })
+    await page.screenshot({ path: `test-results/snimke/${info.project.name}-${width}-Pocetna.png`, scale: 'css' })
+  }
+
+  await put(page, FULL)
+  for (const [name, hash, ready] of [
+    ['Početna', TODAY, 'main li'], ['Self care', '#/self-care/2027-01-14', '.island-touch'],
+    ['Mjesec', '#/mjesec/2027-08', '.month-item'], ['Godina', '#/godina/2027', '.year-day'], ['Faks', '#/faks', 'main li'],
+  ]) {
+    await page.goto(hash)
+    await expect(page.locator(ready).first()).toBeAttached()
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      expect(await layoutProblems(page), `${name} ${width}x${height}`).toEqual({ small: [], overflow: 0 })
+      if (width === 744 || height === 744) {
+        await page.screenshot({ path: `test-results/snimke/${info.project.name}-mini-${width}-${name}.png`, scale: 'css' })
+      }
+    }
+  }
+})

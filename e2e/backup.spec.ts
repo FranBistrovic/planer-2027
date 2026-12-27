@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, group, heading, layoutProblems, NOW, openDay, TODAY } from './helpers'
-import { nonPurplePixels, textContrasts } from './pixels'
+import { addTask, group, NOW, openDay, TODAY } from './helpers'
 
 const card = (page: Page) => page.getByRole('region', { name: 'Sigurnosna kopija' })
 const dialog = (page: Page) => page.getByRole('dialog')
@@ -83,7 +82,7 @@ const choose = (page: Page, json: string) =>
 
 test.beforeEach(async ({ page }) => { await page.clock.install({ time: NOW }) })
 
-test('cijeli krug: unos, izvoz, brisanje svega, uvoz i povratak', async ({ page }) => {
+test('cijeli krug: unos, izvoz, brisanje svega, uvoz i povratak', { tag: '@oba' }, async ({ page }) => {
   // Najdulji test; WebKit pod opterećenjem treba više od zadanih 30 s.
   test.setTimeout(90_000)
   await noShare(page)
@@ -172,7 +171,7 @@ test('cijeli krug: unos, izvoz, brisanje svega, uvoz i povratak', async ({ page 
   expect(await records(page)).toEqual(fresh)
 })
 
-test('neispravne datoteke ne mijenjaju podatke', async ({ page }) => {
+test('neispravne datoteke ne mijenjaju podatke', { tag: '@oba' }, async ({ page }) => {
   await noShare(page)
   await openDay(page, TODAY, TITLE)
   await addTask(page, 'Faks', 'Prva obaveza')
@@ -199,7 +198,7 @@ test('neispravne datoteke ne mijenjaju podatke', async ({ page }) => {
   await expect(dialog(page)).toBeVisible()
 })
 
-test('iPad: dijeljenje, odustajanje i ponovni dodir', async ({ page }) => {
+test('iPad: dijeljenje, odustajanje i ponovni dodir', { tag: '@oba' }, async ({ page }) => {
   await fakeShare(page, ['AbortError', 'NotAllowedError', 'ok'])
   await page.goto('#/postavke')
   await button(page, 'Spremi kopiju').click()
@@ -236,28 +235,3 @@ test('ime se može promijeniti i ukloniti', async ({ page }) => {
     await expect(field).toHaveValue(value)
   }
 })
-
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`izgled: ${colorScheme}`, async ({ page }, info) => {
-    await noShare(page)
-    await page.emulateMedia({ colorScheme })
-    await page.goto('#/postavke')
-    await expect(heading(page)).toHaveText('Postavke')
-    const { json } = await download(page)
-    for (let i = 0; i < 2; i++) {
-      await choose(page, json)
-      if (i) break
-      await dialog(page).getByRole('button', { name: 'Zamijeni podatke' }).click()
-      await expect(button(page, 'Vrati stanje prije uvoza')).toBeVisible()
-      await page.evaluate(() => document.fonts.ready)
-      await card(page).scrollIntoViewIfNeeded()
-      expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5))).toEqual([])
-      const path = `test-results/snimke/${info.project.name}-${colorScheme}-kopija.png`
-      expect(nonPurplePixels(await page.screenshot({ path, scale: 'css' }))).toEqual([])
-      expect(await layoutProblems(page)).toEqual({ small: [], overflow: 0 })
-    }
-    await expect(dialog(page)).toContainText('pritom se briše')
-    await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-dijalog-uvoz.png`, scale: 'css' })
-    expect(await layoutProblems(page)).toEqual({ small: [], overflow: 0 })
-  })
-}

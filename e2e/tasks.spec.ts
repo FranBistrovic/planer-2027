@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, dayTitle, group, heading, layoutProblems, NOW, openDay, TODAY } from './helpers'
-import { nonPurplePixels, textContrasts } from './pixels'
+import { addTask, dayTitle, group, heading, layoutProblems, NOW, openDay, put, TODAY } from './helpers'
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: NOW })
@@ -124,19 +123,7 @@ test('redoslijed po vremenu, a gotova nakon kratke stanke klizne na dno', async 
   await addTask(page, 'Faks', 'Bez vremena')
   await addTask(page, 'Faks', 'Popodne', '16:00')
   await addTask(page, 'Faks', 'Ujutro', '08:30')
-  await page.evaluate(() => new Promise<void>((resolve) => {
-    const open = indexedDB.open('planer-2027')
-    open.onsuccess = () => {
-      const tx = open.result.transaction(['categories', 'events'], 'readwrite')
-      const all = tx.objectStore('categories').getAll()
-      all.onsuccess = () => {
-        const categoryId = all.result.find((c) => c.name === 'Faks').id
-        tx.objectStore('events').put({ id: 'e', title: 'Događaj', date: '2027-01-14', startTime: '12:00', categoryId, excludedDates: [], updatedAt: 1 })
-      }
-      tx.oncomplete = () => { open.result.close(); resolve() }
-    }
-  }))
-  await page.reload()
+  await put(page, { events: [{ category: 'Faks', title: 'Događaj', date: '2027-01-14', startTime: '12:00' }] })
   await expect(group(page, 'Faks').getByRole('listitem')).toHaveText([/^Od jučer/, '08:30Ujutro', '12:00Događaj', '16:00Popodne', 'Bez vremena'])
   const x = await group(page, 'Faks').getByText(/^(08:30|12:00|16:00)$/).evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().x)))
   expect(new Set(x).size).toBe(1)
@@ -248,47 +235,3 @@ test('ponoć ne prekida započet unos', async ({ page }) => {
   await expect(dayTitle(page)).toHaveText('Petak, 15. siječnja')
   await expect(page.getByRole('button', { name: 'Uredi: Kasni unos, zaostalo' })).toBeVisible()
 })
-
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`popunjene obaveze i dijalozi: ${colorScheme}`, async ({ page }, info) => {
-    await page.emulateMedia({ colorScheme })
-    await openDay(page, '#/dan/2027-01-12', 'Utorak, 12. siječnja')
-    await addTask(page, 'Faks', 'Zaostala obaveza s dugim naslovom koji ide u dva reda')
-    await openDay(page, TODAY, 'Četvrtak, 14. siječnja')
-    await addTask(page, 'Faks', 'Gotova obaveza')
-    await page.getByRole('checkbox', { name: 'Gotovo: Gotova obaveza' }).click()
-    await addTask(page, 'Posao', 'Obična obaveza', '14:30')
-    await addTask(page, 'Posao', 'Bez vremena')
-    await page.reload()
-    await expect(page.getByText('1 od 4 gotovo, zaostalo: 1')).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-
-    const check = async (name: string) => {
-      expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5)), name).toEqual([])
-      const path = `test-results/snimke/${info.project.name}-${colorScheme}-${name}.png`
-      expect(nonPurplePixels(await page.screenshot({ path, scale: 'css' })), name).toEqual([])
-      expect(await layoutProblems(page), name).toEqual({ small: [], overflow: 0 })
-    }
-    await page.getByRole('button', { name: 'Dodaj u Posao' }).click()
-    await page.keyboard.type('Još jedna')
-    await page.getByLabel('Vrijeme nove obaveze (neobavezno)').fill('18:00')
-    await check('Dan-obaveze')
-    await page.getByRole('button', { name: 'Uredi: Obična obaveza' }).click()
-    await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-dijalog-obaveza.png`, scale: 'css' })
-    expect((await layoutProblems(page)).small).toEqual([])
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Nova kategorija' }).click()
-    await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-dijalog-kategorija.png`, scale: 'css' })
-    await page.keyboard.press('Escape')
-    await page.getByRole('button', { name: 'Uredi: Bez vremena' }).click()
-    await page.getByRole('dialog').getByRole('button', { name: 'Obriši' }).click()
-    await expect(page.getByText('Obaveza je obrisana')).toBeVisible()
-    await expect(page.getByRole('dialog')).toBeHidden()
-    await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-Dan-obrisano.png`, scale: 'css' })
-    // Samo poruka: tekst koji ona prekriva ne može se mjeriti.
-    const message = (await textContrasts(page)).filter((t) => ['Obaveza je obrisana', 'Poništi'].includes(t.text))
-    expect(message.length).toBeGreaterThanOrEqual(2)
-    expect(message.filter((t) => !(t.worst >= 4.5))).toEqual([])
-    expect(await layoutProblems(page)).toEqual({ small: [], overflow: 0 })
-  })
-}

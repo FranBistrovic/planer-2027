@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, dayTitle, layoutProblems, NOW, openDay } from './helpers'
-import { nonPurplePixels, textContrasts } from './pixels'
+import { addTask, dayTitle, layoutProblems, NOW, openDay, read } from './helpers'
+import { textContrasts } from './pixels'
 
 const sleep = (page: Page) => page.getByRole('region', { name: 'San', exact: true })
 const moon = (page: Page) => page.getByRole('slider', { name: 'Odlazak na spavanje' })
@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await openDay(page, '', 'Četvrtak, 14. siječnja')
 })
 
-test('san: povlačenje mišem i tipkovnica, sprema se tek nakon pomaka', async ({ page }) => {
+test('san: povlačenje mišem i tipkovnica, sprema se tek nakon pomaka', { tag: '@sve' }, async ({ page }) => {
   await expect(sleep(page)).toContainText('Još nije upisano')
   await expect(moon(page)).toHaveAttribute('aria-valuetext', 'nije upisano')
   await moon(page).click() // dodir bez pomaka
@@ -50,7 +50,7 @@ test('san: povlačenje mišem i tipkovnica, sprema se tek nakon pomaka', async (
   await expect(sun(page)).toHaveAttribute('aria-valuetext', '08:00')
 })
 
-test('san: povlačenje dodirom', async ({ page, browserName }, info) => {
+test('san: povlačenje dodirom', { tag: '@sve' }, async ({ page, browserName }, info) => {
   test.skip(browserName !== 'chromium' || info.project.name.includes('laptop'), 'pravi dodir šalje samo Chromium')
   const from = await center(page, 'sun')
   const client = await page.context().newCDPSession(page)
@@ -63,7 +63,7 @@ test('san: povlačenje dodirom', async ({ page, browserName }, info) => {
   expect(await page.evaluate(() => scrollY)).toBe(0)
 })
 
-test('san: točan upis, vrijeme izvan luka, jednaka vremena i brisanje', async ({ page }) => {
+test('san: točan upis, vrijeme izvan luka, jednaka vremena i brisanje', { tag: '@sve' }, async ({ page }) => {
   const bed = page.getByLabel('Točno vrijeme odlaska na spavanje')
   const wake = page.getByLabel('Točno vrijeme buđenja')
   await bed.fill('23:32')
@@ -90,21 +90,14 @@ test('san: točan upis, vrijeme izvan luka, jednaka vremena i brisanje', async (
   await expect(sleep(page)).toContainText('15 h 38 min')
 })
 
-test('san: početni položaji nisu podaci, brisanje se može poništiti', async ({ page }) => {
-  const stored = () => page.evaluate(() => new Promise<unknown[]>((resolve) => {
-    const open = indexedDB.open('planer-2027')
-    open.onsuccess = () => {
-      const all = open.result.transaction('sleep').objectStore('sleep').getAll()
-      all.onsuccess = () => { open.result.close(); resolve(all.result) }
-    }
-  }))
+test('san: početni položaji nisu podaci, brisanje se može poništiti', { tag: '@sve' }, async ({ page }) => {
   const remove = sleep(page).getByRole('button', { name: 'Obriši unos' })
   const undo = sleep(page).getByRole('button', { name: 'Poništi brisanje' })
   await expect(sleep(page)).toContainText('23:00 i 07:00 samo su početni položaji.')
   await expect(sleep(page).getByText('Upiši', { exact: true })).toHaveCount(2)
   await expect(remove).toHaveCount(0)
   await expect(undo).toHaveCount(0)
-  expect(await stored()).toEqual([])
+  expect(await read(page, 'sleep')).toEqual([])
 
   await page.getByLabel('Točno vrijeme odlaska na spavanje').fill('23:40')
   await page.getByLabel('Točno vrijeme odlaska na spavanje').blur()
@@ -116,19 +109,19 @@ test('san: početni položaji nisu podaci, brisanje se može poništiti', async 
   await page.screenshot({ path: `test-results/snimke/${test.info().project.name}-san-obrisan.png`, scale: 'css' })
   expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5))).toEqual([])
   expect(await layoutProblems(page)).toEqual({ small: [], overflow: 0 })
-  await expect.poll(stored).toEqual([])
+  await expect.poll(() => read(page, 'sleep')).toEqual([])
 
   await undo.click()
   await expect(sleep(page)).toContainText('7 h 20 min')
   await expect(remove).toBeVisible()
-  await expect.poll(stored).toMatchObject([{ date: '2027-01-14', bedTime: '23:40', wakeTime: '07:00' }])
+  await expect.poll(() => read(page, 'sleep')).toMatchObject([{ date: '2027-01-14', bedTime: '23:40', wakeTime: '07:00' }])
   await page.reload()
   await expect(sleep(page)).toContainText('7 h 20 min')
 
   // Obrisano ostaje obrisano, a novi unos nema što poništiti.
   await remove.click()
   await expect(undo).toBeVisible()
-  await expect.poll(stored).toEqual([])
+  await expect.poll(() => read(page, 'sleep')).toEqual([])
   await page.reload()
   await expect(sleep(page)).toContainText('Još nije upisano')
   await expect(undo).toHaveCount(0)
@@ -228,36 +221,3 @@ test('sve se može upisati za prošli dan, a drugi dani ostaju prazni', async ({
   await expect(note(page)).toHaveValue('Kraj godine')
   await expect(page.getByRole('button', { name: 'Uredi: Stara' })).toBeVisible()
 })
-
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`popunjen dan: ${colorScheme}`, async ({ page }, info) => {
-    await page.emulateMedia({ colorScheme })
-    await addTask(page, 'Faks', 'Prva obaveza')
-    await addTask(page, 'Posao', 'Druga obaveza')
-    await page.getByLabel('Točno vrijeme odlaska na spavanje').fill('23:30')
-    await sleepSaved(page)
-    for (const ml of [500, 500, 300]) await water(page).getByRole('button', { name: `Dodaj ${ml} ml` }).click()
-    await page.getByRole('button', { name: 'Dodaj trening' }).click()
-    await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-dijalog-trening.png`, scale: 'css' })
-    expect((await layoutProblems(page)).small).toEqual([])
-    await page.getByRole('dialog').getByRole('button', { name: 'Spremi' }).click()
-    await expect(page.getByRole('dialog')).toBeHidden()
-    await note(page).fill('Kratka bilješka o danu, dovoljno duga da prijeđe u drugi red.')
-    await expect(water(page)).toContainText('1.300 / 2.000 ml')
-    await page.reload()
-    await expect(note(page)).toHaveValue(/Kratka/)
-    await page.evaluate(() => document.fonts.ready)
-    expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5))).toEqual([])
-    const path = `test-results/snimke/${info.project.name}-${colorScheme}-Dan-popunjen.png`
-    expect(nonPurplePixels(await page.screenshot({ path, scale: 'css' }))).toEqual([])
-    expect(await layoutProblems(page)).toEqual({ small: [], overflow: 0 })
-
-    // Najdulji tekst u prozorčiću ostaje čitljiv i u jednom retku.
-    await page.getByLabel('Točno vrijeme buđenja').fill('10:05')
-    await page.getByLabel('Točno vrijeme buđenja').blur()
-    await sleepSaved(page)
-    await expect(sleep(page)).toContainText('2 h 35 min više od cilja')
-    expect((await sleep(page).getByText('10 h 35 min').boundingBox())!.height).toBeLessThan(45)
-    expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5))).toEqual([])
-  })
-}

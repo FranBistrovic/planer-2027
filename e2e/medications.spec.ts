@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, dayTitle, layoutProblems, NOW, openDay, TODAY } from './helpers'
-import { nonPurplePixels, textContrasts } from './pixels'
+import { dayTitle, NOW, openDay, TODAY } from './helpers'
 
 const card = (page: Page) => page.getByRole('region', { name: 'Lijekovi' })
 const dialog = (page: Page) => page.getByRole('dialog')
@@ -176,42 +175,3 @@ test('Postavke: provjera unosa, promjena od danas, pauza i arhiva', async ({ pag
   await page.getByRole('button', { name: 'Vrati: Lijek A' }).click()
   await expect(row).toBeVisible()
 })
-
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`izgled: ${colorScheme}`, async ({ page }, info) => {
-    await page.emulateMedia({ colorScheme })
-    await addTask(page, 'Faks', 'Prva obaveza')
-    await addTask(page, 'Posao', 'Druga obaveza')
-    await addMedication(page, { name: 'Lijek A', amount: '1 tableta', note: 'uz doručak', parts: ['Ujutro', 'Navečer'], times: { Ujutro: '08:00' } })
-    await addMedication(page, { name: 'Lijek s nešto duljim nazivom', parts: ['Ujutro', 'Popodne'] })
-    await addMedication(page, { name: 'Lijek C', amount: '10 ml' })
-    const check = async (name: string) => {
-      await page.evaluate(() => document.fonts.ready)
-      expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5)), name).toEqual([])
-      const path = `test-results/snimke/${info.project.name}-${colorScheme}-${name}.png`
-      expect(nonPurplePixels(await page.screenshot({ path, scale: 'css' })), name).toEqual([])
-      expect(await layoutProblems(page), name).toEqual({ small: [], overflow: 0 })
-    }
-    await check('Postavke-lijekovi')
-    await page.getByRole('button', { name: 'Uredi lijek: Lijek A' }).click()
-    await dialog(page).getByRole('radio', { name: 'Odabrani dani' }).check()
-    await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-dijalog-lijek.png`, scale: 'css' })
-    expect(await layoutProblems(page)).toEqual({ small: [], overflow: 0 })
-    await page.keyboard.press('Escape')
-
-    await showToday(page)
-    await card(page).getByRole('checkbox', { name: 'Uzeto: Lijek A, ujutro' }).click()
-    await card(page).getByRole('button', { name: 'Zabilježi uzimanje: Lijek C' }).click()
-    await expect(card(page)).toContainText(/Zadnji put danas/)
-    await expect(card(page)).toContainText(/uzeto u/)
-    await check('Dan-lijekovi')
-    await card(page).scrollIntoViewIfNeeded()
-    await page.screenshot({ path: `test-results/snimke/${info.project.name}-${colorScheme}-Dan-lijekovi-dolje.png`, scale: 'css' })
-    // Kartica nema zamućenja, pa granica od četiri sloja ostaje.
-    const blurred = await page.evaluate(() => [...document.querySelectorAll('*')].filter((e) => {
-      const s = getComputedStyle(e)
-      return (s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter') || 'none') !== 'none'
-    }).length)
-    expect(blurred).toBeLessThanOrEqual(4)
-  })
-}

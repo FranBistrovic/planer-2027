@@ -24,7 +24,7 @@ const dump = () => new Promise<Record<string, unknown[]>>((resolve, reject) => {
   }
 })
 
-test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
+test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({ page }) => {
   test.skip(!previous, 'PREVIOUS_DIST nije zadan')
   app = await serveApp(previous!)
   await page.goto(`${app.url}#/dan/2027-01-14`)
@@ -98,7 +98,7 @@ test('ažuriranje s objavljene verzije čuva podatke', async ({ page }) => {
   expect({ ...after, ...unchanged }).toEqual(migrated)
 })
 
-test('Provjeri ažuriranje: najnovija, bez interneta, nova verzija', async ({ page, context }) => {
+test('Provjeri ažuriranje: najnovija, bez interneta, nova verzija', { tag: '@oba' }, async ({ page, context }) => {
   app = await serveApp('dist')
   await page.goto(app.url)
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}))
@@ -125,7 +125,7 @@ test('Provjeri ažuriranje: najnovija, bez interneta, nova verzija', async ({ pa
   await expect(card).toContainText('Imaš najnoviju verziju.')
 })
 
-test('Provjeri ažuriranje: nedostupan poslužitelj ne izgleda kao najnovija verzija', async ({ page }) => {
+test('Provjeri ažuriranje: nedostupan poslužitelj ne izgleda kao najnovija verzija', { tag: '@oba' }, async ({ page }) => {
   app = await serveApp('dist')
   await page.goto(`${app.url}#/postavke`)
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}))

@@ -7,8 +7,23 @@ const sizes = [
 ]
 
 const projects: Project[] = (['webkit', 'chromium'] as const).flatMap((browserName) =>
-  sizes.map(({ name, ...use }) => ({ name: `${browserName}-${name}`, use: { browserName, ...use } })),
+  sizes.map(({ name, ...use }) => ({
+    name: `${browserName}-${name}`,
+    // Windows inače rubove slova crta u boji, pa bi pali testovi palete.
+    use: { browserName, ...use, ...(browserName === 'chromium' && { launchOptions: { args: ['--disable-lcd-text'] } }) },
+    ...scope(browserName, name),
+  })),
 )
+
+/**
+ * Ponašanje se provjerava jednom, u WebKitu na uspravnom iPadu. Oznake šire test:
+ * `@oba` na oba preglednika (podaci i rad bez mreže), a `@sve` i na sve veličine
+ * (izgled, dodir i san).
+ */
+function scope(browserName: 'webkit' | 'chromium', size: string): Pick<Project, 'grep'> {
+  if (size !== 'ipad-portrait') return { grep: /@sve/ }
+  return browserName === 'webkit' ? {} : { grep: /@sve|@oba/ }
+}
 
 // Drugi port omogućuje da WebKit i Chromium rade kao dva istodobna pokretanja.
 const port = Number(process.env.E2E_PORT ?? 4173)

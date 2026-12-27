@@ -31,3 +31,61 @@ export const layoutProblems = (page: Page) =>
       .map(([t, r]) => `${t} ${r.width}x${r.height}`),
     overflow: Math.max(0, document.documentElement.scrollWidth - innerWidth),
   }))
+
+type Row = Record<string, unknown>
+/** Zapisi po tablicama. `category` je naziv početne kategorije, a ID i vremena dodaju se sami. */
+export type Data = Record<string, Row[]>
+
+/** Upisuje zapise izravno u otvorenu bazu, pa osvježi stranicu. */
+export async function put(page: Page, data: Data) {
+  await page.evaluate((data) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('planer-2027')
+    open.onsuccess = () => {
+      const tx = open.result.transaction([...new Set(['categories', ...Object.keys(data)])], 'readwrite')
+      const all = tx.objectStore('categories').getAll()
+      all.onsuccess = () => {
+        for (const [table, rows] of Object.entries(data)) {
+          const store = tx.objectStore(table)
+          rows.forEach(({ category, ...row }, i) => store.put({
+            ...(store.keyPath === 'id' && { id: `${table}${i}`, createdAt: i }),
+            ...(category !== undefined && { categoryId: all.result.find((c) => c.name === category).id }),
+            ...(table === 'events' && { excludedDates: [] }),
+            updatedAt: 1,
+            ...row,
+          }))
+        }
+      }
+      tx.oncomplete = () => { open.result.close(); resolve() }
+      tx.onerror = () => reject(tx.error)
+    }
+  }), data)
+  await page.reload()
+}
+
+/** Otvara današnji dan nove baze i puni je zadanim zapisima. */
+export async function seed(page: Page, data: Data) {
+  await openDay(page, TODAY, 'Četvrtak, 14. siječnja')
+  // Baza postoji tek kad se dan učita.
+  await expect(page.getByRole('heading', { name: 'Obaveze' })).toBeVisible()
+  await put(page, data)
+  await expect(page.getByRole('heading', { name: 'Obaveze' })).toBeVisible()
+}
+
+/** Svi zapisi tablice. */
+export const read = (page: Page, table: string) => page.evaluate((table) => new Promise<Record<string, unknown>[]>((resolve) => {
+  const open = indexedDB.open('planer-2027')
+  open.onsuccess = () => {
+    const all = open.result.transaction(table).objectStore(table).getAll()
+    all.onsuccess = () => { open.result.close(); resolve(all.result) }
+  }
+}), table)
+
+/** Dani s 0 do 3 ispunjena cilja: tekućina, pa koraci, pa san. */
+export function goalDays(days: Record<string, number>): Data {
+  const reached = (goal: number) => Object.keys(days).filter((date) => days[date] >= goal)
+  return {
+    drinks: reached(1).map((date) => ({ id: date, date, ml: 2000 })),
+    steps: reached(2).map((date) => ({ date, count: 10_000 })),
+    sleep: reached(3).map((date) => ({ date, bedTime: '23:00', wakeTime: '07:00' })),
+  }
+}

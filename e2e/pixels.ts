@@ -14,15 +14,16 @@ const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a
 /** Traženi kontrast običnog teksta. */
 const ENOUGH = 4.5
 
-/** Najmanji kontrast svakog teksta prema stvarno iscrtanoj pozadini ispod njega. */
-export async function textContrasts(page: Page) {
-  const texts = await page.evaluate(() => {
+/** Najmanji kontrast svakog teksta, ili samo zadanih, prema stvarno iscrtanoj pozadini ispod njega. */
+export async function textContrasts(page: Page, only?: string[]) {
+  const texts = await page.evaluate((only) => {
     const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     const found: { text: string; rgb: [number, number, number]; x: number; y: number; w: number; h: number }[] = []
     while (walker.nextNode()) {
       const node = walker.currentNode
       const element = node.parentElement!
+      if (only && !only.includes(node.textContent!.trim())) continue
       if (!node.textContent!.trim() || element.closest('script, style') || !element.checkVisibility()) continue
       const range = document.createRange()
       range.selectNodeContents(node)
@@ -43,7 +44,7 @@ export async function textContrasts(page: Page) {
       }
     }
     return found
-  })
+  }, only)
   const inColor = async (color: string) => {
     const style = await page.addStyleTag({ content: `* { color: ${color} !important; transition: none !important }` })
     const png = PNG.sync.read(await page.screenshot({ scale: 'css' }))

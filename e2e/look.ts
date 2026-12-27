@@ -1,0 +1,104 @@
+import { expect, type Page, type TestInfo } from '@playwright/test'
+import { layoutProblems, type Data } from './helpers'
+import { nonPurplePixels, orchardBoxes, textContrasts } from './pixels'
+
+export const SCREENS = [
+  ['Početna', '#/dan/2027-01-14', 'Dobar dan'],
+  ['Kalendar', '#/mjesec/2027-01', 'Siječanj 2027.'],
+  ['Faks', '#/faks', 'Faks'],
+  ['Self care', '#/self-care/2027-01-14', 'Self care'],
+  ['Knjižnica', '#/knjiznica', 'Knjižnica'],
+  ['Želje', '#/zelje', 'Želje'],
+  ['Novac', '#/novac', 'Novac'],
+  ['Postavke', '#/postavke', 'Postavke'],
+] as const
+/** Ekrani koji u traci pripadaju Kalendaru. */
+export const INSIDE_CALENDAR = [
+  ['Tjedan', '#/tjedan/2027-01-11', '11. – 17. siječnja'],
+  ['Godina', '#/godina/2027', '2027.'],
+] as const
+
+interface Options {
+  /** Dijalog prekriva ostatak ekrana, pa se ispod njega ne mjeri kontrast. */
+  dialog?: boolean
+  fullPage?: boolean
+  /** Mjeri se samo kontrast ovih tekstova. */
+  only?: string[]
+}
+
+/**
+ * Snimka i sve provjere izgleda jednog ekrana, u objema temama i bez ponovnog
+ * otvaranja: kontrast, ljubičasta paleta, dodirne površine, prelijevanje i zamućenja.
+ */
+export async function look(page: Page, info: TestInfo, name: string, { dialog, fullPage, only }: Options = {}) {
+  await page.evaluate(() => document.fonts.ready)
+  for (const colorScheme of ['light', 'dark'] as const) {
+    const where = `${name}, ${colorScheme}`
+    await page.emulateMedia({ colorScheme })
+    // Prijelaz boja između tema mora završiti prije mjerenja.
+    await page.evaluate(() => document.getAnimations().forEach((a) => { if (a instanceof CSSTransition) a.finish() }))
+    if (!dialog) {
+      const texts = await textContrasts(page, only)
+      expect(texts.length, where).toBeGreaterThanOrEqual(only?.length ?? 8)
+      expect(texts.filter((t) => !(t.worst >= 4.5)), where).toEqual([])
+    }
+    const path = `test-results/snimke/${info.project.name}-${colorScheme}-${name}.png`
+    const shot = await page.screenshot({ path, scale: 'css', fullPage })
+    expect(nonPurplePixels(shot, await orchardBoxes(page)), where).toEqual([])
+    expect(await layoutProblems(page), where).toEqual({ small: [], overflow: 0 })
+    const blurred = await page.evaluate(() => [...document.querySelectorAll('*')].filter((e) => {
+      const s = getComputedStyle(e)
+      return (s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter') || 'none') !== 'none'
+    }).length)
+    expect(blurred, where).toBeGreaterThan(0)
+    expect(blurred, where).toBeLessThanOrEqual(4)
+  }
+}
+
+const TODAY = '2027-01-14'
+
+/** Pun planer: nešto na svakom ekranu, i dan s više stavki nego što stane u Mjesec. */
+export const FULL: Data = {
+  events: [
+    { category: 'Faks', title: 'Statistika, predavanje', date: '2027-01-07', startTime: '09:00', endTime: '10:30', recurrence: { freq: 'weekly' }, note: 'Dvorana 5' },
+    { category: 'Faks', title: 'Zimski ispitni rok', date: '2027-02-01', endDate: '2027-02-12' },
+    { category: 'Trening', title: 'Pilates', date: '2027-01-05', startTime: '18:30', endTime: '19:30', recurrence: { freq: 'weekly' } },
+    { category: 'Trening', title: 'Trčanje', date: '2027-01-14', startTime: '18:30' },
+    { category: 'Zabava', title: 'Vikend na snijegu', date: '2027-01-22', endDate: '2027-01-24' },
+    { category: 'Bookclub', title: 'Sastanak kluba', date: '2027-01-31', startTime: '19:00', recurrence: { freq: 'monthly' } },
+    { category: 'Rođendan', title: 'Rođendan', date: '2027-01-20', recurrence: { freq: 'yearly' } },
+    { category: 'Liječnik', title: 'Zubar', date: '2027-01-20', startTime: '11:15' },
+    { category: 'Posao', title: 'Smjena u knjižari', date: '2027-01-09', recurrence: { freq: 'weekly' } },
+  ],
+  tasks: [
+    { category: 'Faks', title: 'Ispisati skripte za kolokvij', date: '2027-01-12' },
+    { category: 'Faks', title: 'Predati seminar iz statistike', date: '2027-01-14', time: '12:00' },
+    { category: 'Faks', title: 'Prijaviti ispitni rok', date: '2027-01-14', doneDate: '2027-01-14' },
+    { category: 'Faks', title: 'Pronaći članke za završni rad' },
+    { category: 'Posao', title: 'Zaostala obaveza s dugim naslovom koji ide u dva reda', date: '2027-01-12' },
+    { category: 'Posao', title: 'Poslati raspored smjena', date: '2027-01-14' },
+    { category: 'Bookclub', title: 'Pročitati do 120. stranice', date: '2027-01-14' },
+    { category: 'Zabava', title: 'Rezervirati stol za petak', date: '2027-01-14', time: '17:00' },
+    ...[1, 2, 3, 4, 5].map((n) => ({ category: 'Faks', title: `Riješena vježba ${n}`, date: `2027-01-0${n}`, doneDate: `2027-01-0${n}` })),
+  ],
+  sleep: [{ date: TODAY, bedTime: '23:30', wakeTime: '07:00' }],
+  drinks: [500, 500, 300].map((ml) => ({ date: TODAY, ml })),
+  workouts: [{ date: TODAY, type: 'Pilates', durationMin: 45, intensity: 2 }],
+  dayNotes: [{ date: TODAY, text: 'Kratka bilješka o danu, dovoljno duga da prijeđe u drugi red.' }],
+  steps: [{ date: TODAY, count: 6400 }],
+  moods: [{ date: TODAY, score: 4, text: 'Lijepa šetnja nakon predavanja.' }],
+  medications: [
+    { id: 'a', name: 'Lijek A', note: 'uz doručak' },
+    { id: 'b', name: 'Lijek s nešto duljim nazivom' },
+    { id: 'c', name: 'Lijek C' },
+  ],
+  medicationPlans: [
+    { medicationId: 'a', kind: 'scheduled', amount: '1 tableta', slots: [{ part: 'morning', time: '08:00' }, { part: 'evening' }] },
+    { medicationId: 'b', kind: 'scheduled', slots: [{ part: 'morning' }, { part: 'afternoon' }] },
+    { medicationId: 'c', kind: 'asNeeded', amount: '10 ml', slots: [] },
+  ].map((plan) => ({ from: '2027-01-10', start: '2027-01-10', state: 'active', ...plan })),
+  medicationIntakes: [
+    { medicationId: 'a', date: TODAY, part: 'morning', time: '08:10', amount: '1 tableta' },
+    { medicationId: 'c', date: TODAY, time: '09:30', amount: '10 ml' },
+  ],
+}

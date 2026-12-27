@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('nakon prvog otvaranja radi bez mreže', async ({ page, context }) => {
+test('nakon prvog otvaranja radi bez mreže', { tag: '@oba' }, async ({ page, context }) => {
   await page.goto('')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}))
   await context.setOffline(true)
