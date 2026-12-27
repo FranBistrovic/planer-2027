@@ -1,3 +1,5 @@
+import type { DateStr } from '../domain/dates'
+import { sumUntil } from '../domain/ledger'
 import { MAX_CENTS } from '../domain/money'
 import { db } from './db'
 import { useLive } from './live'
@@ -10,12 +12,19 @@ const inOne = <T>(work: () => Promise<T>): Promise<T> => db.transaction('rw', [d
 
 const listOf = async (kind: MoneyKind) => (await db.moneyCategories.toArray()).filter((c) => c.kind === kind).sort((a, b) => a.order - b.order)
 
-/** Unosi mjeseca "YYYY-MM", sve kategorije i podatak postoji li ijedan unos. */
-export const useMoney = (month: string) => useLive(`novac-${month}`, () => db.transaction('r', [db.moneyEntries, db.moneyCategories], async () => ({
+/** Današnje stanje računa u centima, ili `undefined` ako nije upisano. Poziva se unutar transakcije. */
+async function accountBalance(today: DateStr): Promise<number | undefined> {
+  const base = (await db.settings.get('settings'))?.accountBaseCents
+  return base === undefined ? undefined : base + sumUntil(await db.moneyEntries.toArray(), today)
+}
+
+/** Unosi mjeseca "YYYY-MM", sve kategorije, podatak postoji li ijedan unos i današnje stanje računa. */
+export const useMoney = (month: string, today: DateStr) => useLive(`novac-${month}-${today}`, () => db.transaction('r', [db.moneyEntries, db.moneyCategories, db.settings], async () => ({
   month,
   entries: await db.moneyEntries.where('date').startsWith(`${month}-`).toArray(),
   categories: (await db.moneyCategories.toArray()).sort((a, b) => a.order - b.order),
   empty: !(await db.moneyEntries.limit(1).count()),
+  account: await accountBalance(today),
 })))
 
 /**
@@ -85,3 +94,22 @@ export function deleteMoneyCategory(id: string, replacementId?: string): Promise
     })
   })
 }
+
+/** Mijenja polaznu vrijednost računa. "Poništi" vraća prijašnju, a unosi upisani u međuvremenu i dalje vrijede. */
+const setBase = (baseOf: () => Promise<number | undefined>) => db.transaction('rw', [db.settings, db.moneyEntries], async (): Promise<Undo> => {
+  const write = async (accountBaseCents: number | undefined) => { await db.settings.update('settings', { accountBaseCents, updatedAt: Date.now() }) }
+  const old = (await db.settings.get('settings'))?.accountBaseCents
+  await write(await baseOf())
+  return () => write(old)
+})
+
+/**
+ * Upisani iznos postaje današnje stanje. Sprema se razlika prema unosima do danas,
+ * pa ga svaka kasnija promjena unosa sama pomiče, a prihod ni trošak ne nastaju.
+ */
+export async function saveAccount(cents: number, today: DateStr): Promise<Undo> {
+  if (!Number.isInteger(cents) || Math.abs(cents) > MAX_CENTS) throw new Error('Stanje mora biti cijeli broj centi')
+  return setBase(async () => cents - sumUntil(await db.moneyEntries.toArray(), today))
+}
+
+export const removeAccount = (): Promise<Undo> => setBase(async () => undefined)

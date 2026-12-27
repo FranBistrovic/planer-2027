@@ -44,6 +44,25 @@ test('pozdrav danas, a drugi dan ima datum kao naslov', async ({ page }) => {
   await expect(heading(page)).toHaveText('Ponedjeljak, 11. siječnja')
   await expect(page.getByText(/Dobro jutro|Dobar dan|Dobra večer/)).toHaveCount(0)
   expect((await page.locator('main header').boundingBox())!.height).toBeLessThan(tall)
+  await expect(page.locator('.hero-orb')).toHaveCount(0)
+})
+
+test('sunce se pomiče svake minute, a pola sata nakon zalaska je večer', async ({ page }) => {
+  await openDay(page, '', TITLE)
+  const orb = page.locator('.hero-orb')
+  await expect(orb).toHaveAttribute('data-body', 'sun')
+  const left = () => orb.evaluate((e) => parseFloat((e as unknown as HTMLElement).style.left))
+  const before = await left()
+  await page.clock.runFor(90_000)
+  expect(await left()).toBeGreaterThan(before)
+  // Zalazak je oko 16:36.
+  for (const [time, body, title] of [['16:30', 'sun', 'Dobar dan'], ['17:00', 'moon', 'Dobar dan'], ['17:10', 'moon', 'Dobra večer']]) {
+    await page.clock.setSystemTime(new Date(`2027-01-14T${time}:00+01:00`))
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(orb).toHaveAttribute('data-body', body)
+    await expect(heading(page)).toHaveText(title)
+  }
+  await expect(page.locator('.hero-sky')).toHaveAttribute('aria-hidden', 'true')
 })
 
 test('unos na Početnoj vidi se u Self careu i obrnuto, bez drugog zapisa', async ({ page }) => {

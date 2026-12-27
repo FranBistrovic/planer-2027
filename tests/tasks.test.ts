@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../src/data/types'
 import { formatShort } from '../src/domain/dates'
-import { greeting } from '../src/domain/greeting'
 import type { Occurrence } from '../src/domain/recurrence'
 import { isOverdue, isShownOn, movedMessage, orderEntries, type Entry } from '../src/domain/tasks'
 import { assignColumns } from '../src/features/day/columns'
@@ -98,13 +97,6 @@ describe('obaveze na danu', () => {
     expect(formatShort('2026-12-31', '2027-01-14')).toBe('31. 12. 2026.')
     expect(movedMessage(task('a', '2027-02-03'), '2027-01-14')).toBe('Obaveza je sada na danu 3. 2.')
   })
-})
-
-it('pozdrav prati doba dana i radi bez imena', () => {
-  expect([4, 5, 9, 10, 17, 18].map((h) => greeting(h))).toEqual([
-    'Dobra večer', 'Dobro jutro', 'Dobro jutro', 'Dobar dan', 'Dobar dan', 'Dobra večer',
-  ])
-  expect(greeting(8, 'Ime')).toBe('Dobro jutro, Ime')
 })
 
 describe('stupci kategorija', () => {

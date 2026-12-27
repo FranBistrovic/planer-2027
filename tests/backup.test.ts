@@ -7,7 +7,7 @@ import { addCategory, listCategories } from '../src/data/categories'
 import { db } from '../src/data/db'
 import { addDrink } from '../src/data/drinks'
 import { markDose, recordAsNeeded, saveMedication, setMedicationState } from '../src/data/medications'
-import { addMoneyCategory, saveEntry } from '../src/data/money'
+import { addMoneyCategory, saveAccount, saveEntry } from '../src/data/money'
 import { setMood, setMoodText } from '../src/data/moods'
 import { saveSteps } from '../src/data/steps'
 import { pendingNote, saveNote } from '../src/data/notes'
@@ -81,6 +81,7 @@ async function fillAll() {
     const category = (await db.moneyCategories.toArray()).filter((c) => c.kind === kind).at(-1)!
     await saveEntry(undefined, { kind, amountCents: 123_456, date: DAY, categoryId: category.id, note: kind === 'income' ? 'prvi "redak"' : undefined })
   }
+  await saveAccount(-4210, DAY)
   const scheduled = await saveMedication({
     name: 'Lijek A', note: 'uz doručak', kind: 'scheduled', amount: '1 tableta',
     slots: [{ part: 'morning', time: '08:00' }, { part: 'evening' }], days: [0, 3], start: '2026-12-01', end: '2027-12-31',
@@ -219,6 +220,7 @@ describe('neispravna datoteka', () => {
     ['kategorija novca bez naziva', (r) => { delete r.data.moneyCategories[0].name }],
     ['dvostruki ključ', (r) => { r.data.drinks.push(r.data.drinks[0]) }],
     ['dvostruki složeni ključ', (r) => { r.data.medicationPlans.push(r.data.medicationPlans[0]) }],
+    ['necijelo stanje računa', (r) => { r.data.settings[0].accountBaseCents = 0.5 }],
     ['bez postavki', (r) => { r.data.settings = [] }],
   ])('%s', (_, change) => {
     expect(parseBackup(changed(change))).toEqual({ ok: false, reason: 'invalid' })

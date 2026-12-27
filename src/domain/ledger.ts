@@ -1,4 +1,5 @@
 import type { MoneyEntry, MoneyKind } from '../data/types'
+import type { DateStr } from './dates'
 
 export interface MonthTotals {
   income: number
@@ -19,6 +20,13 @@ export function sumMonth(entries: MoneyEntry[]): MonthTotals {
   }
   const spending = [...byCategory].map(([categoryId, cents]) => ({ categoryId, cents })).sort((a, b) => b.cents - a.cents)
   return { ...totals, left: totals.income - totals.expense, spending }
+}
+
+/** Prihodi manje troškovi do uključivo `today`, u centima. Budući unosi čekaju svoj dan. */
+export function sumUntil(entries: MoneyEntry[], today: DateStr): number {
+  // Pogrešno upisana godina s pet znamenaka duži je tekst i uvijek je u budućnosti.
+  const reached = entries.filter(({ date }) => date.length === today.length && date <= today)
+  return reached.reduce((sum, { kind, amountCents }) => sum + (kind === 'income' ? amountCents : -amountCents), 0)
 }
 
 /** Unosi po danima: najnoviji dan prvi, a u danu zadnji upisani prvi. */

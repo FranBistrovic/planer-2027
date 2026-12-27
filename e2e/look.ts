@@ -65,6 +65,11 @@ function photo(width: number, height: number, white = false): string {
   return PNG.sync.write(png).toString('base64')
 }
 
+/** Upisano stanje računa; uz unose iz `FULL` današnji je iznos 1.234,56 €. */
+export const ACCOUNT: Data = {
+  settings: [{ id: 'settings', theme: 'sustav', reduceTransparency: false, firstUsedAt: 1, accountBaseCents: 110_947 }],
+}
+
 /** Pun planer: nešto na svakom ekranu, i dan s više stavki nego što stane u Mjesec. */
 export const FULL: Data = {
   events: [

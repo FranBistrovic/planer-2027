@@ -144,7 +144,7 @@ const RECORDS = {
   settings: record({
     id: z.literal('settings'), name: text.optional(),
     theme: z.enum(['sustav', 'svijetla', 'tamna']), reduceTransparency: z.boolean(),
-    firstUsedAt: timestamp, lastBackupAt: timestamp.optional(), updatedAt: timestamp,
+    firstUsedAt: timestamp, lastBackupAt: timestamp.optional(), accountBaseCents: z.int().optional(), updatedAt: timestamp,
   }),
 } satisfies { [K in TableName]: z.ZodType<RecordOf<K>> }
 

@@ -96,3 +96,50 @@ test('kategorija s unosima briše se samo uz zamjensku', async ({ page }) => {
   await expect(spending).toContainText('Hrana87,72 €')
   await expect(spending).not.toContainText('Vlastita')
 })
+
+test('stanje na računu: upis, novi trošak, budući prihod, usklađivanje i uklanjanje', async ({ page }) => {
+  await seed(page, {})
+  await put(page, {
+    moneyEntries: [
+      { kind: 'expense', category: 'Hrana', amountCents: 5000, date: '2027-01-10' },
+      { kind: 'income', category: 'Plaća', amountCents: 10_000, date: '2027-01-15' },
+    ],
+  })
+  await page.goto('#/novac')
+  const account = page.getByRole('button', { name: /^Na računu/ })
+  const balance = dialog(page).getByLabel('Stanje računa u eurima')
+  await button(page, 'Upiši stanje računa').click()
+  await expect(balance).toBeFocused()
+  await page.keyboard.type('1.234,56')
+  await save(page)
+  await expect(account).toContainText('1.234,56 €')
+  await expect(region(page, 'Pregled mjeseca')).toContainText('Primljeno+100,00 €Potrošeno−50,00 €')
+
+  await button(page, 'Dodaj trošak').click()
+  await amount(page).fill('0,56')
+  await dialog(page).getByRole('radio', { name: 'Hrana' }).check()
+  await save(page)
+  await expect(account).toContainText('1.234,00 €')
+  await page.getByRole('link', { name: 'Prethodni mjesec' }).click()
+  await expect(region(page, 'Pregled mjeseca')).toContainText('Prosinac 2026.')
+  await expect(account).toContainText('1.234,00 €')
+
+  // Sutrašnji prihod ulazi u stanje kad taj dan dođe, i bez ponovnog otvaranja.
+  await page.clock.setSystemTime(new Date('2027-01-15T00:01:00+01:00'))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(account).toContainText('1.334,00 €')
+
+  await account.click()
+  await dialog(page).getByRole('button', { name: 'Iznos je u minusu' }).click()
+  await page.keyboard.type('20')
+  await save(page)
+  await expect(account).toContainText('−20,00 €')
+  await undo(page).click()
+  await expect(account).toContainText('1.334,00 €')
+  await account.click()
+  await dialog(page).getByRole('button', { name: 'Ukloni' }).click()
+  await expect(button(page, 'Upiši stanje računa')).toBeVisible()
+  await undo(page).click()
+  await expect(account).toContainText('1.334,00 €')
+  expect(await read(page, 'moneyEntries')).toHaveLength(3)
+})

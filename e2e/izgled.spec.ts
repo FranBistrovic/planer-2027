@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { dayTitle, goalDays, group, heading, layoutProblems, NOW, openDay, put, seed, TODAY } from './helpers'
-import { FULL, INSIDE_CALENDAR, look, SCREENS } from './look'
+import { ACCOUNT, FULL, INSIDE_CALENDAR, look, SCREENS } from './look'
 import { textContrasts } from './pixels'
 
 // Jedini testovi koji uz san idu na sve veličine i u oba preglednika.
@@ -44,10 +44,10 @@ for (const [part, screens] of [EMPTY.slice(0, 5), EMPTY.slice(5)].entries()) {
   })
 }
 
-test('puna Početna u tri doba dana i Self care', ALL, async ({ page }, info) => {
+test('puna Početna u četiri doba dana i Self care', ALL, async ({ page }, info) => {
   await seed(page, FULL)
-  for (const [hour, name] of [['08', 'jutro'], ['13', 'dan'], ['20', 'vecer']]) {
-    await page.clock.setSystemTime(new Date(`2027-01-14T${hour}:00:00+01:00`))
+  for (const [time, name] of [['07:50', 'jutro'], ['12:05', 'dan'], ['16:25', 'sumrak'], ['23:55', 'vecer']]) {
+    await page.clock.setSystemTime(new Date(`2027-01-14T${time}:00+01:00`))
     await page.reload()
     await expect(page.getByText('1 od 8 gotovo, zaostalo: 2')).toBeVisible()
     await expect(region(page, 'Koraci')).toContainText('6.400')
@@ -274,10 +274,16 @@ test('popunjene Želje, želja i dijalozi', ALL, async ({ page }, info) => {
 })
 
 test('popunjen Novac i dijalozi', ALL, async ({ page }, info) => {
-  await seed(page, FULL)
+  await seed(page, { ...FULL, ...ACCOUNT })
   await page.goto('#/novac')
   await expect(region(page, 'Unosi').getByRole('button').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Na računu/ })).toContainText('1.234,56 €')
   await look(page, info, 'Novac-popunjen')
+  await page.getByRole('button', { name: /^Na računu/ }).click()
+  await dialog(page).getByRole('button', { name: 'Spremi' }).click()
+  await expect(dialog(page).getByRole('alert')).toBeVisible()
+  await look(page, info, 'dijalog-stanje-računa', { dialog: true })
+  await closeDialog(page)
   await page.getByRole('button', { name: 'Dodaj trošak' }).click()
   await dialog(page).getByRole('radio', { name: 'Izlasci' }).check()
   await look(page, info, 'dijalog-trošak', { dialog: true })
@@ -391,6 +397,47 @@ test('otok voćnjaka: sredina, pun, godina i najmanji iPad', ALL, async ({ page 
   }
 })
 
+for (const name of [undefined, 'Aleksandra', 'Duže Probno Ime']) {
+  test(`sunce i mjesec ne prelaze preko pozdrava ni gumba, ${name ?? 'bez imena'}`, async ({ page }) => {
+    await page.goto('')
+    await expect(page.getByText('Nemaš obaveza')).toBeVisible()
+    await put(page, { settings: [{ ...ACCOUNT.settings[0], name }] })
+    for (const date of ['2027-06-21', '2027-12-21']) {
+      await page.clock.setSystemTime(new Date(`${date}T00:00`))
+      await page.goto('')
+      await page.reload()
+      await expect(heading(page)).toHaveText(name ? `Dobra večer, ${name}` : 'Dobra večer')
+      for (const [width, height] of [[820, 1180], [1180, 820], [744, 1133], [1440, 900]]) {
+        await page.setViewportSize({ width, height })
+        for (let minutes = 0; minutes < 24 * 60; minutes += 40) {
+          await page.clock.setSystemTime(new Date(new Date(`${date}T00:00`).getTime() + minutes * 60_000))
+          // Isti događaj kao pri povratku u aplikaciju.
+          const gap = await page.evaluate(async () => {
+            document.dispatchEvent(new Event('visibilitychange'))
+            // React iscrta prije sljedeće poruke, a sat stranice stoji.
+            await new Promise((resolve) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = resolve; port2.postMessage(0) })
+            const orb = document.querySelector<SVGElement>('.hero-orb')!
+            const { x, y, width: size } = orb.getBoundingClientRect()
+            const radius = orb.dataset.body === 'sun' ? 15 : 11
+            const boxes = [...document.querySelectorAll('.hero a, .hero button')].map((e) => e.getBoundingClientRect())
+            for (const e of document.querySelectorAll('.hero h1, .hero p')) {
+              const range = document.createRange()
+              range.selectNodeContents(e)
+              // Bez praznog ruba retka iznad i ispod slova.
+              boxes.push(...[...range.getClientRects()].map((r) => new DOMRect(r.x, r.y + r.height * .18, r.width, r.height * .7)))
+            }
+            return Math.min(...boxes.map((r) => Math.hypot(
+              Math.max(r.left - x - size / 2, 0, x + size / 2 - r.right), Math.max(r.top - y - size / 2, 0, y + size / 2 - r.bottom),
+            ))) - radius
+          })
+          expect(gap, `${name} ${date} ${width} ${minutes / 60} h`).toBeGreaterThan(2)
+        }
+        expect((await page.locator('.hero').boundingBox())!.height, `${name} ${width}`).toBeLessThanOrEqual(name === undefined ? 136 : 152)
+      }
+    }
+  })
+}
+
 // Veličine zadaje sam test, pa je dovoljan jedan projekt po pregledniku.
 test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', { tag: '@oba' }, async ({ page }, info) => {
   const sizes = [[820, 1180], [1180, 820], [744, 1133], [1133, 744]]
@@ -413,7 +460,7 @@ test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', {
     await page.screenshot({ path: `test-results/snimke/${info.project.name}-${width}-Pocetna.png`, scale: 'css' })
   }
 
-  await put(page, FULL)
+  await put(page, { ...FULL, ...ACCOUNT })
   for (const [name, hash, ready] of [
     ['Početna', TODAY, 'main li'], ['Self care', '#/self-care/2027-01-14', '.island-touch'],
     ['Mjesec', '#/mjesec/2027-08', '.month-item'], ['Godina', '#/godina/2027', '.year-day'],

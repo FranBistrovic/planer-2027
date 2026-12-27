@@ -20,4 +20,5 @@ export const useToday = () => useSyncExternalStore(subscribe, today)
 /** Sadašnje vrijeme "HH:mm". */
 export const useTime = () => useSyncExternalStore(subscribe, timeNow)
 
-export const useHour = () => useSyncExternalStore(subscribe, () => new Date().getHours())
+/** Početak sadašnje minute, kao trenutak. */
+export const useMinute = () => useSyncExternalStore(subscribe, () => Math.floor(Date.now() / 60_000) * 60_000)

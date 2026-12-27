@@ -121,16 +121,8 @@
     padding: 14px 16px 14px 20px;
     overflow: hidden;
     color: var(--sky-ink);
-    background: var(--sky-day);
+    background: var(--sky-night);
     box-shadow: 0 0 0 .5px var(--hair), 0 10px 30px -12px var(--shade);
-  }
-
-  .hero[data-phase="morning"] {
-    background: var(--sky-morning);
-  }
-
-  .hero[data-phase="evening"] {
-    background: var(--sky-evening);
   }
 
   .hero::after {
@@ -158,64 +150,81 @@
     font-size: 16.5px;
   }
 
-  .hero-dome {
+  .hero-sky, .hero-sky > * {
     position: absolute;
-    z-index: -1;
-    top: 0;
-    right: 132px;
-    width: 240px;
-    height: 104px;
-    overflow: visible;
-    -webkit-mask: linear-gradient(90deg, transparent, black 35%);
-    mask: linear-gradient(90deg, transparent, black 35%);
+    inset: 0;
   }
 
-  /* Danas je više neba i veći pozdrav. */
+  .hero-sky {
+    z-index: -1;
+  }
+
+  .hero-dawn {
+    background: var(--sky-dawn);
+  }
+
+  .hero-dusk {
+    background: var(--sky-dusk);
+  }
+
+  .hero-day {
+    background: var(--sky-day);
+  }
+
+  /* Brežuljci su ispred sunca i mjeseca, pa oni izlaze i zalaze iza njih. */
+  .hero-sky > .hero-hills {
+    top: auto;
+    width: 100%;
+    height: 42px;
+    fill: var(--hill-near);
+  }
+
+  .hero-hills > :first-child {
+    fill: var(--hill-far);
+  }
+
+  .hero-hills[data-lit] {
+    fill: var(--hill-near-lit);
+  }
+
+  .hero-hills[data-lit] > :first-child {
+    fill: var(--hill-far-lit);
+  }
+
+  /* Luk završava prije gumba za dan. */
+  .hero-sky > .hero-arc {
+    inset: 23px 232px 10px 34px;
+  }
+
+  .hero-orb {
+    position: absolute;
+    width: 104px;
+    height: 104px;
+    translate: -50% -50%;
+  }
+
+  /* Danas pozdrav stoji pod lukom, na sredini. */
   .hero[data-today] {
     min-height: 136px;
+    padding-block: 0;
+  }
+
+  .hero[data-today] .hero-text {
+    container-type: inline-size;
+    align-self: flex-end;
+    padding: 52px 56px 13px 52px;
+    text-align: center;
   }
 
   .hero[data-today] h1 {
-    font-size: 38px;
+    font-size: clamp(26px, 100cqw / (var(--length) * .52), 38px);
+    line-height: 1.15;
+    text-wrap: balance;
   }
 
   .hero[data-today] p {
-    margin-top: 4px;
-    font-size: 17.5px;
-  }
-
-  .hero[data-today] .hero-dome {
-    right: 95px;
-    width: 314px;
-    height: 136px;
-  }
-
-  @media (orientation: portrait) {
-    /* Dulje ime prelazi u drugi red i ne ulazi u sunce ni mjesec. */
-    .hero-text {
-      max-width: calc(100% - 291px);
-    }
-  }
-
-  @media (orientation: portrait) and (max-width: 790px) {
-    .hero[data-today] h1 {
-      font-size: 34px;
-    }
-
-    .hero[data-today] .hero-dome {
-      right: 75px;
-    }
-  }
-
-  @media (orientation: landscape) {
-    .hero-dome {
-      right: 260px;
-      width: 260px;
-    }
-
-    .hero[data-today] .hero-dome {
-      right: 235px;
-    }
+    margin-top: 2px;
+    font-size: 17px;
   }
 
   .water-card {

@@ -12,6 +12,7 @@ import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
 import { ScreenHeader } from '../../ui/ScreenHeader'
 import { useToday } from '../../ui/useToday'
+import { Account } from './Account'
 import { CategoriesDialog } from './CategoriesDialog'
 import { EntryDialog, type EntryTarget } from './EntryDialog'
 import { kindNames, KINDS } from './kinds'
@@ -25,14 +26,14 @@ export function MoneyScreen() {
   const today = useToday()
   const current = today.slice(0, 7)
   const valid = isMonthStr(month)
-  const data = useLatest(useMoney(valid ? month : current))
+  const data = useLatest(useMoney(valid ? month : current, today))
   const navigate = useNavigate()
   const [target, setTarget] = useState<EntryTarget>()
   const [editing, setEditing] = useState(false)
   if (!valid) return <Navigate to={`/novac/${current}`} replace />
   if (!data) return <ScreenHeader title="Novac" />
 
-  const { entries, categories, empty } = data
+  const { entries, categories, empty, account } = data
   const add = (kind: MoneyKind) => setTarget({ kind })
   // Kategorija nedostaje samo ako je takva bila već u uvezenoj kopiji.
   const category: CategoryOf = (id) => categories.find((c) => c.id === id) ?? { name: 'Bez kategorije', icon: 'dots', shade: 6 }
@@ -59,6 +60,7 @@ export function MoneyScreen() {
         <h1 className="text-[31px] tracking-[-.022em]">Novac</h1>
         {empty ? <Button className="px-3.5 text-[15px]" onClick={() => setEditing(true)}>Kategorije</Button> : buttons}
       </header>
+      <Account cents={account} today={today} />
       {empty ? (
         <GlassCard className="grid flex-1 content-center justify-items-center gap-3 px-6 py-10 text-center">
           <Purse />

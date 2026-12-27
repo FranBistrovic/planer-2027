@@ -1,10 +1,10 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/data/db'
-import { addMoneyCategory, countEntries, deleteEntry, deleteMoneyCategory, saveEntry, updateMoneyCategory, type EntryFields } from '../src/data/money'
+import { addMoneyCategory, countEntries, deleteEntry, deleteMoneyCategory, removeAccount, saveAccount, saveEntry, updateMoneyCategory, type EntryFields } from '../src/data/money'
 import type { MoneyEntry, MoneyKind } from '../src/data/types'
-import { formatShare, groupByDay, sumMonth } from '../src/domain/ledger'
-import { formatMoney, formatSigned, MAX_CENTS, parseCents } from '../src/domain/money'
+import { formatShare, groupByDay, sumMonth, sumUntil } from '../src/domain/ledger'
+import { formatMoney, formatSigned, MAX_CENTS, parseCents, parseSignedCents, toggleMinus } from '../src/domain/money'
 import { MONEY_ICONS } from '../src/ui/icons'
 
 const DAY = '2027-01-14'
@@ -99,6 +99,77 @@ describe('unosi', () => {
     await deleteMoneyCategory(health)
     await undo()
     expect((await only()).categoryId).toBe(await idOf('Hrana'))
+  })
+})
+
+describe('stanje na računu', () => {
+  const balance = async (day = DAY) => {
+    const base = (await db.settings.get('settings'))!.accountBaseCents
+    return base === undefined ? undefined : base + sumUntil(await db.moneyEntries.toArray(), day)
+  }
+  const income = async (amountCents: number, change: Partial<EntryFields> = {}) => fields({ kind: 'income', categoryId: await idOf('Plaća', 'income'), amountCents, ...change })
+
+  it('iznos: isti oblici kao trošak, uz nulu i minus', () => {
+    expect(['12,50', '12.5', '1.234,56', '0', '-0', '-12,50', '−1.234', ' – 5 €'].map(parseSignedCents)).toEqual([1250, 1250, 123_456, 0, 0, -1250, -123_400, -500])
+    for (const bad of ['', '-', '--5', '5-', '12,505', 'abc']) expect(parseSignedCents(bad), bad).toBeUndefined()
+    expect([toggleMinus('5'), toggleMinus('−5'), toggleMinus('')]).toEqual(['−5', '5', '−'])
+  })
+
+  it('upis uz postojeće unose vrijedi točno, a unosi ostaju isti', async () => {
+    await saveEntry(undefined, await fields())
+    await saveEntry(undefined, await income(50_000))
+    const before = await db.moneyEntries.toArray()
+    expect(await balance()).toBeUndefined()
+    for (const cents of [100_000, 0, -4210]) {
+      await saveAccount(cents, DAY)
+      expect(await balance()).toBe(cents)
+    }
+    expect(await db.moneyEntries.toArray()).toEqual(before)
+  })
+
+  it('novi unosi, izmjena i brisanje starog, i svako „Poništi“', async () => {
+    await saveEntry(undefined, await fields({ amountCents: 1000 }))
+    const { id } = await only()
+    await saveAccount(10_000, DAY)
+    const undoIncome = await saveEntry(undefined, await income(2010))
+    expect(await balance()).toBe(12_010)
+    await saveEntry(undefined, await fields({ amountCents: 20 }))
+    expect(await balance()).toBe(11_990)
+    const undoEdit = await saveEntry(id, await fields({ amountCents: 1500 }))
+    expect(await balance()).toBe(11_490)
+    await undoEdit()
+    expect(await balance()).toBe(11_990)
+    const undoDelete = await deleteEntry(id)
+    expect(await balance()).toBe(12_990)
+    await undoDelete()
+    await undoIncome()
+    expect(await balance()).toBe(9980)
+  })
+
+  it('budući unos ulazi tek na svoj dan, i kad je upisan prije stanja', async () => {
+    await saveEntry(undefined, await fields({ amountCents: 300, date: '2027-01-15' }))
+    await saveAccount(1000, DAY)
+    await saveEntry(undefined, await income(50, { date: '2027-02-01' }))
+    await saveEntry(undefined, await fields({ amountCents: 7, date: '20270-01-01' }))
+    expect(await Promise.all([DAY, '2027-01-15', '2027-01-31', '2027-02-01'].map(balance))).toEqual([1000, 700, 700, 750])
+  })
+
+  it('usklađivanje i uklanjanje mogu se poništiti, uz unos upisan u međuvremenu', async () => {
+    await saveAccount(1000, DAY)
+    const undoSync = await saveAccount(800, DAY)
+    await saveEntry(undefined, await fields({ amountCents: 100 }))
+    expect(await balance()).toBe(700)
+    await undoSync()
+    expect(await balance()).toBe(900)
+    const undoRemove = await removeAccount()
+    expect(await db.settings.get('settings')).not.toHaveProperty('accountBaseCents')
+    await undoRemove()
+    expect(await balance()).toBe(900)
+  })
+
+  it('neispravno stanje se ne sprema', async () => {
+    for (const bad of [1.5, NaN, MAX_CENTS + 1, -MAX_CENTS - 1]) await expect(saveAccount(bad, DAY), String(bad)).rejects.toThrow()
+    expect(await balance()).toBeUndefined()
   })
 })
 

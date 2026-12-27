@@ -254,6 +254,8 @@ export interface Settings extends Stamped {
   reduceTransparency: boolean
   firstUsedAt: Timestamp
   lastBackupAt?: Timestamp
+  /** Stanje računa bez ijednog unosa iz Novca, u centima. Nema ga dok stanje nije upisano. */
+  accountBaseCents?: number
 }
 
 /** Stanje svih ostalih tablica prije zadnjeg uvoza. */

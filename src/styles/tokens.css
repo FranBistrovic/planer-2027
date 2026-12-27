@@ -55,10 +55,15 @@
   --sky-field-line: inset 0 0 0 1px rgb(233 225 248 / .2);
   --sky-active: rgb(23 14 48 / .8);
 
-  /* Pozdrav: isto nebo prema dobu dana */
-  --sky-morning: linear-gradient(102deg, #2E1C57 0, #4A2F86 34%, #6B46B8 60%, #9678D3 82%, #C4B1EA 102%);
-  --sky-day: linear-gradient(102deg, #4A2F86 0, #6B46B8 48%, #9678D3 80%, #C4B1EA 104%);
-  --sky-evening: linear-gradient(102deg, #170E30 0, #2E1C57 52%, #4A2F86 86%, #6B46B8 112%);
+  /* Pozdrav: slojevi neba i brežuljci, isti u obje teme. Sjaj na obzoru je na krajevima luka iz day.css. */
+  --sky-night: linear-gradient(#170E30, #35215F);
+  --sky-dawn: radial-gradient(120px 100px at 34px 84%, rgb(228 214 250 / .5), transparent), linear-gradient(#4A2F86, #7C5AC4);
+  --sky-day: linear-gradient(#8B6ECE, #7452BD 38%, #6A47B6);
+  --sky-dusk: radial-gradient(120px 100px at calc(100% - 232px) 84%, rgb(205 182 242 / .5), transparent), linear-gradient(#2E1C57, #6B46B8);
+  --hill-far: #251649;
+  --hill-near: #1B1038;
+  --hill-far-lit: #5B3AA2;
+  --hill-near-lit: #4D318B;
   --sky-edge: inset 0 0 0 1px rgb(233 225 248 / .22);
   --slept-start: #B79CF0;
   --slept-end: #F3EFFA;

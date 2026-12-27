@@ -17,6 +17,16 @@ export function parseCents(text: string): number | undefined {
   return cents <= MAX_CENTS ? cents : undefined
 }
 
+const MINUS = /^\s*[-−–]/
+export const hasMinus = (text: string) => MINUS.test(text)
+export const toggleMinus = (text: string) => (hasMinus(text) ? text.replace(MINUS, '') : `−${text}`)
+
+/** Kao `parseCents`, ali iznos može biti i ispod nule. */
+export function parseSignedCents(text: string): number | undefined {
+  const cents = parseCents(text.replace(MINUS, ''))
+  return cents && hasMinus(text) ? -cents : cents
+}
+
 /** Iznos bez oznake valute; centi se pišu samo ako ih ima: "1.250" i "89,90". */
 export function formatAmount(cents: number): string {
   const rest = cents % 100
