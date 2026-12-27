@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { PNG } from 'pngjs'
 import { nonPurplePixels, textContrasts } from './pixels'
 
 const NOW = new Date('2027-01-14T10:00:00+01:00')
@@ -137,10 +138,24 @@ test('PWA: manifest i ikone', async ({ page, request }) => {
   const manifest = await (await request.get(href!)).json()
   expect(manifest).toMatchObject({ lang: 'hr', display: 'standalone', start_url: '/planer-2027/', scope: '/planer-2027/' })
   const touchIcon = await page.locator('link[rel=apple-touch-icon]').getAttribute('href')
-  for (const icon of [touchIcon!, ...manifest.icons.map((i: { src: string }) => `/planer-2027/${i.src}`)]) {
+  const icons: [src: string, size: number][] = [
+    [touchIcon!, 180],
+    ...manifest.icons.map((i: { src: string; sizes: string }) => [`/planer-2027/${i.src}`, parseInt(i.sizes)]),
+  ]
+  expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true)
+  for (const [icon, size] of icons) {
+    // Stari nazivi ostali bi u predmemoriji sa starom slikom.
+    expect(icon).toContain('/calendar-')
     const response = await request.get(icon)
     expect(response.headers()['content-type'], icon).toBe('image/png')
+    const png = PNG.sync.read(await response.body())
+    expect([png.width, png.height], icon).toEqual([size, size])
+    // iPad sam zaobljuje kutove, pa slika mora biti neprozirna do ruba.
+    expect(png.data.every((value, i) => i % 4 !== 3 || value === 255), icon).toBe(true)
   }
+  const favicon = await page.locator('link[rel=icon]').getAttribute('href')
+  expect(favicon).toBe('/planer-2027/calendar.svg')
+  expect((await request.get(favicon!)).headers()['content-type']).toContain('image/svg+xml')
 })
 
 test('osnovne komponente: kvačica i dijalog', async ({ page }) => {
