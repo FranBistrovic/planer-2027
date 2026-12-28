@@ -11,7 +11,7 @@ const typing = () => {
 }
 
 /** Otvoren dijalog, nedovršen brzi unos ili pisanje u polju. */
-const isEntering = () => !!document.querySelector('dialog[open], [data-unsaved]') || !!typing()
+export const isEntering = () => !!document.querySelector('dialog[open], [data-unsaved]') || !!typing()
 
 /** Ako je bio prikazan današnji dan, a prošla je ponoć, prelazi na novi, ali ne usred unosa. */
 function useFollowToday(path: string, date: string | undefined, today: string) {

@@ -16,3 +16,14 @@ export function assignColumns(cards: { id: string; size: number }[], count: numb
   for (const card of cards) if (!kept(card.id)) place(card, heights.indexOf(Math.min(...heights)))
   return result
 }
+
+/**
+ * Sljedeći korak pri izjednačavanju stupaca Početne. `moved` je broj kartica koje su
+ * prešle desno, a visine su izmjerene s tim rasporedom. Desni stupac zbog prelaska ne
+ * smije postati dulji, jer se samo on može rastegnuti (nebo i čaša).
+ */
+export function balance(moved: number, left: number, right: number, most: number): { moved: number; done: boolean } {
+  if (moved > 0 && right > left) return { moved: moved - 1, done: true }
+  if (moved < most && left > right) return { moved: moved + 1, done: false }
+  return { moved, done: true }
+}

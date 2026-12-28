@@ -8,31 +8,9 @@
     gap: 14px;
   }
 
-  .day-side {
-    display: grid;
-    gap: 14px;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
-    grid-template-areas: "sleep water" "sleep steps" "more more";
-  }
-
   @media (orientation: landscape) {
     .day-columns {
       flex-direction: row;
-    }
-
-    .day-side {
-      flex: none;
-      width: 322px;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto auto 1fr;
-      grid-template-areas: "sleep" "water" "steps" "more";
-    }
-  }
-
-  @media (orientation: landscape) and (min-width: 1300px) {
-    .day-side {
-      width: 350px;
     }
   }
 
@@ -100,6 +78,92 @@
 
   @media (orientation: landscape) and (min-width: 1300px) {
     .care-side {
+      width: 350px;
+    }
+  }
+
+  /*
+   * Početna. Uspravno su stupci samo popis kartica u jednoj mreži, pa okretanje ne
+   * premješta kartice u dokumentu i ne prekida unos.
+   */
+  .home-columns {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .home-main, .home-side, .home-pair {
+    display: contents;
+  }
+
+  .home-main > *, .home-side > * {
+    grid-column: 1 / -1;
+  }
+
+  .home-columns .steps-card, .home-columns .training-card {
+    order: 1;
+    grid-column: auto;
+  }
+
+  .home-columns .care-side {
+    order: 2;
+  }
+
+  /* Mreža, a ne flex: polje tako mjeri svoj tekst, a ne razvučenu visinu. */
+  .note-card {
+    display: grid;
+    order: 3;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 150px;
+    padding: 12px 16px 14px;
+  }
+
+  /* Stupci završavaju zajedno, prema sadržaju: desno se rastežu nebo i čaša, a lijevo bilješka. */
+  @media (orientation: landscape) {
+    .home-columns, .home-pair {
+      display: flex;
+    }
+
+    .home-main, .home-side {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .home-side {
+      flex: none;
+      width: 322px;
+    }
+
+    .home-pair {
+      gap: 14px;
+    }
+
+    .home-pair > * {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    .home-main > .note-card {
+      flex: 1 0 auto;
+    }
+
+    .home-side > .care-side {
+      flex: 1 0 auto;
+      order: 0;
+      width: auto;
+    }
+
+    /* Samo dok se mjeri prirodna visina stupaca. */
+    .home-columns[data-measure] {
+      align-items: flex-start;
+    }
+  }
+
+  @media (orientation: landscape) and (min-width: 1300px) {
+    .home-side {
       width: 350px;
     }
   }
@@ -260,7 +324,6 @@
   }
 
   .window {
-    grid-area: sleep;
     container-type: inline-size;
     display: grid;
     min-height: 324px;
@@ -282,7 +345,12 @@
 
   .window-pane {
     position: relative;
+    display: flex;
+    flex-direction: column;
     height: 100%;
+    /* Vremena stoje ispod krajeva luka, gdje su mjesec i sunce najniže. */
+    min-height: calc(50cqw + 104px);
+    padding: 0 10px 10px;
     border-radius: calc(50cqw - 5px) calc(50cqw - 5px) calc(var(--r-dialog) - 5px) calc(var(--r-dialog) - 5px);
     overflow: hidden;
     color: var(--sky-ink);
@@ -343,11 +411,21 @@
   }
 
   .window-middle {
-    position: absolute;
-    inset: 32cqw 16cqw auto;
+    position: relative;
     z-index: 1;
+    margin: 32cqw calc(16cqw - 10px) 0;
     text-align: center;
     pointer-events: none;
+  }
+
+  /* Tekst, gumb i vremena slažu se jedno ispod drugog, pa se ne mogu preklopiti. Mjesto za gumb stalno je zauzeto. */
+  .window-action {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    width: fit-content;
+    min-height: 44px;
+    margin: auto auto 4px;
   }
 
   .window-time {

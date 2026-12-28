@@ -22,7 +22,7 @@ export function WaterCard({ date, drinks, goal }: { date: DateStr; drinks: Drink
   return (
     <GlassCard
       aria-labelledby="tekucina"
-      className="water-card grid items-center pt-3.5 pb-2.5 tabular-nums [grid-area:water]"
+      className="water-card grid items-center pt-3.5 pb-2.5 tabular-nums"
     >
       <Cup level={Math.min(total / goal, 1)} />
       <div>

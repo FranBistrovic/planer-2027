@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dayTitle, goalDays, heading, layoutProblems, NOW, openDay, put, seed, TODAY } from './helpers'
+import { dayTitle, goalDays, heading, layoutProblems, NOW, openDay, put, seed, TODAY, type Data } from './helpers'
 import { ACCOUNT, FULL, INSIDE_CALENDAR, look, SCREENS, STUDY } from './look'
 import { textContrasts } from './pixels'
 import { toDateStr } from '../src/domain/dates'
@@ -45,16 +45,22 @@ for (const [part, screens] of [EMPTY.slice(0, 4), EMPTY.slice(4, 8), EMPTY.slice
   })
 }
 
-test('puna Početna u četiri doba dana i Self care', ALL, async ({ page }, info) => {
+for (const times of [[['07:50', 'jutro'], ['12:05', 'dan']], [['16:25', 'sumrak'], ['23:55', 'vecer']]]) {
+  test(`puna Početna: ${times.map(([, name]) => name).join(' i ')}`, ALL, async ({ page }, info) => {
+    await seed(page, FULL)
+    for (const [time, name] of times) {
+      await page.clock.setSystemTime(new Date(`2027-01-14T${time}:00+01:00`))
+      await page.reload()
+      await expect(page.getByText('1 od 8 gotovo, zaostalo: 2')).toBeVisible()
+      await expect(region(page, 'Koraci')).toContainText('6.400')
+      await expect(region(page, 'Lijekovi')).toContainText('uzeto u 08:10')
+      await look(page, info, `Pocetna-${name}`, { fullPage: true })
+    }
+  })
+}
+
+test('dug san na Početnoj i popunjen Self care', ALL, async ({ page }, info) => {
   await seed(page, FULL)
-  for (const [time, name] of [['07:50', 'jutro'], ['12:05', 'dan'], ['16:25', 'sumrak'], ['23:55', 'vecer']]) {
-    await page.clock.setSystemTime(new Date(`2027-01-14T${time}:00+01:00`))
-    await page.reload()
-    await expect(page.getByText('1 od 8 gotovo, zaostalo: 2')).toBeVisible()
-    await expect(region(page, 'Koraci')).toContainText('6.400')
-    await expect(region(page, 'Lijekovi')).toContainText('uzeto u 08:10')
-    await look(page, info, `Pocetna-${name}`, { fullPage: true })
-  }
   // Najdulji tekst u prozorčiću ostaje čitljiv i u jednom retku.
   await page.getByLabel('Točno vrijeme buđenja').fill('10:05')
   await page.getByLabel('Točno vrijeme buđenja').blur()
@@ -101,6 +107,113 @@ test('Self care: stupci završavaju na istoj visini, s lijekovima i bez njih', A
     expect(water.bottom, name).toBeCloseTo(info.project.name.includes('portrait') ? night.bottom : training.bottom, 0)
     await look(page, info, `Self-care-${name}`, { fullPage: true })
   }
+})
+
+/** Današnje obaveze u četiri kategorije. */
+const tasksToday = (count: number): Data => ({
+  tasks: Array.from({ length: count }, (_, i) => ({ category: ['Faks', 'Posao', 'Bookclub', 'Zabava'][i % 4], title: `Obaveza ${i + 1}`, date: '2027-01-14' })),
+})
+
+/** Mjere kartica Početne, sve u istom trenutku. */
+const homeCards = (page: Page) => page.evaluate(() => {
+  const box = (e: Element) => {
+    const { left, top, right, bottom, height } = e.getBoundingClientRect()
+    return { left, top, right, bottom, height }
+  }
+  const [tasks, steps, training, night, water, note] = ['[aria-labelledby=obaveze]', '.steps-card', '.training-card', '.window', '.water-card', '.note-card']
+    .map((selector) => box(document.querySelector(selector)!))
+  const [left, right] = ['.home-main', '.home-side'].map((column) => Math.max(...[...document.querySelectorAll(`${column} section`)].map((e) => box(e).bottom)))
+  return { tasks, steps, training, night, water, note, left, right }
+})
+
+test('Početna: stupci završavaju na istoj visini, bez velikih praznina', ALL, async ({ page }, info) => {
+  const { drinks, sleep, steps, medications, medicationPlans } = FULL
+  await seed(page, {})
+  // Koje kartice položeno prelaze desno.
+  for (const [name, data, moved] of [
+    ['bez-obaveza', {}, []],
+    ['2-obaveze', tasksToday(2), []],
+    ['8-obaveza-i-lijekovi', { ...tasksToday(8), drinks, sleep, steps, medications, medicationPlans }, ['note', 'training']],
+  ] as const) {
+    await put(page, data)
+    await expect(page.locator('.home-main').getByRole('button', { name: /^Uredi: Obaveza/ })).toHaveCount({ 'bez-obaveza': 0, '2-obaveze': 2, '8-obaveza-i-lijekovi': 8 }[name])
+    await expect(page.locator('.note-card')).toBeVisible()
+    const c = await homeCards(page)
+    if (info.project.name.includes('portrait')) {
+      expect(c.steps.top, name).toBeCloseTo(c.training.top, 0)
+      expect(c.night.top - c.steps.bottom, name).toBeCloseTo(14, 0)
+      expect(c.water.bottom, name).toBeCloseTo(c.night.bottom, 0)
+      expect(c.note.top - c.night.bottom, name).toBeCloseTo(14, 0)
+    } else {
+      expect(c.left, name).toBeCloseTo(c.right, 0)
+      for (const card of ['note', 'training', 'steps'] as const) {
+        expect(c[card].left >= c.night.left - 1, `${name}, ${card}`).toBe((moved as readonly string[]).includes(card))
+      }
+    }
+    expect(c.note.height, name).toBeLessThan(200)
+    expect(c.tasks.top, name).toBeLessThan(260)
+    await look(page, info, `Pocetna-${name}`, { fullPage: true })
+  }
+})
+
+test('Početna: raspored miruje tijekom upisa, a okretanje ne prekida unos', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await seed(page, tasksToday(15))
+  const placed = () => page.evaluate(() => ['.note-card', '.training-card', '.steps-card'].map((c) => !!document.querySelector(`.home-side ${c}`)))
+  await expect(page.locator('.note-card')).toBeVisible()
+  const before = await placed()
+  expect(before[0]).toBe(true)
+  await page.getByRole('checkbox', { name: 'Gotovo: Obaveza 1', exact: true }).click()
+  for (let i = 2; i <= 15; i++) await page.getByRole('checkbox', { name: `Gotovo: Obaveza ${i}`, exact: true }).click()
+  await expect(page.getByText('15 od 15 gotovo')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Bilješka' }).fill('Redak bilješke. '.repeat(40))
+  expect(await placed()).toEqual(before)
+
+  // Uspravno otvoren dan rasporedi se tek pri okretanju, ali ne usred unosa.
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await page.reload()
+  await page.getByRole('button', { name: 'Dodaj trening' }).click()
+  await dialog(page).getByLabel('Bilješka').fill('uz rijeku')
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await expect(page.locator('.home-side')).toHaveCSS('width', '322px')
+  await expect(dialog(page).getByLabel('Bilješka')).toHaveValue('uz rijeku')
+})
+
+test('san: tekst, gumb i vremena ne preklapaju se ni na jednoj širini', { tag: '@oba' }, async ({ page }) => {
+  /** Parovi koji se dodiruju; ručke su na krajevima luka, gdje su najniže. */
+  const overlaps = () => page.evaluate(() => {
+    const all = [...document.querySelectorAll('.window-middle > *, .window-action > *, .window-time, .window-handle')]
+      .map((e) => ({ handle: e.matches('.window-handle'), text: e.textContent || e.getAttribute('aria-label'), box: e.getBoundingClientRect(), middle: !!e.closest('.window-middle') }))
+    return all.flatMap((a, i) => all.slice(i + 1).filter((b) => (
+      // Okvir teksta širi je od samog teksta, pa se s ručkama ne uspoređuje.
+      !(a.handle && b.middle) && !(b.handle && a.middle) &&
+      a.box.left < b.box.right - .5 && b.box.left < a.box.right - .5 && a.box.top < b.box.bottom - .5 && b.box.top < a.box.bottom - .5
+    )).map((b) => `${a.text} / ${b.text}`))
+  })
+  const sizes = [[744, 1133], [820, 1180], [1024, 1366], [1100, 1400], [1400, 1800], [2000, 2400], [1133, 744], [1180, 820], [1366, 1024], [1440, 900], [1920, 1080]]
+  const check = async (state: string) => {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height })
+      expect(await overlaps(), `${state}, ${width}x${height}`).toEqual([])
+    }
+  }
+  await seed(page, { sleep: [{ date: '2027-01-14', bedTime: '18:00', wakeTime: '14:00' }] })
+  for (const screen of ['dan', 'self-care']) {
+    await page.goto(`#/${screen}/2027-01-14`)
+    await expect(region(page, 'San')).toContainText('20 h')
+    await check(`${screen}, upisano`)
+    await region(page, 'San').getByRole('button', { name: 'Obriši unos' }).click()
+    await expect(region(page, 'San')).toContainText('Još nije upisano')
+    await check(`${screen}, obrisano`)
+    await region(page, 'San').getByRole('button', { name: 'Poništi brisanje' }).click()
+    await expect(region(page, 'San')).toContainText('20 h')
+    await expect(region(page, 'San')).toHaveAttribute('aria-busy', 'false')
+  }
+  await page.setViewportSize({ width: 1024, height: 1366 })
+  await page.screenshot({ path: `test-results/snimke/${test.info().project.name}-san-1024-self-care.png`, scale: 'css', fullPage: true })
+  await page.goto('#/dan/2027-01-14')
+  await expect(region(page, 'San')).toContainText('20 h')
+  await page.screenshot({ path: `test-results/snimke/${test.info().project.name}-san-1024-pocetna.png`, scale: 'css', fullPage: true })
 })
 
 /** Niz od 364 dana do jučer, uz dugo ime. */

@@ -238,18 +238,20 @@ export function SleepWindow({ date, saved, goal }: { date: DateStr; saved: Sleep
             )}
           </div>
 
-          {(entry || removed) && (
-            <button
-              type="button"
-              onClick={() => (entry ? remove() : restore(removed!))}
-              className="absolute bottom-[72px] left-1/2 z-2 flex min-h-11 -translate-x-1/2 items-center gap-1.5 rounded-button px-3 text-[14px] font-medium whitespace-nowrap focus-visible:outline-current active:underline"
-            >
-              {!entry && <Icon name="undo" className="size-4" />}
-              {entry ? 'Obriši unos' : 'Poništi brisanje'}
-            </button>
-          )}
+          <div className="window-action">
+            {(entry || removed) && (
+              <button
+                type="button"
+                onClick={() => (entry ? remove() : restore(removed!))}
+                className="flex min-h-11 items-center gap-1.5 rounded-button px-3 text-[14px] font-medium whitespace-nowrap focus-visible:outline-current active:underline"
+              >
+                {!entry && <Icon name="undo" className="size-4" />}
+                {entry ? 'Obriši unos' : 'Poništi brisanje'}
+              </button>
+            )}
+          </div>
 
-          <div className="absolute inset-x-2.5 bottom-2.5 z-2 grid grid-cols-2 gap-2">
+          <div className="relative z-2 grid grid-cols-2 gap-2">
             {HANDLES.map((h) => (
               <label key={h} className="window-time">
                 <span className="block text-[13px]">{LABELS[h].field}</span>

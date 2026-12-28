@@ -38,7 +38,7 @@ export function StepsCard({ date, steps, goal }: { date: DateStr; steps: Steps |
 
   const percent = steps ? Math.min(100, Math.floor((steps.count / goal) * 100)) : 0
   return (
-    <section aria-labelledby="koraci" className="glass-still flex flex-col justify-between gap-2 px-4 py-3 [grid-area:steps]">
+    <section aria-labelledby="koraci" className="steps-card glass-still flex flex-col justify-between gap-2 px-4 py-3">
       <div className="flex items-baseline justify-between gap-1.5 whitespace-nowrap tabular-nums">
         <h2 id="koraci" className="text-[17px]">Koraci</h2>
         <p role="status" className="text-[14px] text-muted">
