@@ -8,7 +8,11 @@ import { defaultMoneyCategories, shelved, splitGoals, studyCategory, type Settin
 import type { Book, Category, Timestamp } from './types'
 
 /** Sve tablice osim stanja prije uvoza, koje ostaje samo na uređaju. */
-type TableName = Exclude<{ [K in keyof PlannerDb]: PlannerDb[K] extends { bulkAdd: unknown } ? K : never }[keyof PlannerDb], 'importBackup'>
+type TableName = Exclude<
+  { [K in keyof PlannerDb]: PlannerDb[K] extends { bulkAdd: unknown } ? K : never }[keyof PlannerDb],
+  // Zadnje tri Dexie Cloud dodaje tipu svake Dexie baze, a planer ih nema.
+  'importBackup' | 'members' | 'realms' | 'roles'
+>
 type RecordOf<K extends TableName> = PlannerDb[K] extends Table<infer T, infer _> ? T : never
 
 /** Zapisi po tablicama, u obliku u kojem stoje u bazi. */

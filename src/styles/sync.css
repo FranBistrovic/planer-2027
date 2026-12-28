@@ -1,0 +1,5 @@
+.sync-key { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; font: 600 18px/1.5 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; text-align: center; font-variant-numeric: slashed-zero; }
+.sync-qr { width: 168px; margin: 0 auto; padding: 10px; border-radius: 12px; background: var(--qr-paper); color: var(--qr-ink); }
+.sync-qr svg { display: block; width: 100%; height: auto; }
+.sync-bar { height: 8px; border-radius: 4px; background: var(--active); overflow: hidden; }
+.sync-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .2s; }

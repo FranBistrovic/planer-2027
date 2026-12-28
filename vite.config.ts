@@ -46,5 +46,7 @@ export default defineConfig({
       },
     }),
   ],
+  // Učitava se tek uz uključenu sinkronizaciju; bez ovoga bi ga razvojni poslužitelj pripremao usred rada.
+  optimizeDeps: { include: ['dexie-cloud-addon', 'jsqr'] },
   test: { include: ['tests/**/*.test.ts'] },
 })

@@ -4,18 +4,18 @@ import { flushNotes } from './notes'
 import type { Settings, Timestamp } from './types'
 
 /** Popis dolazi iz same baze, pa nijedna tablica ne može tiho izostati iz kopije. */
-const dataTables = () => db.tables.filter((t) => t.name !== 'importBackup')
+const dataTables = (target = db) => target.tables.filter((t) => t.name !== 'importBackup')
 
 /** Poziva se unutar transakcije, da su sve tablice iz istog trenutka. */
-async function readAll(): Promise<TableData> {
-  const tables = dataTables()
+async function readAll(target = db): Promise<TableData> {
+  const tables = dataTables(target)
   const records = await Promise.all(tables.map((t) => t.toArray()))
   return Object.fromEntries(tables.map((t, i) => [t.name, records[i]]))
 }
 
 /** Prazni i puni sve tablice. Poziva se unutar transakcije, pa greška vraća prijašnje stanje. */
-async function replaceAll(data: TableData) {
-  for (const table of dataTables()) {
+async function replaceAll(data: TableData, target = db) {
+  for (const table of dataTables(target)) {
     await table.clear()
     await table.bulkAdd(data[table.name])
   }
@@ -29,7 +29,7 @@ export interface BackupFile {
 /** Priprema kopiju. Datum zadnje kopije mijenja tek `markBackedUp`, kad je datoteka stvarno spremljena. */
 export async function createBackup(): Promise<BackupFile> {
   await flushNotes()
-  const data = await db.transaction('r', db.tables, readAll)
+  const data = await db.transaction('r', db.tables, () => readAll())
   const exportedAt = Date.now()
   // Vraćeni planer zna da mu je zadnja kopija upravo ova.
   data.settings = data.settings.map((s) => ({ ...s, lastBackupAt: exportedAt }))
@@ -47,15 +47,20 @@ export const countRecords = (data: TableData) =>
   Object.entries(data).reduce((sum, [table, records]) => sum + (table === 'settings' ? 0 : records.length), 0)
 
 /** Sprema sadašnje stanje i zamjenjuje ga kopijom, sve u jednoj transakciji. */
-export async function importBackup({ data }: Backup): Promise<void> {
+export const importBackup = ({ data }: Backup): Promise<void> => replaceWith(data, true)
+
+/** Zamjenjuje sve podatke u jednoj transakciji. `keepBefore` sprema dosadašnje stanje umjesto ranije spremljenog. */
+export async function replaceWith(data: TableData, keepBefore: boolean, target = db): Promise<void> {
   // Nespremljena bilješka mora ući u stanje prije uvoza, a ne u uvezene podatke.
   await flushNotes()
-  await db.transaction('rw', db.tables, async () => {
+  await target.transaction('rw', target.tables, async () => {
     const now = Date.now()
-    await db.importBackup.put({
-      id: 'importBackup', createdAt: now, schemaVersion: BACKUP_VERSION, data: await readAll(), updatedAt: now,
-    })
-    await replaceAll(data)
+    if (keepBefore) {
+      await target.importBackup.put({
+        id: 'importBackup', createdAt: now, schemaVersion: BACKUP_VERSION, data: await readAll(target), updatedAt: now,
+      })
+    }
+    await replaceAll(data, target)
   })
 }
 

@@ -693,7 +693,7 @@ for (const name of [undefined, 'Aleksandra', 'Duže Probno Ime']) {
             const orb = document.querySelector<SVGElement>('.hero-orb')!
             const { x, y, width: size } = orb.getBoundingClientRect()
             const radius = orb.dataset.body === 'sun' ? 15 : 11
-            const boxes = [...document.querySelectorAll('.hero a, .hero button')].map((e) => e.getBoundingClientRect())
+            const boxes = [...document.querySelectorAll('.hero a, .hero button:not(.sky-button)')].map((e) => e.getBoundingClientRect())
             for (const e of document.querySelectorAll('.hero h1, .hero p')) {
               const range = document.createRange()
               range.selectNodeContents(e)

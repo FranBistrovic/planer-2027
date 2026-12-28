@@ -41,6 +41,10 @@
   --g6: #1D1230;
   color-scheme: light;
 
+  /* QR kod se čita samo taman na svijetlom, i u tamnoj temi */
+  --qr-paper: #fff;
+  --qr-ink: #221A33;
+
   --backdrop: rgb(18 13 30 / .45);
   --glass-filter: blur(24px) saturate(1.35);
   --card-shadow: 0 0 0 .5px var(--hair), 0 10px 30px -12px var(--shade), inset 0 0 0 1px var(--edge);

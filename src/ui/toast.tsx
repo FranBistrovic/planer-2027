@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore, type ComponentProps } from 'react'
 import type { Undo } from '../data/types'
 import { Icon } from './icons'
 
@@ -6,6 +6,8 @@ interface Toast {
   id: number
   text: string
   undo?: () => void
+  /** Druga ponuđena radnja, npr. "Usporedi". */
+  action?: { label: string; run: () => void }
 }
 
 let toasts: Toast[] = []
@@ -20,11 +22,14 @@ function set(next: Toast[]) {
 const dismiss = (id: number) => set(toasts.filter((t) => t.id !== id))
 
 /** Obična poruka zamjenjuje prethodnu, a ona s "Poništi" ostaje svojih nekoliko sekundi. */
-export function showToast(text: string, undo?: () => void) {
+export function showToast(text: string, undo?: () => void, action?: Toast['action']) {
   const id = nextId++
-  set([...toasts.filter((t) => t.undo), { id, text, undo }])
-  setTimeout(() => dismiss(id), undo ? 7000 : 3500)
+  set([...toasts.filter((t) => t.undo || t.action), { id, text, undo, action }])
+  setTimeout(() => dismiss(id), undo || action ? 7000 : 3500)
 }
+
+/** Dok se nudi "Poništi", tuđe promjene čekaju. */
+export const canUndo = () => toasts.some((t) => t.undo)
 
 /** Nakon zamjene svih podataka staro "Poništi" više ne smije ništa vratiti. */
 export const clearUndo = () => set(toasts.filter((t) => !t.undo))
@@ -54,22 +59,23 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener) }
 }
 
+const ToastButton = (props: ComponentProps<'button'>) => (
+  <button
+    type="button"
+    className="flex min-h-11 items-center gap-1.5 rounded-button px-3 font-semibold whitespace-nowrap underline underline-offset-4 focus-visible:-outline-offset-2 focus-visible:outline-current"
+    {...props}
+  />
+)
+
 export function Toaster() {
   const shown = useSyncExternalStore(subscribe, () => toasts)
   return (
     <div role="status" className="grid justify-items-center gap-2">
-      {shown.map(({ id, text, undo }) => (
+      {shown.map(({ id, text, undo, action }) => (
         <div key={id} className="flex min-h-12 items-center gap-2 rounded-nav bg-ink pr-2 pl-[18px] text-solid">
-          <p className={undo ? '' : 'py-3 pr-2.5 text-center'}>{text}</p>
-          {undo && (
-            <button
-              type="button"
-              className="flex min-h-11 items-center gap-1.5 rounded-button px-3 font-semibold whitespace-nowrap underline underline-offset-4 focus-visible:-outline-offset-2 focus-visible:outline-current"
-              onClick={() => { dismiss(id); undo() }}
-            >
-              <Icon name="undo" className="size-[18px]" />Poništi
-            </button>
-          )}
+          <p className={undo || action ? '' : 'py-3 pr-2.5 text-center'}>{text}</p>
+          {undo && <ToastButton onClick={() => { dismiss(id); undo() }}><Icon name="undo" className="size-[18px]" />Poništi</ToastButton>}
+          {action && <ToastButton onClick={() => { dismiss(id); action.run() }}>{action.label}</ToastButton>}
         </div>
       ))}
     </div>

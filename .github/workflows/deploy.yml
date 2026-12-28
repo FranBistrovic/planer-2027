@@ -24,6 +24,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # Probna baza. Adresa nije tajna: bez prijave i ključa ne otvara ništa.
+          VITE_SYNC_URL: https://z82elxnqw.dexie.cloud
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

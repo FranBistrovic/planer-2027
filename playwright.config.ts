@@ -29,6 +29,8 @@ function scope(browserName: 'webkit' | 'chromium', size: string): Pick<Project, 
 const port = Number(process.env.E2E_PORT ?? 4173)
 const preview = `http://localhost:${port}/planer-2027/`
 process.env.E2E_DEV_URL = `http://localhost:${port + 1000}/planer-2027/`
+const cloud = `http://localhost:${port + 2000}`
+process.env.E2E_CLOUD_URL = cloud
 
 export default defineConfig({
   outputDir: `test-results/${port}`,
@@ -52,7 +54,8 @@ export default defineConfig({
   webServer: [
     // Produkcijska verzija (prije pokretanja treba `npm run build`).
     { command: `npx vite preview --port ${port} --strictPort`, url: preview, reuseExistingServer: false },
-    // Razvojni poslužitelj samo za e2e/components.html, koji ne ulazi u objavu.
-    { command: `npx vite --port ${port + 1000} --strictPort`, url: process.env.E2E_DEV_URL, reuseExistingServer: false },
+    // Razvojni poslužitelj za e2e/components.html, koji ne ulazi u objavu, i za sinkronizaciju sa zamjenskim oblakom.
+    { command: `npx vite --port ${port + 1000} --strictPort`, url: process.env.E2E_DEV_URL, reuseExistingServer: false, env: { VITE_SYNC_URL: `${cloud}/db` } },
+    { command: `node e2e/cloud.ts ${port + 2000}`, url: cloud, reuseExistingServer: false },
   ],
 })

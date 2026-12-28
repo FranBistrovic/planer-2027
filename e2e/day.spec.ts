@@ -190,7 +190,7 @@ test('bilješka preživi naglo zatvaranje prije upisa u bazu', async ({ page, co
   await reopened.clock.install({ time: NOW })
   await openDay(reopened, '', 'Četvrtak, 14. siječnja')
   await expect(note(reopened)).toHaveValue('Nemoj me izgubiti')
-  await expect.poll(() => reopened.evaluate(() => Object.keys(localStorage).length)).toBe(0)
+  await expect.poll(() => reopened.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('planer-2027:biljeska:')).length)).toBe(0)
   await reopened.reload()
   await expect(note(reopened)).toHaveValue('Nemoj me izgubiti')
 })

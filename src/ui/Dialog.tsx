@@ -6,12 +6,14 @@ interface Props {
   title: string
   /** Mali prozor i na iPhoneu, gdje su obrasci inače preko cijelog zaslona. */
   small?: boolean
+  /** Dijalog koji ništa ne uređuje, pa promjene s drugog uređaja ne moraju čekati da se zatvori. */
+  idle?: boolean
   onClose: () => void
   children: ReactNode
 }
 
 /** Izvorni <dialog>: fokus ostaje unutra, a Escape zatvara. */
-export function Dialog({ open, title, small, onClose, children }: Props) {
+export function Dialog({ open, title, small, idle, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -39,6 +41,7 @@ export function Dialog({ open, title, small, onClose, children }: Props) {
     <dialog
       ref={ref}
       aria-labelledby={titleId}
+      data-idle={idle || undefined}
       // Zakašnjeli događaj prethodnog zatvaranja ne smije zatvoriti ponovno otvoren dijalog.
       onClose={() => { if (!ref.current?.open) onClose() }}
       className={`${small ? 'small-dialog' : 'app-dialog'} m-auto max-h-[calc(100dvh-28px)] w-[min(440px,calc(100vw-28px))] rounded-dialog bg-solid p-[22px] text-ink shadow-dialog`}

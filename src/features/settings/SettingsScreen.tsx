@@ -8,6 +8,8 @@ import { GoalSettings } from './GoalSettings'
 import { LookSettings } from './LookSettings'
 import { MedicationSettings } from './MedicationSettings'
 import { NameSettings } from './NameSettings'
+import { SyncSettings } from './SyncSettings'
+import { isAvailable } from '../../sync/controller'
 import { checkForUpdate, type UpdateResult } from '../../ui/updates'
 
 const MESSAGES: Record<UpdateResult | 'checking', string> = {
@@ -28,6 +30,7 @@ export function SettingsScreen() {
         <GoalSettings />
         <CategorySettings />
         <MedicationSettings />
+        {isAvailable && <SyncSettings />}
         <BackupSettings />
         <AppVersion />
       </GlassCard>

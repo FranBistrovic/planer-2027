@@ -2,8 +2,8 @@ import { useLayoutEffect } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { Icon, type IconName } from './icons'
 import { ScreenHeader } from './ScreenHeader'
-import { useBackupDue } from './useBackupDue'
 import { usePhone } from './usePhone'
+import { useSettingsNotice } from './useSettingsNotice'
 import { useToday } from './useToday'
 
 const MORE: [path: string, icon: IconName, label: string, text: string][] = [
@@ -20,7 +20,7 @@ const Dot = () => <span className="absolute top-0 -right-1 size-2 rounded-full b
 export function BottomBar() {
   const today = useToday()
   const { pathname } = useLocation()
-  const due = useBackupDue()
+  const notice = useSettingsNotice()
   const screen = pathname.split('/')[1]
   // Novi ekran počinje od vrha. Popisi koji pamte svoje mjesto vraćaju ga nakon ovoga.
   useLayoutEffect(() => { scrollTo(0, 0) }, [screen])
@@ -37,9 +37,9 @@ export function BottomBar() {
         const active = paths.some((p) => pathname === p || pathname.startsWith(`${p}/`))
         return (
           <Link key={label} to={to} aria-current={active ? 'page' : undefined}>
-            <span className="relative"><Icon name={icon} className={`size-6 ${active ? 'text-accent' : ''}`} />{label === 'Više' && due && <Dot />}</span>
+            <span className="relative"><Icon name={icon} className={`size-6 ${active ? 'text-accent' : ''}`} />{label === 'Više' && notice && <Dot />}</span>
             <span>{label}</span>
-            {label === 'Više' && due && <span className="sr-only">, vrijeme je za sigurnosnu kopiju</span>}
+            {label === 'Više' && notice && <span className="sr-only">, {notice.toLowerCase()}</span>}
           </Link>
         )
       })}
@@ -48,7 +48,7 @@ export function BottomBar() {
 }
 
 export function MoreScreen() {
-  const due = useBackupDue()
+  const notice = useSettingsNotice()
   // Bočna traka već ima sve ekrane.
   if (!usePhone()) return <Navigate to="/dan" replace />
   return (
@@ -58,11 +58,11 @@ export function MoreScreen() {
         {MORE.map(([path, icon, label, text]) => (
           <Link key={path} to={path} className="flex min-h-[68px] items-center gap-3.5 border-b border-hair px-2 last:border-b-0 active:bg-active">
             <span className="relative grid size-11 flex-none place-items-center rounded-button bg-active text-accent">
-              <Icon name={icon} />{path === '/postavke' && due && <Dot />}
+              <Icon name={icon} />{path === '/postavke' && notice && <Dot />}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[17px] font-semibold">{label}</span>
-              <span className="block text-[14px] text-muted">{path === '/postavke' && due ? 'Vrijeme je za sigurnosnu kopiju' : text}</span>
+              <span className="block text-[14px] text-muted">{(path === '/postavke' && notice) || text}</span>
             </span>
             <Icon name="right" className="size-[18px] text-accent" />
           </Link>
