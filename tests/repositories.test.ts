@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addCategory, deleteCategory, listCategories } from '../src/data/categories'
+import { addCategory, countItems, deleteCategory, listCategories, updateCategory } from '../src/data/categories'
 import { db } from '../src/data/db'
 import { addDrink, listDrinks, undoLastDrink } from '../src/data/drinks'
 import {
@@ -215,10 +215,31 @@ it('brisanje kategorije seli sadržaj, a Faks i Trening ne mogu se obrisati', as
   await expect(deleteCategory(work.id, work.id)).rejects.toThrow()
   await expect(deleteCategory(work.id, 'nepostojeća')).rejects.toThrow()
   expect(await db.categories.count()).toBe(7)
-  await deleteCategory(work.id, club.id)
+  await expect(deleteCategory(work.id)).rejects.toThrow()
+  expect(await countItems(work.id)).toBe(2)
+  const undo = await deleteCategory(work.id, club.id)
   expect((await listCategories()).map((c) => c.name)).not.toContain('Posao')
   expect((await db.tasks.get(task))?.categoryId).toBe(club.id)
   expect((await db.events.get(event))?.categoryId).toBe(club.id)
+
+  // "Poništi" vraća samo preseljeno, a ne i ono što je u međuvremenu promijenjeno.
+  const own = await addTask({ title: 'o', categoryId: club.id })
+  await updateTask(task, { categoryId: study.id })
+  await undo()
+  expect(await db.categories.get(work.id)).toEqual(work)
+  expect((await db.events.get(event))?.categoryId).toBe(work.id)
+  expect((await db.tasks.get(task))?.categoryId).toBe(study.id)
+  expect((await db.tasks.get(own))?.categoryId).toBe(club.id)
+})
+
+it('kategorija: promjena naziva čuva oznaku Faks, a prazna se briše bez zamjenske', async () => {
+  const [study, work] = await listCategories()
+  await updateCategory(study.id, { name: 'Studij', icon: 'book', shade: 6 })
+  expect(await db.categories.get(study.id)).toMatchObject({ name: 'Studij', icon: 'book', shade: 6, isStudy: true, order: study.order })
+  await expect(deleteCategory(study.id)).rejects.toThrow()
+  await deleteCategory(work.id)
+  expect(await db.categories.get(work.id)).toBeUndefined()
+  await expect(updateCategory(work.id, { name: 'x', icon: 'book', shade: 1 })).rejects.toThrow()
 })
 
 describe('tekućina', () => {

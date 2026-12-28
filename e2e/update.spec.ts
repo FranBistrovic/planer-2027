@@ -57,9 +57,11 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
         tx.objectStore('covers').put({ bookId: 'b', data: new Uint8Array([1, 2, 3]).buffer, mime: 'image/jpeg', updatedAt: 1 })
         tx.objectStore('wishes').put({ id: 'z', kind: 'travel', title: 'Stara želja', priceCents: 1250, shade: 3, createdAt: 1, updatedAt: 1 })
         tx.objectStore('wishImages').put({ wishId: 'z', data: new Uint8Array([4, 5]).buffer, mime: 'image/jpeg', updatedAt: 1 })
+        tx.objectStore('watched').put({ id: 'g', kind: 'film', title: 'Stari film', rating: 4, shade: 2, createdAt: 1, updatedAt: 1 })
+        tx.objectStore('posters').put({ watchedId: 'g', data: new Uint8Array([6, 7]).buffer, mime: 'image/jpeg', updatedAt: 1 })
         tx.objectStore('moneyCategories').put({ id: 'nk', name: 'Stara kategorija', kind: 'income', icon: 'star', shade: 2, order: 99, updatedAt: 1 })
         const settings = tx.objectStore('settings').get('settings')
-        settings.onsuccess = () => tx.objectStore('settings').put({ ...settings.result, name: 'Test' })
+        settings.onsuccess = () => tx.objectStore('settings').put({ ...settings.result, name: 'Test', theme: 'tamna' })
         tx.objectStore('sleep').put({ date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 })
       }
       tx.oncomplete = () => { db.close(); resolve() }
@@ -81,9 +83,8 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
   await expect(page.getByRole('textbox', { name: 'Bilješka' })).toHaveValue('Stara bilješka')
   await expect(page.getByRole('region', { name: 'San', exact: true })).toContainText('7 h 30 min')
   await expect(page.getByRole('region', { name: 'Tekućina' })).toContainText('700 / 1.800 ml')
-  // Nove su samo prazne tablice Kina.
-  const migrated = { ...before, watched: [], posters: [] }
-  expect(await page.evaluate(dump)).toEqual(migrated)
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  expect(await page.evaluate(dump)).toEqual(before)
 
   // Stari se zapisi vide na novom ekranu, a novi unos ih ne mijenja.
   await page.getByRole('link', { name: 'Faks', exact: true }).click()
@@ -105,7 +106,7 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
   await page.getByRole('dialog').getByRole('button', { name: 'Spremi' }).click()
   await expect(page.getByRole('button', { name: /^Uredi trošak: Hrana/ })).toBeVisible()
   await page.getByRole('link', { name: 'Kino' }).click()
-  await page.getByRole('button', { name: 'Dodaj prvi naslov' }).click()
+  await page.getByRole('button', { name: 'Dodaj film ili seriju' }).click()
   await page.getByLabel('Naslov').fill('Novi film')
   await page.getByRole('dialog').getByRole('button', { name: 'Spremi' }).click()
   await expect(page.getByRole('link', { name: 'Novi film, film' })).toBeVisible()
@@ -118,9 +119,10 @@ test('ažuriranje s objavljene verzije čuva podatke', { tag: '@oba' }, async ({
   const after = await page.evaluate(dump)
   expect(after.medications).toHaveLength(1)
   expect(after.moneyEntries).toMatchObject([{ kind: 'expense', amountCents: 1250 }])
-  expect(after.watched).toMatchObject([{ kind: 'film', title: 'Novi film' }])
-  const unchanged = { medications: [], medicationPlans: [], moneyEntries: [], watched: [] }
-  expect({ ...after, ...unchanged }).toEqual(migrated)
+  expect(after.watched).toHaveLength(2)
+  expect(after.watched).toEqual(expect.arrayContaining([...before.watched, expect.objectContaining({ kind: 'film', title: 'Novi film' })]))
+  const unchanged = { medications: [], medicationPlans: [], moneyEntries: [], watched: before.watched }
+  expect({ ...after, ...unchanged }).toEqual(before)
 })
 
 test('Provjeri ažuriranje: najnovija, bez interneta, nova verzija', { tag: '@oba' }, async ({ page, context }) => {

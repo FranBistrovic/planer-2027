@@ -546,14 +546,44 @@ test('popunjen Novac i dijalozi', ALL, async ({ page }, info) => {
   await look(page, info, 'Novac-najveći')
 })
 
+test('ručna tema i smanjena prozirnost: čitljivo i bez zamućenja', { tag: '@oba' }, async ({ page }, info) => {
+  for (const theme of ['svijetla', 'tamna']) {
+    // Uređaj je u suprotnoj temi.
+    await page.emulateMedia({ colorScheme: theme === 'tamna' ? 'light' : 'dark' })
+    await seed(page, { ...FULL, settings: [{ id: 'settings', theme, reduceTransparency: true, firstUsedAt: NOW.getTime() }] })
+    for (const [name, hash, ready] of [['Početna', TODAY, 'main li'], ['Self care', '#/self-care/2027-01-14', '.meadow-touch'], ['Postavke', '#/postavke', 'main li']]) {
+      await page.goto(hash)
+      await expect(page.locator(ready).first()).toBeAttached()
+      await expect(page.locator('html')).toHaveAttribute('data-solid')
+      expect((await textContrasts(page)).filter((t) => !(t.worst >= 4.5)), `${name}, ${theme}`).toEqual([])
+      expect(await page.evaluate(() => [...document.querySelectorAll('.glass')].filter((e) => {
+        const s = getComputedStyle(e)
+        return (s.backdropFilter || s.getPropertyValue('-webkit-backdrop-filter') || 'none') !== 'none'
+      }).length)).toBe(0)
+      await page.screenshot({ path: `test-results/snimke/${info.project.name}-smanjena-${theme}-${name}.png`, scale: 'css' })
+    }
+  }
+})
+
 test('Postavke: lijekovi i kopija', ALL, async ({ page }, info) => {
   // Bez dijeljenja, kao na laptopu.
   await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: undefined }))
-  await seed(page, FULL)
+  // Prvo korištenje je davno, pa se vidi i podsjetnik na kopiju.
+  await seed(page, { ...FULL, ...ACCOUNT })
   await page.goto('#/postavke')
   const edit = page.getByRole('button', { name: 'Uredi lijek: Lijek A' })
   await expect(edit).toBeVisible()
-  await look(page, info, 'Postavke-lijekovi')
+  await expect(region(page, 'Kategorije')).toContainText('Faks')
+  await expect(region(page, 'Sigurnosna kopija')).toContainText('Prošlo je 30 ili više dana')
+  await look(page, info, 'Postavke-lijekovi', { fullPage: true })
+  await page.getByRole('button', { name: 'Uredi kategoriju: Faks' }).click()
+  await look(page, info, 'dijalog-kategorija', { dialog: true })
+  await closeDialog(page)
+  await page.getByRole('button', { name: 'Uredi kategoriju: Posao' }).click()
+  await dialog(page).getByRole('button', { name: 'Obriši' }).click()
+  await expect(dialog(page)).toContainText('Broj obaveza i događaja')
+  await look(page, info, 'dijalog-zamjena', { dialog: true })
+  await closeDialog(page)
   await edit.click()
   await dialog(page).getByRole('radio', { name: 'Odabrani dani' }).check()
   await look(page, info, 'dijalog-lijek', { dialog: true })

@@ -34,7 +34,7 @@ export default defineConfig({
   outputDir: `test-results/${port}`,
   testDir: 'e2e',
   fullyParallel: true,
-  globalTimeout: 420_000,
+  globalTimeout: 600_000,
   // Jedan WebKit troši oko 1 GB; s više istodobnih ponestane memorije i procesi se ruše.
   workers: process.env.CI ? 2 : 4,
   forbidOnly: !!process.env.CI,

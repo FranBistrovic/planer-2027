@@ -1,10 +1,14 @@
 import { Link, useLocation } from 'react-router'
+import { useSettings } from '../data/settings'
+import { isBackupDue } from '../domain/reminder'
 import { Icon, type IconName } from './icons'
 import { useToday } from './useToday'
 
 export function Sidebar() {
   const today = useToday()
   const { pathname } = useLocation()
+  const settings = useSettings()
+  const backupDue = !!settings && isBackupDue(today, settings)
   // `also` su adrese koje pripadaju istoj stavci.
   const items: [path: string, param: string, icon: IconName, label: string, also?: string[]][] = [
     ['/dan', `/${today}`, 'home', 'Početna'],
@@ -34,8 +38,12 @@ export function Sidebar() {
               active ? 'bg-active font-semibold' : 'font-medium'
             }`}
           >
-            <Icon name={icon} className={`size-[22px] ${active ? 'text-accent' : ''}`} />
+            <span className="relative">
+              <Icon name={icon} className={`size-[22px] ${active ? 'text-accent' : ''}`} />
+              {path === '/postavke' && backupDue && <span className="absolute -top-1 -right-1.5 size-2 rounded-full bg-accent" />}
+            </span>
             <span>{label}</span>
+            {path === '/postavke' && backupDue && <span className="sr-only">, vrijeme je za sigurnosnu kopiju</span>}
           </Link>
         )
       })}

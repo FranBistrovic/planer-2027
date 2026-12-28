@@ -141,6 +141,12 @@ describe('u bazi', () => {
     expect([DAY, '2027-01-15'].map((d) => goalsOn(later, d).waterGoalMl)).toEqual([1800, 1800])
   })
 
+  it('spremanje bez izmjene ne stvara novi zapis', async () => {
+    await tree(DAY)
+    expect(await saveGoals({ ...GOALS })).toBe('0001-01-01')
+    expect(await db.goals.count()).toBe(1)
+  })
+
   it('lijekovi, treninzi i raspoloženje ne utječu', async () => {
     await setMood(DAY, 5)
     await db.workouts.add({ id: 'w', date: DAY, type: 'Joga', durationMin: 60, intensity: 2, createdAt: 1, updatedAt: 1 })

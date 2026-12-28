@@ -1,14 +1,16 @@
-import type { MoneyCategory } from '../../data/types'
-import { CategoryIcon } from '../../ui/CategoryIcon'
+import type { Category } from '../data/types'
+import { CategoryIcon } from './CategoryIcon'
+
+export type TileCategory = Pick<Category, 'id' | 'name' | 'icon' | 'shade'>
 
 interface Props {
   legend: string
-  categories: MoneyCategory[]
+  categories: TileCategory[]
   value: string | undefined
   onChange: (id: string) => void
 }
 
-/** Izbor kategorije novca jednim dodirom. */
+/** Izbor kategorije jednim dodirom. */
 export function CategoryTiles({ legend, categories, value, onChange }: Props) {
   return (
     <fieldset className="min-w-0">

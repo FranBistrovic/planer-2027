@@ -9,7 +9,7 @@ import { DialogActions } from '../../ui/DialogActions'
 import { Field, inputClass } from '../../ui/Field'
 import { openPicker } from '../../ui/openPicker'
 import { withUndo } from '../../ui/toast'
-import { CategoryTiles } from './CategoryTiles'
+import { CategoryTiles } from '../../ui/CategoryTiles'
 import { kindNames, KINDS } from './kinds'
 
 /** Postojeći unos ili vrsta novog. */

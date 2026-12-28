@@ -16,8 +16,10 @@ import { Button } from './ui/Button'
 import { Sidebar } from './ui/Sidebar'
 import { Toaster } from './ui/toast'
 import { UpdatePrompt } from './ui/UpdatePrompt'
+import { useLook } from './ui/useLook'
 
 function Layout() {
+  useLook()
   return (
     <div className="grid min-h-dvh grid-cols-[92px_minmax(0,1fr)] gap-3.5 pt-[var(--inset-top)] pr-[var(--inset-right)] pb-[var(--inset-bottom)] pl-[var(--inset-left)] landscape:grid-cols-[152px_minmax(0,1fr)] landscape:min-[1300px]:grid-cols-[176px_minmax(0,1fr)] landscape:min-[1300px]:gap-[18px]">
       <Sidebar />

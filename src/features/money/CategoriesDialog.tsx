@@ -8,9 +8,9 @@ import { Dialog } from '../../ui/Dialog'
 import { DialogActions } from '../../ui/DialogActions'
 import { Field, inputClass, NOT_BLANK } from '../../ui/Field'
 import { categoryIconName, Icon, MONEY_ICONS } from '../../ui/icons'
+import { ReplaceCategory } from '../../ui/ReplaceCategory'
 import { nextShade, ShadeChoices } from '../../ui/ShadeChoices'
 import { saved, withUndo } from '../../ui/toast'
-import { CategoryTiles } from './CategoryTiles'
 import { kindNames, KINDS } from './kinds'
 
 type Step =
@@ -56,12 +56,13 @@ export function CategoriesDialog({ open, categories, onClose }: Props) {
         />
       )}
       {step.name === 'replace' && (
-        <ReplaceForm
-          entries={step.entries}
+        <ReplaceCategory
           choices={categories.filter((c) => c.kind === step.category.kind && c.id !== step.category.id)}
           onCancel={() => setStep({ name: 'edit', kind: step.category.kind, category: step.category })}
           onSubmit={(id) => remove(step.category, id)}
-        />
+        >
+          Broj unosa: {step.entries}.
+        </ReplaceCategory>
       )}
     </Dialog>
   )
@@ -144,26 +145,6 @@ function CategoryForm({ kind, category, siblings, onDone, onDelete }: FormProps)
       />
       {last && <p className="text-[14px] text-muted">Zadnja kategorija u dijelu {kindNames(kind).many} ne može se obrisati.</p>}
       <DialogActions submit={category ? 'Spremi' : 'Stvori'} onCancel={onDone} undoable onDelete={category && !last ? () => void onDelete(category) : undefined} />
-    </form>
-  )
-}
-
-interface ReplaceProps {
-  entries: number
-  choices: MoneyCategory[]
-  onCancel: () => void
-  onSubmit: (id: string) => Promise<void>
-}
-
-function ReplaceForm({ entries, choices, onCancel, onSubmit }: ReplaceProps) {
-  const [id, setId] = useState<string>()
-  const [error, setError] = useState(false)
-  return (
-    <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (id) void onSubmit(id); else setError(true) }}>
-      <p>Broj unosa: {entries}. Ostaju sačuvani i prelaze u kategoriju koju odabereš.</p>
-      <CategoryTiles legend="Zamjenska kategorija" categories={choices} value={id} onChange={(next) => { setId(next); setError(false) }} />
-      {error && <p role="alert" className="font-medium">Odaberi zamjensku kategoriju.</p>}
-      <DialogActions submit="Premjesti i obriši" onCancel={onCancel} />
     </form>
   )
 }

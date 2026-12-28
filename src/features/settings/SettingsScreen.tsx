@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Button } from '../../ui/Button'
-import { EmptyState } from '../../ui/EmptyState'
 import { GlassCard } from '../../ui/GlassCard'
 import { ScreenHeader } from '../../ui/ScreenHeader'
 import { BackupSettings } from './BackupSettings'
+import { CategorySettings } from './CategorySettings'
+import { GoalSettings } from './GoalSettings'
+import { LookSettings } from './LookSettings'
 import { MedicationSettings } from './MedicationSettings'
 import { NameSettings } from './NameSettings'
 import { checkForUpdate, type UpdateResult } from '../../ui/updates'
@@ -22,10 +24,12 @@ export function SettingsScreen() {
       <ScreenHeader title="Postavke" />
       <GlassCard className="flex flex-1 flex-col gap-3 p-4">
         <NameSettings />
+        <LookSettings />
+        <GoalSettings />
+        <CategorySettings />
         <MedicationSettings />
         <BackupSettings />
         <AppVersion />
-        <EmptyState icon="settings" title="Ostale postavke stižu uskoro" text="Tema zasad prati izgled uređaja, svijetli ili tamni." />
       </GlassCard>
     </>
   )

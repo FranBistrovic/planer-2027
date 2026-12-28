@@ -12,6 +12,14 @@
     <link rel="icon" href="/calendar.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/calendar-touch-180.png" />
     <title>Planer 2027</title>
+    <script>
+      // Izabrana tema prije prvog iscrtavanja; upisuje je src/ui/useLook.ts.
+      try {
+        const look = JSON.parse(localStorage.getItem('planer-2027:izgled'))
+        if (look?.theme) document.documentElement.dataset.theme = look.theme
+        if (look?.solid) document.documentElement.dataset.solid = ''
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

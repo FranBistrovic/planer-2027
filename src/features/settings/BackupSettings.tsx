@@ -5,11 +5,13 @@ import { useSettings } from '../../data/settings'
 import type { Timestamp } from '../../data/types'
 import { formatMoment, toDateStr } from '../../domain/dates'
 import { formatNumber } from '../../domain/numbers'
+import { BACKUP_DAYS, isBackupDue } from '../../domain/reminder'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { DialogActions } from '../../ui/DialogActions'
 import { saveFile } from '../../ui/saveFile'
 import { clearUndo } from '../../ui/toast'
+import { useToday } from '../../ui/useToday'
 
 const UNCHANGED = 'Tvoji podaci nisu promijenjeni.'
 const PROBLEMS = {
@@ -35,6 +37,7 @@ async function prepare(): Promise<Prepared> {
 
 export function BackupSettings() {
   const settings = useSettings()
+  const today = useToday()
   const [status, setStatus] = useState('')
   const [pending, setPending] = useState<Backup | 'before'>()
   // Sprječava da drugi dodir pokrene isti posao još jednom.
@@ -95,6 +98,7 @@ export function BackupSettings() {
       <p className="mt-0.5 text-[15px] text-muted">
         {lastBackupAt ? `Zadnja kopija: ${formatMoment(lastBackupAt)}` : 'Još nema nijedne kopije.'}
       </p>
+      {isBackupDue(today, settings) && <p className="mt-1.5 text-[15px]">Prošlo je {BACKUP_DAYS} ili više dana, pa je vrijeme za sigurnosnu kopiju.</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button className="px-4" onClick={() => void save()}>Spremi kopiju</Button>
         <Button className="px-4" onClick={() => picker.current!.click()}>Vrati iz kopije</Button>
