@@ -4,7 +4,7 @@ import { addCategory, deleteCategory, listCategories } from '../src/data/categor
 import { db } from '../src/data/db'
 import { addDrink, listDrinks, undoLastDrink } from '../src/data/drinks'
 import {
-  addEvent, deleteEvent, deleteOccurrence, listEventsForDay, listTrained, restoreEvent, restoreOccurrence, updateEvent,
+  addEvent, deleteEvent, deleteOccurrence, eventToTask, listEventsForDay, listTrained, restoreEvent, restoreOccurrence, taskToEvent, updateEvent,
 } from '../src/data/events'
 import { deleteSleep, saveSleep } from '../src/data/sleep'
 import { addTask, deleteTask, listTasksForDay, restoreTask, updateTask } from '../src/data/tasks'
@@ -143,6 +143,66 @@ describe('događaji', () => {
     await restoreEvent(event)
     await deleteWorkout(a)
     expect((await listTrained([id])).size).toBe(0)
+  })
+})
+
+describe('vrsta i pretvaranje', () => {
+  const lecture = { title: 'Statistika', categoryId: 'k', date: '2027-01-07', startTime: '09:00', endTime: '10:30', studyKind: 'lecture' as const, recurrence: { freq: 'weekly' as const } }
+  const stamped = <T extends object>(record: T) => ({ ...record, updatedAt: expect.any(Number) })
+
+  it('vrsta se sprema, mijenja i uklanja, ispit se ne ponavlja, a "Poništi" vraća cijeli niz', async () => {
+    const id = await addEvent(lecture)
+    await deleteOccurrence(id, DAY)
+    const before = (await db.events.get(id))!
+    expect(before.studyKind).toBe('lecture')
+    const undo = await updateEvent(id, { ...lecture, date: '2027-01-21', studyKind: 'exam' })
+    const exam = await db.events.get(id)
+    expect(exam).toMatchObject({ studyKind: 'exam', date: '2027-01-21', excludedDates: [] })
+    expect(exam).not.toHaveProperty('recurrence')
+    await undo()
+    expect(await db.events.toArray()).toEqual([stamped(before)])
+    await updateEvent(id, { ...lecture, studyKind: undefined })
+    expect(await db.events.get(id)).not.toHaveProperty('studyKind')
+    // Obrisani događaj "Poništi" izmjene ne vraća.
+    await deleteEvent(id)
+    await undo()
+    expect(await db.events.count()).toBe(0)
+  })
+
+  it('obaveza u događaj i natrag, bez dvostrukog unosa', async () => {
+    const id = await addTask({ title: 'Kolokvij', categoryId: 'k', date: DAY, time: '08:00', note: 'x' })
+    await updateTask(id, { doneDate: DAY })
+    const before = (await db.tasks.get(id))!
+    const undo = await taskToEvent(id, { title: 'Kolokvij', categoryId: 'k', date: DAY, startTime: '08:00', note: 'x', studyKind: 'exam' })
+    expect(await db.tasks.count()).toBe(0)
+    expect(await db.events.toArray()).toMatchObject([{ id, studyKind: 'exam', date: DAY, startTime: '08:00', note: 'x' }])
+    await undo()
+    await undo()
+    expect(await db.events.count()).toBe(0)
+    expect(await db.tasks.toArray()).toEqual([stamped(before)])
+  })
+
+  it('niz u jednu obavezu, a "Poništi" vraća niz s obrisanim danima', async () => {
+    const id = await addEvent(lecture)
+    await deleteOccurrence(id, DAY)
+    const before = (await db.events.get(id))!
+    const undo = await eventToTask(id, { title: 'Statistika', categoryId: 'k', time: '09:00' })
+    expect(await db.events.count()).toBe(0)
+    const [task] = await db.tasks.toArray()
+    expect(task).toMatchObject({ id, title: 'Statistika' })
+    expect(task).not.toHaveProperty('time')
+    await undo()
+    expect(await db.tasks.count()).toBe(0)
+    expect(await db.events.toArray()).toEqual([stamped(before)])
+  })
+
+  it('neuspjelo pretvaranje ne mijenja ništa', async () => {
+    const id = await addTask({ title: 'a', categoryId: 'k', date: DAY })
+    await db.events.add({ id, title: 'isti ID', categoryId: 'k', date: DAY, excludedDates: [], updatedAt: 1 })
+    await expect(taskToEvent(id, lecture)).rejects.toThrow()
+    await expect(eventToTask(id, { title: 'a', categoryId: 'k' })).rejects.toThrow()
+    await expect(taskToEvent('nema', lecture)).rejects.toThrow()
+    expect([await db.tasks.count(), await db.events.count()]).toEqual([1, 1])
   })
 })
 

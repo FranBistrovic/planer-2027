@@ -197,4 +197,13 @@ describe('Faks', () => {
       event('2027-01-11', undefined, { id: 'traje', endDate: '2027-01-14' }),
     ], '2027-01-14'))).toEqual(['traje 01-11', 'ujutro 01-14', 'popodne 01-14', 'daleki 02-01'])
   })
+
+  it('vrsta odlučuje o mjestu: predavanje i vježbe nisu među ispitima ni kad su jednokratni', () => {
+    const events = [
+      event('2027-01-14', undefined, { id: 'predavanje', studyKind: 'lecture' }), event('2027-01-14', undefined, { id: 'vježbe', studyKind: 'exercise' }),
+      event('2027-01-14', undefined, { id: 'ispit', studyKind: 'exam' }), event('2027-01-14', undefined, { id: 'bez vrste' }),
+    ]
+    expect(days(upcomingOnce(events, '2027-01-14'))).toEqual(['ispit 01-14', 'bez vrste 01-14'])
+    expect(studyDay(events, '2027-01-14')).toHaveLength(4)
+  })
 })

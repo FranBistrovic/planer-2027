@@ -6,7 +6,8 @@ import { tripsOf } from '../domain/wishes'
 import { listCategories } from './categories'
 import { db } from './db'
 import { useLive } from './live'
-import type { PlannerEvent } from './types'
+import { restoreTask, withValidTime, type TaskFields } from './tasks'
+import type { PlannerEvent, Undo } from './types'
 
 /** Pojavljivanja koja obuhvaćaju dan, cjelodnevna prva. */
 export async function listEventsForDay(date: DateStr) {
@@ -22,12 +23,13 @@ export async function listTrained(eventIds: string[]): Promise<Set<string>> {
   return new Set(workouts.map((w) => `${w.eventId} ${w.occurrenceDate}`))
 }
 
-/** Prazna polja se ne spremaju, a kraj postoji samo uz početak. */
+/** Prazna polja se ne spremaju, kraj postoji samo uz početak, a ispit se ne ponavlja. */
 function clean(event: PlannerEvent): PlannerEvent {
   const valid = {
     ...event,
     endDate: event.endDate && event.endDate > event.date ? event.endDate : undefined,
     endTime: event.startTime ? event.endTime : undefined,
+    recurrence: event.studyKind === 'exam' ? undefined : event.recurrence,
   }
   return Object.fromEntries(Object.entries(valid).filter(([, value]) => value !== undefined)) as unknown as PlannerEvent
 }
@@ -39,12 +41,52 @@ export const addEvent = (fields: EventFields): Promise<string> =>
  * Mijenja cijeli niz. Promjena početka ili učestalosti u istoj transakciji prazni
  * obrisana pojavljivanja; ostale ih izmjene čuvaju. Zapisi treninga ostaju.
  */
-export function updateEvent(id: string, fields: EventFields): Promise<void> {
+export function updateEvent(id: string, fields: EventFields): Promise<Undo> {
   return db.transaction('rw', db.events, async () => {
     const event = await db.events.get(id)
-    if (!event) return
+    if (!event) return async () => {}
     const excludedDates = movesSeries(event, fields) ? [] : event.excludedDates
     await db.events.put(clean({ ...event, ...fields, excludedDates, updatedAt: Date.now() }))
+
+    return () => db.transaction('rw', db.events, async () => {
+      if (await db.events.get(id)) await restoreEvent(event)
+    })
+  })
+}
+
+/**
+ * Obaveza postaje događaj. Zapis zadržava ID, a obje tablice mijenja ista transakcija,
+ * pa ni u jednom trenutku ne postoje oba. "Poništi" vraća obavezu sa svim poljima.
+ */
+export function taskToEvent(id: string, fields: EventFields): Promise<Undo> {
+  return db.transaction('rw', db.tasks, db.events, async () => {
+    const task = await db.tasks.get(id)
+    if (!task) throw new Error('Obaveza više ne postoji')
+    await db.tasks.delete(id)
+    await db.events.add(clean({ ...fields, id, excludedDates: [], updatedAt: Date.now() }))
+
+    return () => db.transaction('rw', db.tasks, db.events, async () => {
+      if (!(await db.events.get(id))) return
+      await db.events.delete(id)
+      await restoreTask(task)
+    })
+  })
+}
+
+/** Događaj postaje obaveza; od cijelog niza ostaje samo ona. Obrat od `taskToEvent`. */
+export function eventToTask(id: string, fields: TaskFields): Promise<Undo> {
+  return db.transaction('rw', db.tasks, db.events, async () => {
+    const event = await db.events.get(id)
+    if (!event) throw new Error('Događaj više ne postoji')
+    const now = Date.now()
+    await db.events.delete(id)
+    await db.tasks.add(withValidTime({ ...fields, id, createdAt: now, updatedAt: now }))
+
+    return () => db.transaction('rw', db.tasks, db.events, async () => {
+      if (!(await db.tasks.get(id))) return
+      await db.tasks.delete(id)
+      await restoreEvent(event)
+    })
   })
 }
 
@@ -70,8 +112,6 @@ export function restoreOccurrence(event: PlannerEvent, start: DateStr): Promise<
     await db.events.put({ ...current, excludedDates: current.excludedDates.filter((d) => d !== start), updatedAt: Date.now() })
   })
 }
-
-type Undo = () => Promise<void>
 
 /** Odrađeni treninzi ostaju vezani uz premješteni plan; sam dan treninga se ne mijenja. */
 const relink = (from: string, to: string, date: (occurrence: DateStr) => DateStr | undefined) =>

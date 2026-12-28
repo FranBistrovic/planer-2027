@@ -3,6 +3,7 @@ import type { CalendarItem, CategoryLook } from '../../domain/calendar'
 import { formatDay, type DateStr } from '../../domain/dates'
 import { holidayOn } from '../../domain/holidays'
 import { softHyphens } from '../../domain/hyphens'
+import { studyKindName } from '../../domain/study'
 import type { WeekDay } from '../../domain/week'
 import { Icon } from '../../ui/icons'
 import { ItemIcon } from '../calendar/ItemIcon'
@@ -45,12 +46,13 @@ export function AllDayRow({ days, items, categories, empty, onOpen }: Props) {
                 style={shadeStyle(categories.get(item.categoryId))}
                 aria-label={[
                   `${categories.get(item.categoryId)?.name ?? ''}: ${item.title}`,
+                  studyKindName(item.studyKind),
                   item.kind !== 'task' ? 'cijeli dan' : item.done ? 'obaveza, gotovo' : 'obaveza bez vremena',
                   formatDay(date),
-                ].join(', ')}
+                ].filter(Boolean).join(', ')}
                 onClick={() => onOpen(item)}
               >
-                <ItemIcon category={categories.get(item.categoryId)} task={item.kind === 'task'} />
+                <ItemIcon category={categories.get(item.categoryId)} task={item.kind === 'task'} studyKind={item.studyKind} />
                 <span className="week-title">{softHyphens(item.title)}</span>
               </button>
             ))}

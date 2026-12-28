@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { useAgenda, type Agenda } from '../../data/events'
-import { addTask, updateTask, type TaskFields } from '../../data/tasks'
+import { updateTask } from '../../data/tasks'
 import type { Task } from '../../data/types'
 import { addDays, formatDay, formatShort, weekdayShort, type DateStr } from '../../domain/dates'
 import { occurrenceKey, type Occurrence } from '../../domain/recurrence'
-import { studyTasks, upcomingOnce } from '../../domain/study'
+import { studyKindName, studyTasks, upcomingOnce } from '../../domain/study'
 import { Button } from '../../ui/Button'
 import { Checkmark } from '../../ui/Checkmark'
 import { GlassCard } from '../../ui/GlassCard'
@@ -12,9 +12,7 @@ import { Icon } from '../../ui/icons'
 import { saved } from '../../ui/toast'
 import { useHeldDone } from '../../ui/useHeldDone'
 import { useToday } from '../../ui/useToday'
-import { removeTask } from '../day/removeTask'
-import { TaskDialog } from '../day/TaskDialog'
-import { EventDialog, type EventTarget } from '../events/EventDialog'
+import { ItemDialog, type ItemTarget } from '../events/ItemDialog'
 import { eventTime, Schedule } from './Schedule'
 
 export function StudyScreen() {
@@ -29,8 +27,7 @@ const EXAMS_SHOWN = 3
 
 /** Obaveze i događaji kategorije Faks. Ekran nema vlastitih podataka: sve su to isti zapisi kao na Početnoj. */
 function Study({ today, categories, events, tasks }: Agenda & { today: DateStr }) {
-  const [editing, setEditing] = useState<Task | TaskFields>()
-  const [target, setTarget] = useState<EventTarget>()
+  const [target, setTarget] = useState<ItemTarget>()
   // Bez izbora vrijedi današnji dan, i nakon ponoći.
   const [chosen, setChosen] = useState<DateStr>()
   const [showDone, setShowDone] = useState(false)
@@ -52,18 +49,13 @@ function Study({ today, categories, events, tasks }: Agenda & { today: DateStr }
       task={task}
       today={today}
       onToggle={() => { hold(task); void saved(updateTask(task.id, { doneDate: task.doneDate ? undefined : today })) }}
-      onEdit={() => setEditing(task)}
+      onEdit={() => setTarget({ task })}
     />
   )
-  const buttons = (
-    <div className="flex flex-none gap-2">
-      <Button className={add} aria-label="Dodaj događaj" onClick={() => setTarget({ date: day, categoryId: study.id })}>
-        <Icon name="plus" className="size-[18px] text-accent" />Događaj
-      </Button>
-      <Button variant="primary" className={add} aria-label="Dodaj obavezu" onClick={() => setEditing({ title: '', categoryId: study.id, date: today })}>
-        <Icon name="plus" className="size-[18px]" />Obaveza
-      </Button>
-    </div>
+  const addButton = (
+    <Button variant="primary" className={add} onClick={() => setTarget({ create: 'task', studyKind: 'lecture', date: day, categoryId: study.id })}>
+      <Icon name="plus" className="size-[18px]" />Dodaj
+    </Button>
   )
 
   return (
@@ -73,7 +65,7 @@ function Study({ today, categories, events, tasks }: Agenda & { today: DateStr }
           <h1 className="text-[31px] tracking-[-.022em]">Faks</h1>
           {!empty && <p className="mt-0.5 text-[15px] text-muted">{formatDay(today)}</p>}
         </div>
-        {!empty && buttons}
+        {!empty && addButton}
       </header>
 
       {empty ? (
@@ -88,7 +80,7 @@ function Study({ today, categories, events, tasks }: Agenda & { today: DateStr }
           <p className="mb-1.5 max-w-[430px] text-muted">
             Ovdje se sami pojavljuju predavanja, rokovi i obaveze iz kategorije {study.name}, i oni upisani na Početnoj ili u Kalendaru.
           </p>
-          {buttons}
+          {addButton}
         </GlassCard>
       ) : (
         <div className="study">
@@ -96,7 +88,7 @@ function Study({ today, categories, events, tasks }: Agenda & { today: DateStr }
             day={day}
             today={today}
             events={ownEvents}
-            shade={study.shade}
+            category={study}
             onDay={(date) => setChosen(date === today ? undefined : date)}
             onEdit={editEvent}
           />
@@ -124,19 +116,12 @@ function Study({ today, categories, events, tasks }: Agenda & { today: DateStr }
         </div>
       )}
 
-      <TaskDialog
-        task={editing}
-        categories={categories}
-        onClose={() => setEditing(undefined)}
-        onSave={(fields) => saved(editing && 'id' in editing ? updateTask(editing.id, fields) : addTask(fields))}
-        onDelete={removeTask}
-      />
-      <EventDialog target={target} categories={categories} today={today} onClose={() => setTarget(undefined)} />
+      <ItemDialog inStudy target={target} categories={categories} today={today} onClose={() => setTarget(undefined)} />
     </>
   )
 }
 
-const add = 'grid-flow-col gap-[7px] pr-3.5 pl-[11px] text-[15px]'
+const add = 'flex-none grid-flow-col gap-[7px] pr-3.5 pl-[11px] text-[15px]'
 const row = 'flex min-h-[46px] min-w-0 flex-1 items-center gap-3 rounded-button px-1.5 py-[3px] text-left leading-tight active:bg-active'
 const small = 'block truncate text-[13.5px] text-muted'
 
@@ -201,10 +186,11 @@ function ExamRow({ exam, today, onEdit }: { exam: Occurrence; today: DateStr; on
   const time = eventTime(event)
   // Godina stoji uz dan, da datum ostane kratak.
   const year = start.slice(0, 4) === today.slice(0, 4) ? '' : ` ${start.slice(0, 4)}.`
-  const details = [end > start && `do ${formatShort(end, start)}`, time, event.note].filter(Boolean).join(' · ')
+  const kind = studyKindName(event.studyKind)
+  const details = [kind, end > start && `do ${formatShort(end, start)}`, time, event.note].filter(Boolean).join(' · ')
   return (
     <li className="flex border-t border-hair">
-      <button type="button" aria-label={`Uredi događaj: ${event.title}, ${dateLabel(start, today)}, ${time}`} onClick={onEdit} className={`${row} tabular-nums`}>
+      <button type="button" aria-label={`Uredi događaj: ${event.title}, ${[dateLabel(start, today), time, kind].filter(Boolean).join(', ')}`} onClick={onEdit} className={`${row} tabular-nums`}>
         <span className="min-w-[54px] flex-none text-[15px] font-semibold whitespace-nowrap">
           {formatShort(start, start)}
           <span className="block text-[13.5px] font-[450] text-muted">{weekdayShort(start).toLowerCase()}{year}</span>

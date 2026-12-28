@@ -52,6 +52,9 @@ export interface Recurrence {
   until?: DateStr
 }
 
+/** Obaveza nije među njima: ona nije događaj. */
+export type StudyKind = 'lecture' | 'exercise' | 'exam'
+
 /** Bez `startTime` događaj traje cijeli dan. */
 export interface PlannerEvent extends Stamped {
   id: string
@@ -63,6 +66,8 @@ export interface PlannerEvent extends Stamped {
   categoryId: string
   note?: string
   recurrence?: Recurrence
+  /** Samo u kategoriji Faks, i tamo neobavezno. Ispit se ne ponavlja. */
+  studyKind?: StudyKind
   excludedDates: DateStr[]
 }
 

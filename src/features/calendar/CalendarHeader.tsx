@@ -5,7 +5,7 @@ import type { DateStr } from '../../domain/dates'
 import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/icons'
 import { PeriodControls, type PeriodNav } from '../../ui/ScreenHeader'
-import { EventDialog, type EventTarget } from '../events/EventDialog'
+import { ItemDialog, type ItemTarget } from '../events/ItemDialog'
 
 interface Props {
   title: string
@@ -22,7 +22,7 @@ interface Props {
 }
 
 export function CalendarHeader({ title, subtitle, view, nav, week, month, newDate, today, categories }: Props) {
-  const [adding, setAdding] = useState<EventTarget>()
+  const [adding, setAdding] = useState<ItemTarget>()
   const views = [
     ['week', 'Tjedan', `/tjedan/${week}`],
     ['month', 'Mjesec', `/mjesec/${month}`],
@@ -54,11 +54,11 @@ export function CalendarHeader({ title, subtitle, view, nav, week, month, newDat
         aria-label="Dodaj događaj"
         disabled={!categories?.length}
         className="grid-flow-col justify-center gap-[7px] px-3.5 text-[15px] [grid-area:add]"
-        onClick={() => setAdding({ date: newDate, categoryId: categories![0].id })}
+        onClick={() => setAdding({ create: 'event', date: newDate, categoryId: categories![0].id })}
       >
         <Icon name="plus" className="size-[18px]" />Događaj
       </Button>
-      <EventDialog target={adding} categories={categories ?? []} today={today} onClose={() => setAdding(undefined)} />
+      <ItemDialog target={adding} categories={categories ?? []} today={today} onClose={() => setAdding(undefined)} />
     </header>
   )
 }

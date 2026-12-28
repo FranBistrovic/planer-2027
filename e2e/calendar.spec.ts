@@ -159,7 +159,8 @@ test('"Odrađeno" stvara jedan trening, a brisanjem je plan opet neodrađen', as
 test('Faks: raspored, obaveze i ispiti nad istim zapisima, kvačica se vidi i na Početnoj', async ({ page }) => {
   await page.goto('#/faks')
   await expect(page.getByRole('heading', { name: 'Sve za faks na jednom mjestu' })).toBeVisible()
-  await page.getByRole('button', { name: 'Dodaj obavezu' }).click()
+  await page.getByRole('button', { name: 'Dodaj', exact: true }).click()
+  await dialog(page).getByRole('radio', { name: 'Obaveza' }).check()
   await expect(dialog(page).getByRole('heading')).toHaveText('Nova obaveza')
   await expect(dialog(page).getByRole('button', { name: 'Obriši' })).toHaveCount(0)
   await dialog(page).getByLabel('Naslov').fill('Prva')

@@ -1,10 +1,11 @@
-import type { PlannerEvent, Shade } from '../../data/types'
+import type { Category, PlannerEvent } from '../../data/types'
 import { addDays, formatDay, formatShort, startOfWeek, weekdayShort, type DateStr } from '../../domain/dates'
 import { countOf } from '../../domain/numbers'
 import { occurrenceKey, type Occurrence } from '../../domain/recurrence'
-import { studyDay } from '../../domain/study'
+import { studyDay, studyKindName } from '../../domain/study'
 import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/icons'
+import { ItemIcon } from '../calendar/ItemIcon'
 
 /** "09:00–10:30", "09:00" ili "cijeli dan". */
 export const eventTime = ({ startTime, endTime }: PlannerEvent) =>
@@ -14,13 +15,13 @@ interface Props {
   day: DateStr
   today: DateStr
   events: PlannerEvent[]
-  shade: Shade
+  category: Category
   onDay: (date: DateStr) => void
   onEdit: (occurrence: Occurrence) => void
 }
 
 /** Traka tjedna i događaji odabranog dana. */
-export function Schedule({ day, today, events, shade, onDay, onEdit }: Props) {
+export function Schedule({ day, today, events, category, onDay, onEdit }: Props) {
   const monday = startOfWeek(day)
   const shown = studyDay(events, day)
   return (
@@ -60,17 +61,22 @@ export function Schedule({ day, today, events, shade, onDay, onEdit }: Props) {
           {shown.map((occurrence) => {
             const { event, start, end } = occurrence
             const time = eventTime(event)
-            const details = [end > start && `do ${formatShort(end, day)}`, event.note].filter(Boolean).join(' · ')
+            const kind = studyKindName(event.studyKind)
+            const details = [kind, end > start && `do ${formatShort(end, day)}`, event.note].filter(Boolean).join(' · ')
             return (
               <li key={occurrenceKey(occurrence)} className="flex border-t border-hair">
                 <button
                   type="button"
-                  aria-label={`Uredi događaj: ${event.title}, ${time}`}
+                  aria-label={`Uredi događaj: ${event.title}, ${[time, kind].filter(Boolean).join(', ')}`}
                   onClick={() => onEdit(occurrence)}
                   className="flex min-h-[46px] min-w-0 flex-1 items-center gap-3 rounded-button px-1.5 py-[3px] text-left leading-tight active:bg-active"
                 >
                   <span className="w-24 flex-none text-[15px] font-semibold whitespace-nowrap tabular-nums">{time}</span>
-                  <span className="h-[26px] w-[3px] flex-none rounded-full" style={{ background: `var(--n${shade})` }} />
+                  <span className="grid w-[18px] flex-none place-items-center">
+                    {event.studyKind
+                      ? <ItemIcon category={category} studyKind={event.studyKind} />
+                      : <span className="h-[26px] w-[3px] rounded-full" style={{ background: `var(--n${category.shade})` }} />}
+                  </span>
                   <span className="min-w-0 flex-1 portrait:flex portrait:items-baseline portrait:justify-between portrait:gap-3.5">
                     <span className="block font-medium wrap-anywhere">{event.title}</span>
                     {details && <span className="block truncate text-[13.5px] text-muted portrait:max-w-[45%] portrait:flex-none">{details}</span>}

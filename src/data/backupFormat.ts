@@ -103,7 +103,7 @@ const RECORDS = {
     id, title: text, date, endDate: date.optional(), startTime: time.optional(), endTime: time.optional(),
     categoryId: id, note: text.optional(),
     recurrence: record({ freq: z.enum(['daily', 'weekly', 'monthly', 'yearly']), until: date.optional() }).optional(),
-    excludedDates: z.array(date), updatedAt: timestamp,
+    studyKind: z.enum(['lecture', 'exercise', 'exam']).optional(), excludedDates: z.array(date), updatedAt: timestamp,
   }),
   categories: record({
     id, name: text, shade, icon: text, order: z.number(), isTraining: z.boolean(), isStudy: z.boolean().optional(),

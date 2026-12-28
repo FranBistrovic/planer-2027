@@ -75,10 +75,10 @@ export const STUDY: Data = {
   events: [
     ...[4, 4, 4, 5, 3].flatMap((count, day) => ['08:15', '10:15', '12:15', '14:15', '16:15'].slice(0, count).map((startTime, i) => ({
       category: 'Faks', title: ['Statistika', 'Metodologija istraživanja', 'Razvojna psihologija, seminar', 'Engleski jezik', 'Vježbe'][i],
-      date: `2027-01-0${day + 4}`, startTime, endTime: `${String(Number(startTime.slice(0, 2)) + 1).padStart(2, '0')}:45`, recurrence: { freq: 'weekly' }, note: `Dvorana ${i + 1}`,
+      date: `2027-01-0${day + 4}`, startTime, endTime: `${String(Number(startTime.slice(0, 2)) + 1).padStart(2, '0')}:45`, recurrence: { freq: 'weekly' }, note: `Dvorana ${i + 1}`, studyKind: i === 4 ? 'exercise' : 'lecture',
     }))),
     ...['2027-01-15', '2027-01-22', '2027-02-02', '2027-02-09', '2027-02-16'].map((date, i) => (
-      { category: 'Faks', title: `Ispit iz dužeg kolegija ${i + 1}`, date, startTime: '17:00', endTime: '18:30', note: 'Dvorana 2' })),
+      { category: 'Faks', title: `Ispit iz dužeg kolegija ${i + 1}`, date, startTime: '17:00', endTime: '18:30', note: 'Dvorana 2', studyKind: 'exam' })),
   ],
   tasks: [
     ...['2027-01-08', '2027-01-13', '2027-01-14', '2027-01-15', '2027-01-15', '2027-01-18', '2027-01-20', '2027-01-21', '2027-01-25', '2027-01-29', undefined, undefined]
@@ -90,7 +90,7 @@ export const STUDY: Data = {
 /** Pun planer: nešto na svakom ekranu, i dan s više stavki nego što stane u Mjesec. */
 export const FULL: Data = {
   events: [
-    { category: 'Faks', title: 'Statistika, predavanje', date: '2027-01-07', startTime: '09:00', endTime: '10:30', recurrence: { freq: 'weekly' }, note: 'Dvorana 5' },
+    { category: 'Faks', title: 'Statistika, predavanje', date: '2027-01-07', startTime: '09:00', endTime: '10:30', recurrence: { freq: 'weekly' }, note: 'Dvorana 5', studyKind: 'lecture' },
     { category: 'Faks', title: 'Zimski ispitni rok', date: '2027-02-01', endDate: '2027-02-12' },
     { category: 'Trening', title: 'Pilates', date: '2027-01-05', startTime: '18:30', endTime: '19:30', recurrence: { freq: 'weekly' } },
     { category: 'Trening', title: 'Trčanje', date: '2027-01-14', startTime: '18:30' },
@@ -108,7 +108,8 @@ export const FULL: Data = {
     { category: 'Bookclub', title: 'Preuzeti knjige', date: '2027-01-13', startTime: '13:30' },
     { category: 'Posao', title: 'Zamjena', date: '2027-01-13', startTime: '13:45', endTime: '14:30' },
     { category: 'Zabava', title: 'Izlet u prirodu', date: '2027-01-16', endDate: '2027-01-17' },
-    { category: 'Faks', title: 'Kratki test', date: '2027-01-15', startTime: '09:30', endTime: '10:00' },
+    { category: 'Faks', title: 'Kratki test', date: '2027-01-15', startTime: '09:30', endTime: '10:00', studyKind: 'exam' },
+    { category: 'Faks', title: 'Praktikum', date: '2027-01-11', startTime: '12:00', endTime: '14:00', studyKind: 'exercise' },
     { category: 'Faks', title: 'Dan otvorenih vrata', date: '2027-01-15' },
   ],
   tasks: [

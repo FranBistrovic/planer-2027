@@ -27,7 +27,7 @@ export const deleteTask = (id: string) => db.tasks.delete(id)
 export const restoreTask = (task: Task) => db.tasks.put({ ...task, updatedAt: Date.now() })
 
 /** Vrijeme postoji samo uz datum. Prazna polja se ne spremaju. */
-function withValidTime(task: Task): Task {
+export function withValidTime(task: Task): Task {
   const valid = task.date ? task : { ...task, time: undefined }
   return Object.fromEntries(Object.entries(valid).filter(([, value]) => value !== undefined)) as unknown as Task
 }

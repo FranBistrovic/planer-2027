@@ -11,12 +11,9 @@ import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
 import { saved, showToast } from '../../ui/toast'
 import { useHeldDone } from '../../ui/useHeldDone'
-import { EventDialog, type EventTarget } from '../events/EventDialog'
+import { ItemDialog, type ItemTarget } from '../events/ItemDialog'
 import { CategoryGroup, EMPTY_DRAFT, type Draft } from './CategoryGroup'
 import { assignColumns, type Columns } from './columns'
-import { NewTaskDialog } from './NewTaskDialog'
-import { removeTask } from './removeTask'
-import { TaskDialog } from './TaskDialog'
 import { TripCard } from './TripCard'
 import { WorkoutForm } from './Workouts'
 
@@ -31,9 +28,7 @@ type Props = Pick<DayData, 'date' | 'today' | 'categories' | 'tasks' | 'events' 
 
 export function TaskBoard({ date, today, categories, tasks, events, trips, trained }: Props) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
-  const [editing, setEditing] = useState<Task>()
-  const [adding, setAdding] = useState(false)
-  const [target, setTarget] = useState<EventTarget>()
+  const [target, setTarget] = useState<ItemTarget>()
   const [training, setTraining] = useState<Occurrence>()
 
   const { isDone, hold } = useHeldDone()
@@ -77,15 +72,13 @@ export function TaskBoard({ date, today, categories, tasks, events, trips, train
 
   function toggle(task: Task) {
     hold(task)
-    void change(task, { doneDate: task.doneDate ? undefined : currentDay() })
+    const doneDate = task.doneDate ? undefined : currentDay()
+    const message = hiddenMessage({ ...task, doneDate })
+    void saved(updateTask(task.id, { doneDate })).then((ok) => { if (ok && message) showToast(message) })
   }
 
-  async function change(task: Task, changes: Partial<Task>) {
-    const ok = await saved(updateTask(task.id, changes))
-    const next = { ...task, ...changes }
-    if (ok && !isShownOn(next, date, today)) showToast(movedMessage(next, today))
-    return ok
-  }
+  /** Obaveza koja se više ne vidi na prikazanom danu. */
+  const hiddenMessage = (task: Pick<Task, 'date' | 'doneDate'>) => (isShownOn(task, date, today) ? undefined : movedMessage(task, today))
 
   const done = tasks.filter((t) => t.doneDate).length
   const overdue = tasks.filter((t) => isOverdue(t, today)).length
@@ -101,10 +94,10 @@ export function TaskBoard({ date, today, categories, tasks, events, trips, train
           <p role="status" className="text-[15px] text-muted">{summary}</p>
         </div>
         <div className="flex flex-none gap-2">
-          <Button aria-label="Dodaj obavezu" className={chip} onClick={() => setAdding(true)}>
+          <Button aria-label="Dodaj obavezu" className={chip} onClick={() => setTarget({ create: 'task', brief: true, date, categoryId: categories[0].id })}>
             <Icon name="plus" className="size-[18px] text-accent" />Obaveza
           </Button>
-          <Button aria-label="Dodaj događaj" className={chip} onClick={() => setTarget({ date, categoryId: categories[0].id })}>
+          <Button aria-label="Dodaj događaj" className={chip} onClick={() => setTarget({ create: 'event', date, categoryId: categories[0].id })}>
             <Icon name="plus" className="size-[18px] text-accent" />Događaj
           </Button>
         </div>
@@ -125,7 +118,7 @@ export function TaskBoard({ date, today, categories, tasks, events, trips, train
                 onDraft={(draft) => setDraft(g.category.id, draft)}
                 onAdd={(draft) => add(g.category.id, draft)}
                 onToggle={toggle}
-                onEdit={setEditing}
+                onEdit={(task) => setTarget({ task })}
                 onEditEvent={setTarget}
                 onTrain={setTraining}
               />
@@ -134,18 +127,10 @@ export function TaskBoard({ date, today, categories, tasks, events, trips, train
         ))}
       </div>
 
-      <TaskDialog
-        task={editing}
-        categories={categories}
-        onClose={() => setEditing(undefined)}
-        onSave={(changes) => change(editing!, changes)}
-        onDelete={removeTask}
-      />
-      <EventDialog target={target} categories={categories} today={today} onClose={() => setTarget(undefined)} />
+      <ItemDialog target={target} categories={categories} today={today} taskMessage={hiddenMessage} onClose={() => setTarget(undefined)} />
       <Dialog open={!!training} title="Odrađeno" onClose={() => setTraining(undefined)}>
         {training && <WorkoutForm date={training.start} plan={training} onClose={() => setTraining(undefined)} />}
       </Dialog>
-      <NewTaskDialog open={adding} categories={categories} onClose={() => setAdding(false)} onSave={(task) => saved(addTask({ ...task, date }))} />
     </GlassCard>
   )
 }

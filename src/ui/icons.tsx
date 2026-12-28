@@ -44,6 +44,10 @@ const ICONS = {
   cup: <path d="M5.5 4h13l-1.6 15a1.8 1.8 0 01-1.8 1.6H8.9A1.8 1.8 0 017.1 19zM6.3 11h11.4" />,
   pill: <><rect x="2.8" y="8" width="18.4" height="8" rx="4" transform="rotate(-45 12 12)" /><path d="M9.2 9.2l5.6 5.6" /></>,
   note: <><path d="M9 17.5V6l10-2v11.5" /><circle cx="6.5" cy="17.5" r="2.5" /><circle cx="16.5" cy="15.5" r="2.5" /></>,
+  lecture: <><rect x="3.5" y="4.500" width="17" height="11" rx="2" /><path d="M7.500 8.500h7M7.500 11.500h4M12 15.500V20M8.500 20h7" /></>,
+  exercise: <path d="M9 4h6M10.300 4v5.500L5.300 17.800A1.600 1.600 0 006.700 20.200h10.600a1.600 1.600 0 001.400-2.400L13.700 9.500V4M8 14.500h8" />,
+  exam: <><path d="M14 3.500H7.500a2 2 0 00-2 2v13a2 2 0 002 2h9a2 2 0 002-2V8zM14 3.500V8h4.500" /><path d="M9 14l2.200 2.200L15 12" /></>,
+  task: <><circle cx="12" cy="12" r="8.500" /><path d="M8.300 12.300l2.600 2.600 4.800-5.300" /></>,
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof ICONS

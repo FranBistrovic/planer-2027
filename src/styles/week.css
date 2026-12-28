@@ -256,6 +256,17 @@
     color: var(--muted);
   }
 
+  .week-kind {
+    position: absolute;
+    inset: auto 2px 2px 5px;
+    line-height: 16px;
+    overflow: hidden;
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--muted);
+  }
+
   .week-slab .week-title {
     -webkit-line-clamp: var(--week-lines);
   }

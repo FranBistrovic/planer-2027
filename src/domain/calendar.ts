@@ -1,4 +1,4 @@
-import type { Category, PlannerEvent, Task } from '../data/types'
+import type { Category, PlannerEvent, StudyKind, Task } from '../data/types'
 import { addDays, startOfWeek, type DateStr } from './dates'
 import { occurrenceKey, occurrences } from './recurrence'
 import type { Trip } from './wishes'
@@ -10,6 +10,7 @@ export interface CalendarItem {
   title: string
   categoryId: string
   time?: string
+  studyKind?: StudyKind
   done: boolean
 }
 
@@ -42,7 +43,7 @@ export function itemsByDay(events: PlannerEvent[], tasks: Task[], trips: Trip[],
   for (const event of events) {
     for (const o of occurrences(event, from, to)) {
       putAll(o.start, o.end, {
-        key: occurrenceKey(o), kind: 'event', title: event.title, categoryId: event.categoryId, time: event.startTime, done: false,
+        key: occurrenceKey(o), kind: 'event', title: event.title, categoryId: event.categoryId, time: event.startTime, studyKind: event.studyKind, done: false,
       })
     }
   }

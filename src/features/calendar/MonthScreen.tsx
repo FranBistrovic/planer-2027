@@ -69,7 +69,7 @@ function MonthGrid({ month, today, categories, events, tasks, trips }: Agenda & 
               {holiday && <span className="month-holiday">{holiday.name}</span>}
               {items.map((i) => (
                 <span key={i.key} data-item className={`month-item ${i.done ? 'is-done' : ''}`}>
-                  <ItemIcon category={byId.get(i.categoryId)} task={i.kind === 'task'} />
+                  <ItemIcon category={byId.get(i.categoryId)} task={i.kind === 'task'} studyKind={i.studyKind} />
                   <span className="month-title">{i.title}</span>
                 </span>
               ))}
@@ -78,7 +78,7 @@ function MonthGrid({ month, today, categories, events, tasks, trips }: Agenda & 
           )
         })}
       </div>
-      {any ? <Legend /> : (
+      {any ? <Legend items={days} /> : (
         <p className="px-1.5 pt-2 pb-0.5 text-[14px]">Ovaj mjesec još nema događaja ni obaveza. Dodirni dan ili gumb „Događaj“ za prvi unos.</p>
       )}
     </>

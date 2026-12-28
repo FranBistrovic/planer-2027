@@ -1,6 +1,18 @@
-import type { PlannerEvent, Task } from '../data/types'
+import type { PlannerEvent, StudyKind, Task } from '../data/types'
 import type { DateStr } from './dates'
 import { occurrences, type Occurrence } from './recurrence'
+
+/** Ono što se bira u obrascu: vrsta događaja ili obaveza. */
+export type StudyChoice = StudyKind | 'task'
+
+export const STUDY_CHOICES: { value: StudyChoice; name: string; fresh: string; into: string }[] = [
+  { value: 'lecture', name: 'Predavanje', fresh: 'Novo predavanje', into: 'predavanje' },
+  { value: 'exercise', name: 'Vježbe', fresh: 'Nove vježbe', into: 'vježbe' },
+  { value: 'exam', name: 'Ispit', fresh: 'Novi ispit', into: 'ispit' },
+  { value: 'task', name: 'Obaveza', fresh: 'Nova obaveza', into: 'obavezu' },
+]
+export const studyChoice = (choice: StudyChoice) => STUDY_CHOICES.find((c) => c.value === choice)!
+export const studyKindName = (kind: StudyKind | undefined) => kind && studyChoice(kind).name
 
 // Veće od svakog datuma i vremena.
 const LAST = '~'
@@ -31,10 +43,13 @@ const eventKey = (o: Occurrence) => [o.event.startTime ?? '', o.event.endTime ??
 export const studyDay = (events: PlannerEvent[], date: DateStr): Occurrence[] =>
   events.flatMap((e) => occurrences(e, date, date)).sort((a, b) => compare(eventKey(a), eventKey(b)))
 
-/** Ispiti i rokovi: jednokratni događaji koji još nisu prošli. Nizovi su samo u rasporedu. */
+/**
+ * Ispiti i rokovi: ispiti i jednokratni događaji bez vrste koji još nisu prošli.
+ * Predavanja, vježbe i nizovi su samo u rasporedu.
+ */
 export const upcomingOnce = (events: PlannerEvent[], today: DateStr): Occurrence[] =>
   events
-    .filter((e) => !e.recurrence)
+    .filter((e) => !e.recurrence && (!e.studyKind || e.studyKind === 'exam'))
     .flatMap((e) => occurrences(e, today, LATEST))
     .sort((a, b) => compare([a.start, ...eventKey(a)], [b.start, ...eventKey(b)]))
 

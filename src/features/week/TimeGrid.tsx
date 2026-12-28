@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import type { CategoryLook } from '../../domain/calendar'
 import { formatDay, weekdayShort, type DateStr } from '../../domain/dates'
 import { softHyphens } from '../../domain/hyphens'
+import { studyKindName } from '../../domain/study'
 import { toMinutes, toTime } from '../../domain/sleep'
 import { shownHours, SHORTEST, type Hours, type Slot } from '../../domain/week'
 import { useTime } from '../../ui/useToday'
@@ -61,6 +62,7 @@ export function TimeGrid({ dates, today, slots, columns, compact, categories, on
               width={columns[day].width}
               compact={compact}
               category={categories.get(slot.categoryId)}
+              now={date === today && showNow ? now : undefined}
               lifted={drag?.slot.key === slot.key}
               onOpen={() => onOpen(slot)}
               onPress={(e) => { if (slot.first) press.current?.(e, slot, day) }}
@@ -87,12 +89,14 @@ interface BlockProps {
   width: number
   compact: boolean
   category: CategoryLook | undefined
+  /** Minute sadašnjeg vremena, samo na današnjem danu. */
+  now: number | undefined
   lifted: boolean
   onOpen: () => void
   onPress: (event: React.PointerEvent) => void
 }
 
-function Block({ slot, date, hours, width, compact, category, lifted, onOpen, onPress }: BlockProps) {
+function Block({ slot, date, hours, width, compact, category, now, lifted, onOpen, onPress }: BlockProps) {
   const landscape = useLandscape()
   const lanes = Math.min(slot.lanes, visibleLanes(width))
   const task = slot.kind === 'task'
@@ -116,7 +120,12 @@ function Block({ slot, date, hours, width, compact, category, lifted, onOpen, on
   const lines = small
     ? Math.min(slim ? 3 : 2, Math.floor(box.height / (landscape ? 14 : 13)))
     : Math.max(1, Math.min(slim ? 9 : box.width < 73 ? 3 : 2, Math.floor((box.height - 21) / line)))
-  const icon = <ItemIcon category={category} task={task} />
+  const icon = <ItemIcon category={category} task={task} studyKind={slot.studyKind} />
+  const kind = studyKindName(slot.studyKind)
+  // Naziv vrste dobiva redak samo ako ga naslov ne treba.
+  // Stoji na dnu, a dok onuda prolazi crta sadašnjeg vremena ostaje samo sličica.
+  const crossed = now !== undefined && now > slot.to - 20 && now < slot.to + 2
+  const showKind = kind && !small && !slim && !crossed && (box.height - 21) / line >= lines + 1.1
 
   return (
     <button
@@ -124,7 +133,7 @@ function Block({ slot, date, hours, width, compact, category, lifted, onOpen, on
       className={`week-block ${small ? 'is-small' : ''} ${slim ? 'is-slim' : ''} ${slot.done ? 'is-done' : ''} ${lifted ? 'is-lifted' : ''}`}
       style={touch}
       aria-label={[
-        `${category?.name ?? ''}: ${slot.title}`, slot.time, task && 'obaveza', slot.done && 'gotovo', formatDay(date),
+        `${category?.name ?? ''}: ${slot.title}`, slot.time, kind, task && 'obaveza', slot.done && 'gotovo', formatDay(date),
       ].filter(Boolean).join(', ')}
       onClick={onOpen}
       onPointerDown={onPress}
@@ -139,6 +148,7 @@ function Block({ slot, date, hours, width, compact, category, lifted, onOpen, on
         <span className="week-inner">
           {small ? icon : <span className="week-time">{icon}{!slim && slot.first && slot.time?.slice(0, 5)}</span>}
           <span className="week-title">{softHyphens(slot.title)}</span>
+          {showKind && <span className="week-kind">{kind}</span>}
         </span>
       </span>
     </button>

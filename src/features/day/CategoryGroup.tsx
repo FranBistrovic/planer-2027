@@ -3,6 +3,7 @@ import type { Category, Task } from '../../data/types'
 import { formatShort, type DateStr } from '../../domain/dates'
 import { frequencyName } from '../../domain/events'
 import type { Occurrence } from '../../domain/recurrence'
+import { studyKindName } from '../../domain/study'
 import { isOverdue, type Entry } from '../../domain/tasks'
 import { Button } from '../../ui/Button'
 import { CategoryIcon } from '../../ui/CategoryIcon'
@@ -10,7 +11,8 @@ import { Checkmark } from '../../ui/Checkmark'
 import { Icon } from '../../ui/icons'
 import { openPicker } from '../../ui/openPicker'
 import { useSlide } from '../../ui/useSlide'
-import type { EventTarget } from '../events/EventDialog'
+import type { ItemTarget } from '../events/ItemDialog'
+import { ItemIcon } from '../calendar/ItemIcon'
 
 /** Nedovršen brzi unos. */
 export interface Draft {
@@ -32,7 +34,7 @@ interface Props {
   onAdd: (draft: Draft) => void
   onToggle: (task: Task) => void
   onEdit: (task: Task) => void
-  onEditEvent: (target: EventTarget) => void
+  onEditEvent: (target: ItemTarget) => void
   onTrain: (occurrence: Occurrence) => void
 }
 
@@ -103,7 +105,9 @@ interface EventRowProps extends Pick<Props, 'category' | 'today' | 'onEditEvent'
 
 function EventRow({ occurrence, category, today, done, onEditEvent, onTrain }: EventRowProps) {
   const { event, start, end } = occurrence
+  const kind = studyKindName(event.studyKind)
   const details = [
+    kind,
     end > start ? `${formatShort(start, today)} – ${formatShort(end, today)}` : event.endTime && `do ${event.endTime}`,
     event.recurrence && `ponavlja se ${frequencyName(event)}`,
     event.note,
@@ -112,11 +116,13 @@ function EventRow({ occurrence, category, today, done, onEditEvent, onTrain }: E
     <>
       {/* Oznaka stoji u stupcu kvačica, da su sva vremena poravnata. */}
       <span className="grid w-11 flex-none place-items-center">
-        <span className="h-[26px] w-[3px] rounded-full" style={{ background: `var(--n${category.shade})` }} />
+        {event.studyKind
+          ? <ItemIcon category={category} studyKind={event.studyKind} />
+          : <span className="h-[26px] w-[3px] rounded-full" style={{ background: `var(--n${category.shade})` }} />}
       </span>
       <button
         type="button"
-        aria-label={[`Uredi događaj: ${event.title}`, event.startTime ?? 'cijeli dan'].join(', ')}
+        aria-label={[`Uredi događaj: ${event.title}`, event.startTime ?? 'cijeli dan', kind].filter(Boolean).join(', ')}
         onClick={() => onEditEvent({ event, start })}
         className="flex min-h-11 min-w-0 flex-1 items-center rounded-button p-1 text-left leading-tight active:bg-active"
       >

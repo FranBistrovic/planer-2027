@@ -70,7 +70,7 @@ export function weekSlots(events: PlannerEvent[], tasks: Task[], monday: DateStr
         // Završetak točno u ponoć nema dio u sljedećem danu.
         if (end <= from && !first) return
         add(day, {
-          key: occurrenceKey(o), kind: 'event', title: event.title, categoryId: event.categoryId, done: false,
+          key: occurrenceKey(o), kind: 'event', title: event.title, categoryId: event.categoryId, studyKind: event.studyKind, done: false,
           time: event.endTime ? `${event.startTime}–${event.endTime}` : event.startTime,
           from, to: Math.min(DAY, end > from ? end : from + SHORTEST), first, continues: !last,
         })

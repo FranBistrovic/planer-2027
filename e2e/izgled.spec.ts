@@ -142,9 +142,6 @@ test('dijalozi i poruke na Početnoj', ALL, async ({ page }, info) => {
   for (const [button, name] of [
     [/^Uredi: Poslati raspored smjena/, 'dijalog-obaveza'],
     ['Dodaj obavezu', 'dijalog-nova-obaveza'],
-    ['Dodaj trening', 'dijalog-trening'],
-    [/^Uredi događaj: Statistika/, 'dijalog-događaj'],
-    ['Odrađeno: Trčanje', 'dijalog-odrađeno'],
   ] as const) {
     await page.getByRole('button', { name: button }).click()
     await expect(dialog(page)).toBeVisible()
@@ -157,10 +154,6 @@ test('dijalozi i poruke na Početnoj', ALL, async ({ page }, info) => {
       await page.keyboard.press('Escape')
       await expect(dialog(page)).toHaveCount(1)
     }
-    if (name === 'dijalog-događaj') {
-      await dialog(page).getByRole('button', { name: 'Obriši' }).click()
-      await look(page, info, 'dijalog-brisanje-događaja', { dialog: true })
-    }
     await closeDialog(page)
   }
 
@@ -170,6 +163,24 @@ test('dijalozi i poruke na Početnoj', ALL, async ({ page }, info) => {
   await expect(page.getByText('Obaveza je obrisana')).toBeVisible()
   // Samo poruka: tekst koji ona prekriva ne može se mjeriti.
   await look(page, info, 'Dan-obrisano', { only: ['Obaveza je obrisana', 'Poništi'] })
+})
+
+test('dijalozi događaja i treninga na Početnoj', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  for (const [button, name] of [
+    ['Dodaj trening', 'dijalog-trening'],
+    [/^Uredi događaj: Statistika/, 'dijalog-događaj'],
+    ['Odrađeno: Trčanje', 'dijalog-odrađeno'],
+  ] as const) {
+    await page.getByRole('button', { name: button }).click()
+    await expect(dialog(page)).toBeVisible()
+    await look(page, info, name, { dialog: true })
+    if (name === 'dijalog-događaj') {
+      await dialog(page).getByRole('button', { name: 'Obriši' }).click()
+      await look(page, info, 'dijalog-brisanje-događaja', { dialog: true })
+    }
+    await closeDialog(page)
+  }
 })
 
 test('dan samo s putovanjem i događajem', ALL, async ({ page }, info) => {
@@ -206,6 +217,22 @@ test('popunjen Kalendar i Faks', ALL, async ({ page }, info) => {
   await page.goto('#/faks')
   await expect(page.getByRole('region', { name: 'Raspored' })).toContainText('Statistika, predavanje')
   await look(page, info, 'Faks-popunjen')
+})
+
+test('obrasci po vrsti i upozorenje za niz u Faksu', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  await page.goto('#/faks')
+  await page.getByRole('button', { name: 'Dodaj', exact: true }).click()
+  for (const kind of ['Predavanje', 'Ispit', 'Obaveza']) {
+    await dialog(page).getByRole('radio', { name: kind }).check()
+    await look(page, info, `dijalog-vrsta-${kind}`, { dialog: true })
+  }
+  await closeDialog(page)
+  await page.getByRole('button', { name: /^Uredi događaj: Statistika/ }).click()
+  await dialog(page).getByRole('radio', { name: 'Obaveza' }).check()
+  await dialog(page).getByRole('button', { name: 'Spremi' }).click()
+  await expect(dialog(page)).toContainText('Od cijelog niza ostaje samo jedna obaveza')
+  await look(page, info, 'dijalog-niz-u-obavezu', { dialog: true })
 })
 
 test('pun Faks: raspored dana i prve obaveze bez pomicanja', ALL, async ({ page }, info) => {

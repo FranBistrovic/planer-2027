@@ -31,7 +31,7 @@ const seedHidden = (page: Page) => page.evaluate(() => new Promise<void>((resolv
   open.onsuccess = () => {
     const db = open.result
     const tx = db.transaction(['events', 'books', 'bookPages', 'covers', 'wishes', 'wishImages', 'moneyEntries'], 'readwrite')
-    tx.objectStore('events').put({ id: 'e', title: 'Događaj', date: '2027-01-14', categoryId: 'k', excludedDates: [], updatedAt: 1 })
+    tx.objectStore('events').put({ id: 'e', title: 'Događaj', date: '2027-01-14', categoryId: 'k', studyKind: 'exam', excludedDates: [], updatedAt: 1 })
     tx.objectStore('books').put({ id: 'b', title: 'Knjiga', status: 'read', coverShade: 2, quotes: ['citat'], createdAt: 1, updatedAt: 1 })
     tx.objectStore('bookPages').put({ id: 'p', bookId: 'b', date: '2027-01-14', pages: 40, createdAt: 1, updatedAt: 1 })
     tx.objectStore('covers').put({ bookId: 'b', data: Uint8Array.from({ length: 40_000 }, (_, i) => i % 256).buffer, mime: 'image/jpeg', updatedAt: 1 })

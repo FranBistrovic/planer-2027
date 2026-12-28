@@ -55,6 +55,7 @@ async function fillAll() {
       id: 'e2', title: 'Niz', date: DAY, endDate: '2027-01-15', startTime: '09:00', endTime: '10:30', categoryId, note: 'n',
       recurrence: { freq: 'weekly', until: '2027-06-30' }, excludedDates: ['2027-01-21'], updatedAt: 2,
     },
+    { id: 'e3', title: 'Ispit', date: DAY, categoryId, studyKind: 'exam', excludedDates: [], updatedAt: 3 },
   ])
   const reading = await saveBook(undefined, { title: 'Čitam', status: 'reading', totalPages: 300, coverShade: 3 }, DAY)
   await addPages(reading.id, 40, DAY)
@@ -201,6 +202,7 @@ describe('neispravna datoteka', () => {
     ['neispravno vrijeme', (r) => { r.data.sleep[0].bedTime = '25:00' }],
     ['broj kao tekst', (r) => { r.data.drinks[0].ml = '200' }],
     ['nepoznato doba dana', (r) => { r.data.medicationPlans[0].slots = [{ part: 'x' }] }],
+    ['nepoznata vrsta događaja', (r) => { r.data.events[0].studyKind = 'x' }],
     ['nepoznato raspoloženje', (r) => { r.data.moods[0].score = 6 }],
     ['previše koraka', (r) => { r.data.steps[0].count = 100_001 }],
     ['necijeli koraci', (r) => { r.data.steps[0].count = 1.5 }],

@@ -2,8 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { moveEvent, moveOccurrence, useAgenda, type Agenda } from '../../data/events'
 import { useLatest } from '../../data/live'
-import { updateTask, type TaskFields } from '../../data/tasks'
-import type { Task } from '../../data/types'
+import { updateTask } from '../../data/tasks'
 import { useWeek } from '../../data/week'
 import { categoryLooks, itemsByDay, monthOfWeek } from '../../domain/calendar'
 import { addDays, formatDay, formatWeek, isDateStr, startOfWeek, type DateStr } from '../../domain/dates'
@@ -17,9 +16,7 @@ import { saved, showToast } from '../../ui/toast'
 import { useToday } from '../../ui/useToday'
 import { CalendarHeader } from '../calendar/CalendarHeader'
 import { Legend } from '../calendar/ItemIcon'
-import { removeTask } from '../day/removeTask'
-import { TaskDialog } from '../day/TaskDialog'
-import { EventDialog, type EventTarget } from '../events/EventDialog'
+import { ItemDialog, type ItemTarget } from '../events/ItemDialog'
 import { AllDayRow } from './AllDayRow'
 import { DayHeads } from './DayHeads'
 import { MoveDialog, type Move } from './MoveDialog'
@@ -63,8 +60,7 @@ export function WeekScreen() {
 function Week({ today, records, categories, events, tasks, trips }: Agenda & { today: DateStr; records: WeekRecords }) {
   const { monday } = records
   const navigate = useNavigate()
-  const [target, setTarget] = useState<EventTarget>()
-  const [editing, setEditing] = useState<Task>()
+  const [target, setTarget] = useState<ItemTarget>()
   const [moving, setMoving] = useState<Move>()
   const byId = useMemo(() => categoryLooks(categories), [categories])
   const slots = useMemo(() => weekSlots(events, tasks, monday), [events, tasks, monday])
@@ -79,7 +75,10 @@ function Week({ today, records, categories, events, tasks, trips }: Agenda & { t
 
   function open({ key, kind }: Pick<Slot, 'key' | 'kind'>) {
     if (kind === 'trip') return void navigate(`/zelje/${key}`)
-    if (kind === 'task') return setEditing(tasks.find((t) => t.id === key))
+    if (kind === 'task') {
+      const task = tasks.find((t) => t.id === key)
+      return setTarget(task && { task })
+    }
     const { event, start } = eventOf(key)
     if (event) setTarget({ event, start })
   }
@@ -87,7 +86,7 @@ function Week({ today, records, categories, events, tasks, trips }: Agenda & { t
   function create(day: number, minutes: number) {
     const end = minutes + 60
     setTarget({
-      date: addDays(monday, day), categoryId: categories[0].id, startTime: toTime(minutes), endTime: end < 24 * 60 ? toTime(end) : undefined,
+      create: 'event', date: addDays(monday, day), categoryId: categories[0].id, startTime: toTime(minutes), endTime: end < 24 * 60 ? toTime(end) : undefined,
     })
   }
 
@@ -121,13 +120,6 @@ function Week({ today, records, categories, events, tasks, trips }: Agenda & { t
     })
   }
 
-  async function saveTask(changes: TaskFields) {
-    const ok = await saved(updateTask(editing!.id, changes))
-    const inside = changes.date && startOfWeek(changes.date) === monday
-    if (ok && !inside) showToast(movedMessage(changes, today))
-    return ok
-  }
-
   const empty = !items.size && !days.some((d) => holidayOn(d.date) || d.sleep !== undefined || d.water !== undefined || d.workouts.length || d.taken)
 
   return (
@@ -154,14 +146,19 @@ function Week({ today, records, categories, events, tasks, trips }: Agenda & { t
         <WeekRows days={days} today={today} medications={records.medications.length > 0} />
       </GlassCard>
       <WeekSummary days={days} today={today} />
-      <Legend>
+      <Legend items={items}>
         <span className="flex items-center gap-1.5">
           <svg width="22" height="4" aria-hidden="true"><path d="M0 2H22" className="week-goal" /></svg>Dnevni cilj
         </span>
       </Legend>
 
-      <EventDialog target={target} categories={categories} today={today} onClose={() => setTarget(undefined)} />
-      <TaskDialog task={editing} categories={categories} onClose={() => setEditing(undefined)} onSave={saveTask} onDelete={removeTask} />
+      <ItemDialog
+        target={target}
+        categories={categories}
+        today={today}
+        taskMessage={(task) => (task.date && startOfWeek(task.date) === monday ? undefined : movedMessage(task, today))}
+        onClose={() => setTarget(undefined)}
+      />
       <MoveDialog move={moving} today={today} onClose={() => setMoving(undefined)} />
     </>
   )
