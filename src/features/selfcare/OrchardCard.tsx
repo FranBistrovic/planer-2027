@@ -7,7 +7,7 @@ import { formatDuration } from '../../domain/sleep'
 import { Button } from '../../ui/Button'
 import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
-import { Island, IslandDefs, SmallIsland, type Grown } from './Island'
+import { Meadow, MeadowDefs, SmallMeadow, type Grown } from './Meadow'
 
 interface Props {
   day: DayData
@@ -18,7 +18,7 @@ interface Props {
   onPeriod: (period: string) => void
 }
 
-/** Otok za mjesec ili 12 otoka za godinu, a ispod njih ciljevi prikazanog dana. */
+/** Livada za mjesec ili 12 livada za godinu, a ispod njih ciljevi prikazanog dana. */
 export function OrchardCard({ day, today, period, grown, onPeriod }: Props) {
   const monthButton = useRef<HTMLButtonElement>(null)
   const isMonth = period.length === 7
@@ -36,7 +36,7 @@ export function OrchardCard({ day, today, period, grown, onPeriod }: Props) {
 
   return (
     <GlassCard aria-labelledby="vocnjak" className="px-3.5 pt-3 pb-3.5">
-      <IslandDefs />
+      <MeadowDefs />
       <div className="mb-2.5 flex items-center justify-between gap-2.5">
         <h2 id="vocnjak" className="text-[23px]">Voćnjak{isMonth ? `, ${formatMonth(period).toLowerCase()}` : ` ${year}.`}</h2>
         <div className="flex flex-none items-center gap-1.5">
@@ -57,7 +57,7 @@ export function OrchardCard({ day, today, period, grown, onPeriod }: Props) {
         </div>
       </div>
       {isMonth
-        ? <Island month={period} days={datesOfMonth(period)} grown={visible} today={today} />
+        ? <Meadow month={period} days={datesOfMonth(period)} grown={visible} today={today} />
         : <Year year={year} grown={visible} today={today} onMonth={showMonth} />}
       <div className="orchard-goals">
         <Goals day={day} />
@@ -85,10 +85,10 @@ function Year({ year, grown, today, onMonth }: { year: string; grown: Grown; tod
             aria-label={trees ? `${name}, ${trees}` : name}
             aria-current={today.startsWith(month) ? 'date' : undefined}
             onClick={() => onMonth(month)}
-            className="island-month orchard-art"
+            className="meadow-month"
           >
-            <SmallIsland days={days} grown={grown} />
-            <span className="flex min-h-[22px] items-baseline justify-between gap-1.5 px-3">
+            <div className="meadow-small orchard-art"><SmallMeadow days={days} grown={grown} /></div>
+            <span className="flex items-baseline justify-between gap-1.5 px-[11px] pt-[5px] pb-[7px]">
               <span className="text-[15.5px] font-semibold">{name}</span>
               <span className="text-[13.5px] whitespace-nowrap tabular-nums">{trees}</span>
             </span>

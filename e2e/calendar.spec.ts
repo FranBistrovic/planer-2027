@@ -156,7 +156,7 @@ test('"Odrađeno" stvara jedan trening, a brisanjem je plan opet neodrađen', as
   await expect(done).toHaveCount(0)
 })
 
-test('Faks: četiri skupine nad istim zapisima, kvačica se vidi i na Početnoj', async ({ page }) => {
+test('Faks: raspored, obaveze i ispiti nad istim zapisima, kvačica se vidi i na Početnoj', async ({ page }) => {
   await page.goto('#/faks')
   await expect(page.getByRole('heading', { name: 'Sve za faks na jednom mjestu' })).toBeVisible()
   await page.getByRole('button', { name: 'Dodaj obavezu' }).click()
@@ -164,44 +164,60 @@ test('Faks: četiri skupine nad istim zapisima, kvačica se vidi i na Početnoj'
   await expect(dialog(page).getByRole('button', { name: 'Obriši' })).toHaveCount(0)
   await dialog(page).getByLabel('Naslov').fill('Prva')
   await save(page)
-  await expect(group(page, 'Ovaj tjedan').getByRole('listitem')).toHaveText('DanasPrva')
+  const items = (name: string) => page.getByRole('region', { name, exact: true }).getByRole('listitem')
+  await expect(items('Obaveze')).toHaveText('PrvaDanas')
+  await expect(items('Raspored')).toHaveCount(0)
 
   await seed(page, {
     events: [
-      { category: 'Faks', title: 'Predavanje', date: '2027-01-07', startTime: '09:00', endTime: '10:30', recurrence: { freq: 'weekly' } },
+      { category: 'Faks', title: 'Predavanje', date: '2027-01-07', startTime: '09:00', endTime: '10:30', recurrence: { freq: 'weekly' }, note: 'Dvorana 5' },
+      { category: 'Faks', title: 'Kolokvij', date: '2027-01-21', startTime: '08:00' },
+      { category: 'Faks', title: 'Prošli ispit', date: '2027-01-13' },
       { category: 'Posao', title: 'Smjena', date: '2027-01-14' },
     ],
     tasks: [
       { category: 'Faks', title: 'Stara', date: '2027-01-13' },
       { category: 'Faks', title: 'Bez datuma' },
-      { category: 'Faks', title: 'Kasnija', date: '2027-01-18' },
+      { category: 'Faks', title: 'Kasnija', date: '2027-01-18', time: '12:00', note: 'Referada' },
       { category: 'Posao', title: 'Tuđa', date: '2027-01-14' },
     ],
   })
   await page.getByRole('link', { name: 'Faks', exact: true }).click()
-  const items = (name: string) => group(page, name).getByRole('listitem')
-  await expect(items('Zaostalo')).toHaveText(['Sri, 13. 1.Stara'])
-  await expect(items('Ovaj tjedan')).toHaveText(['Danas09:00–10:30Predavanjeponavlja se tjedno', 'DanasPrva'])
-  await expect(items('Kasnije')).toHaveText(['Pon, 18. 1.Kasnija', /^Čet, 21\. 1\..*Predavanje/, 'Bez datumaBez datuma'])
-  await expect(items('Gotovo')).toHaveText([/^Čet, 7\. 1\..*Predavanje/])
+  await expect(items('Raspored')).toHaveText(['09:00–10:30PredavanjeDvorana 5'])
+  await expect(items('Obaveze')).toHaveText(['StaraZaostaloSri, 13. 1.', 'PrvaDanas', 'KasnijaPon, 18. 1., 12:00 · Referada', 'Bez datumaBez datuma'])
+  await expect(items('Ispiti i rokovi')).toHaveText(['21. 1.četKolokvij08:00'])
 
+  // Dovršena prelazi u sklopljeno Gotovo, a ista je na Početnoj.
+  const done = page.getByRole('button', { name: /^Gotovo/ })
+  await expect(done).toHaveCount(0)
   await page.getByRole('checkbox', { name: 'Gotovo: Stara' }).click()
-  await expect(items('Gotovo')).toHaveText([/Stara$/, /Predavanje/])
-  await expect(group(page, 'Zaostalo')).toHaveCount(0)
+  await expect(done).toHaveText('Gotovo1')
+  await expect(items('Gotovo')).toHaveCount(0)
+  await done.click()
+  await expect(items('Gotovo')).toHaveText(['StaraSri, 13. 1.'])
   await page.getByRole('link', { name: 'Početna' }).click()
   await expect(page.getByRole('checkbox', { name: 'Gotovo: Stara' })).toBeChecked()
   await page.getByRole('checkbox', { name: 'Gotovo: Prva' }).click()
   await page.getByRole('link', { name: 'Faks', exact: true }).click()
-  await expect(page.getByRole('checkbox', { name: 'Gotovo: Prva' })).toBeChecked()
+  await expect(done).toHaveText('Gotovo2')
   expect(await read(page, 'tasks')).toHaveLength(5)
 
   await page.getByRole('button', { name: /^Uredi: Kasnija/ }).click()
   await dialog(page).getByRole('button', { name: 'Obriši' }).click()
-  await expect(items('Kasnije')).toHaveCount(2)
+  await expect(items('Obaveze')).toHaveCount(1)
   await undo(page)
-  await expect(items('Kasnije')).toHaveCount(3)
-  await page.getByRole('button', { name: /^Uredi događaj: Predavanje, Čet, 21/ }).click()
+  await expect(items('Obaveze')).toHaveCount(2)
+
+  // Listanje tjedna čuva dan u tjednu; prošli ispit ostaje u rasporedu.
+  await page.getByRole('button', { name: 'Srijeda, 13. siječnja, 1 događaj' }).click()
+  await expect(items('Raspored')).toHaveText(['cijeli danProšli ispit'])
+  await page.getByRole('button', { name: 'Četvrtak, 14. siječnja, danas, 1 događaj' }).click()
+  await page.getByRole('button', { name: 'Sljedeći tjedan' }).click()
+  await expect(items('Raspored')).toHaveText(['08:00Kolokvij', /Predavanje/])
+  await page.getByRole('button', { name: /^Uredi događaj: Predavanje/ }).click()
   await dialog(page).getByRole('button', { name: 'Obriši' }).click()
   await dialog(page).getByRole('button', { name: 'Samo četvrtak, 21. siječnja' }).click()
-  await expect(items('Kasnije')).toHaveText([/Kasnija/, /^Čet, 28\. 1\..*Predavanje/, /Bez datuma/])
+  await expect(items('Raspored')).toHaveText(['08:00Kolokvij'])
+  await page.getByRole('button', { name: 'Danas', exact: true }).click()
+  await expect(items('Raspored')).toHaveText([/Predavanje/])
 })

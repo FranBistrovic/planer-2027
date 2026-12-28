@@ -70,6 +70,23 @@ export const ACCOUNT: Data = {
   settings: [{ id: 'settings', theme: 'sustav', reduceTransparency: false, firstUsedAt: 1, accountBaseCents: 110_947 }],
 }
 
+/** Pun semestar: 20 predavanja tjedno (danas 5), 12 obaveza, 5 ispita i nekoliko dovršenih. */
+export const STUDY: Data = {
+  events: [
+    ...[4, 4, 4, 5, 3].flatMap((count, day) => ['08:15', '10:15', '12:15', '14:15', '16:15'].slice(0, count).map((startTime, i) => ({
+      category: 'Faks', title: ['Statistika', 'Metodologija istraživanja', 'Razvojna psihologija, seminar', 'Engleski jezik', 'Vježbe'][i],
+      date: `2027-01-0${day + 4}`, startTime, endTime: `${String(Number(startTime.slice(0, 2)) + 1).padStart(2, '0')}:45`, recurrence: { freq: 'weekly' }, note: `Dvorana ${i + 1}`,
+    }))),
+    ...['2027-01-15', '2027-01-22', '2027-02-02', '2027-02-09', '2027-02-16'].map((date, i) => (
+      { category: 'Faks', title: `Ispit iz dužeg kolegija ${i + 1}`, date, startTime: '17:00', endTime: '18:30', note: 'Dvorana 2' })),
+  ],
+  tasks: [
+    ...['2027-01-08', '2027-01-13', '2027-01-14', '2027-01-15', '2027-01-15', '2027-01-18', '2027-01-20', '2027-01-21', '2027-01-25', '2027-01-29', undefined, undefined]
+      .map((date, i) => ({ category: 'Faks', title: `Predati zadatak za vježbe ${i + 1}`, ...(date && { date }), ...(i % 3 === 0 && { note: 'Statistika, poglavlje 6' }) })),
+    ...[1, 2, 3].map((n) => ({ category: 'Faks', title: `Riješena vježba ${n}`, date: `2027-01-0${n}`, doneDate: `2027-01-0${n}` })),
+  ],
+}
+
 /** Pun planer: nešto na svakom ekranu, i dan s više stavki nego što stane u Mjesec. */
 export const FULL: Data = {
   events: [

@@ -2,9 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { goalDays, heading, NOW, put } from './helpers'
 
 const card = (page: Page) => page.getByRole('region', { name: /^Voćnjak/ })
-const island = (page: Page) => page.getByRole('group', { name: 'Otok voćnjaka' })
-const spots = (page: Page) => island(page).locator('a')
-const spot = (page: Page, label: string) => island(page).locator(`a[aria-label="${label}"]`)
+const meadow = (page: Page) => page.getByRole('group', { name: 'Livada voćnjaka' })
+const spots = (page: Page) => meadow(page).locator('a')
+const spot = (page: Page, label: string) => meadow(page).locator(`a[aria-label="${label}"]`)
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: NOW })
@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('biljka raste sa svakim ciljem, a poništavanje je vraća', async ({ page }) => {
-  // Prazan otok: samo današnje mjesto i kratak opis.
+  // Prazna livada: samo današnje mjesto i kratak opis.
   await expect(spots(page)).toHaveCount(1)
   await expect(spot(page, 'Četvrtak, 14. siječnja, prazno mjesto, danas')).toHaveCount(1)
   await expect(card(page)).toContainText('U siječnju0 stabalaPrvi ispunjeni cilj donosi klicu')
@@ -23,7 +23,7 @@ test('biljka raste sa svakim ciljem, a poništavanje je vraća', async ({ page }
   await page.keyboard.press('Enter')
   await expect(spot(page, 'Četvrtak, 14. siječnja, klica, danas')).toHaveCount(1)
   await expect(card(page).getByRole('group', { name: 'Cilj: Tekućina' }).getByRole('img', { name: 'cilj ispunjen' })).toBeVisible()
-  await expect(island(page).locator('.island-growing')).toHaveCSS('animation-name', 'grow')
+  await expect(meadow(page).locator('.meadow-growing')).toHaveCSS('animation-name', 'grow')
 
   await page.getByRole('button', { name: 'Upiši korake' }).click()
   await page.getByLabel('Ukupan broj koraka za dan').fill('10000')
@@ -41,7 +41,7 @@ test('biljka raste sa svakim ciljem, a poništavanje je vraća', async ({ page }
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: 'Dodaj 500 ml' }).click({ clickCount: 4, delay: 20 })
   await expect(spot(page, 'Četvrtak, 14. siječnja, stablo, danas')).toHaveCount(1)
-  await expect(island(page).locator('.island-growing')).toHaveCSS('animation-name', 'none')
+  await expect(meadow(page).locator('.meadow-growing')).toHaveCSS('animation-name', 'none')
 })
 
 test('mjesec, godina i povratak s biljke na isto mjesto', async ({ page }) => {
@@ -62,7 +62,7 @@ test('mjesec, godina i povratak s biljke na isto mjesto', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Godina' }).click()
   await expect(card(page).getByRole('heading')).toHaveText('Voćnjak 2026.')
-  await expect(card(page).locator('.island-month')).toHaveCount(12)
+  await expect(card(page).locator('.meadow-month')).toHaveCount(12)
   await page.getByRole('button', { name: 'Sljedeća godina' }).click()
   await expect(card(page)).toContainText('U 2027. godini1 stablo1 mladica')
   await expect(page.getByRole('button', { name: 'Veljača', exact: true })).toBeVisible()

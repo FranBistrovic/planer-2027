@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useAgenda, type Agenda } from '../../data/events'
 import { addTask, updateTask, type TaskFields } from '../../data/tasks'
-import type { Shade, Task } from '../../data/types'
+import type { Task } from '../../data/types'
 import { addDays, formatDay, formatShort, weekdayShort, type DateStr } from '../../domain/dates'
-import { frequencyName } from '../../domain/events'
-import { studyGroups, type StudyItem } from '../../domain/study'
+import { occurrenceKey, type Occurrence } from '../../domain/recurrence'
+import { studyTasks, upcomingOnce } from '../../domain/study'
 import { Button } from '../../ui/Button'
 import { Checkmark } from '../../ui/Checkmark'
 import { GlassCard } from '../../ui/GlassCard'
@@ -15,6 +15,7 @@ import { useToday } from '../../ui/useToday'
 import { removeTask } from '../day/removeTask'
 import { TaskDialog } from '../day/TaskDialog'
 import { EventDialog, type EventTarget } from '../events/EventDialog'
+import { eventTime, Schedule } from './Schedule'
 
 export function StudyScreen() {
   const agenda = useAgenda()
@@ -22,40 +23,41 @@ export function StudyScreen() {
   return agenda ? <Study today={today} {...agenda} /> : <h1 className="px-1.5 py-1 text-[31px] tracking-[-.022em]">Faks</h1>
 }
 
-/** Koliko gotovih stavki stoji prije "Prikaži sve". */
-const DONE_SHOWN = 5
+/** Koliko stavki stoji prije "Prikaži sve". */
+const TASKS_SHOWN = 6
+const EXAMS_SHOWN = 3
 
 /** Obaveze i događaji kategorije Faks. Ekran nema vlastitih podataka: sve su to isti zapisi kao na Početnoj. */
 function Study({ today, categories, events, tasks }: Agenda & { today: DateStr }) {
   const [editing, setEditing] = useState<Task | TaskFields>()
   const [target, setTarget] = useState<EventTarget>()
-  const [allDone, setAllDone] = useState(false)
+  // Bez izbora vrijedi današnji dan, i nakon ponoći.
+  const [chosen, setChosen] = useState<DateStr>()
+  const [showDone, setShowDone] = useState(false)
   const { isDone, hold } = useHeldDone()
+  const day = chosen ?? today
 
   // Oznaku uvijek ima točno jedna kategorija; prva je samo zamjena ako je podatak neispravan.
   const study = categories.find((c) => c.isStudy) ?? categories[0]
   const own = <T extends { categoryId: string }>(all: T[]) => all.filter((x) => x.categoryId === study.id)
-  const { late, week, later, done } = studyGroups(own(tasks), own(events), today, isDone)
-  const empty = !(late.length + week.length + later.length + done.length)
+  const [ownTasks, ownEvents] = [own(tasks), own(events)]
+  const { open, done } = studyTasks(ownTasks, today, isDone)
+  const exams = upcomingOnce(ownEvents, today)
+  const empty = !ownTasks.length && !ownEvents.length
+  const editEvent = ({ event, start }: Occurrence) => setTarget({ event, start })
 
-  const rows = (items: StudyItem[]) => (
-    <ul>
-      {items.map((item) => (
-        <StudyRow
-          key={item.key}
-          item={item}
-          today={today}
-          shade={study.shade}
-          onToggle={(task) => { hold(task); void saved(updateTask(task.id, { doneDate: task.doneDate ? undefined : today })) }}
-          onEdit={setEditing}
-          onEditEvent={setTarget}
-        />
-      ))}
-    </ul>
+  const taskRow = (task: Task) => (
+    <TaskRow
+      key={task.id}
+      task={task}
+      today={today}
+      onToggle={() => { hold(task); void saved(updateTask(task.id, { doneDate: task.doneDate ? undefined : today })) }}
+      onEdit={() => setEditing(task)}
+    />
   )
   const buttons = (
     <div className="flex flex-none gap-2">
-      <Button className={add} aria-label="Dodaj događaj" onClick={() => setTarget({ date: today, categoryId: study.id })}>
+      <Button className={add} aria-label="Dodaj događaj" onClick={() => setTarget({ date: day, categoryId: study.id })}>
         <Icon name="plus" className="size-[18px] text-accent" />Događaj
       </Button>
       <Button variant="primary" className={add} aria-label="Dodaj obavezu" onClick={() => setEditing({ title: '', categoryId: study.id, date: today })}>
@@ -89,28 +91,36 @@ function Study({ today, categories, events, tasks }: Agenda & { today: DateStr }
           {buttons}
         </GlassCard>
       ) : (
-        <div className="grid items-start gap-3.5 landscape:grid-cols-2">
-          <div className="grid min-w-0 gap-3.5">
-            {late.length > 0 && <Group title="Zaostalo" count={late.length}>{rows(late)}</Group>}
-            <Group title="Ovaj tjedan" count={week.length}>
-              {week.length ? rows(week) : <p className={none}>Do nedjelje nema ničega za faks.</p>}
-            </Group>
-          </div>
-          <div className="grid min-w-0 gap-3.5">
-            <Group title="Kasnije" count={later.length}>
-              {later.length ? rows(later) : <p className={none}>Još nema ničega za sljedeće tjedne.</p>}
-            </Group>
-            {done.length > 0 && (
-              <Group title="Gotovo" count={done.length}>
-                {rows(allDone ? done : done.slice(0, DONE_SHOWN))}
-                {done.length > DONE_SHOWN && (
-                  <Button className="mx-1.5 mt-2 mb-1 px-3.5 text-[15px]" onClick={() => setAllDone(!allDone)}>
-                    {allDone ? 'Prikaži manje' : `Prikaži sve (${done.length})`}
-                  </Button>
-                )}
-              </Group>
-            )}
-          </div>
+        <div className="study">
+          <Schedule
+            day={day}
+            today={today}
+            events={ownEvents}
+            shade={study.shade}
+            onDay={(date) => setChosen(date === today ? undefined : date)}
+            onEdit={editEvent}
+          />
+          <Group title="Obaveze" area="tasks" items={open} shown={TASKS_SHOWN} none="Sve je riješeno.">{taskRow}</Group>
+          <Group title="Ispiti i rokovi" area="exams" items={exams} shown={EXAMS_SHOWN} none="Nema nadolazećih ispita ni rokova.">
+            {(exam) => <ExamRow key={occurrenceKey(exam)} exam={exam} today={today} onEdit={() => editEvent(exam)} />}
+          </Group>
+          {done.length > 0 && (
+            <section aria-label="Gotovo" className="glass-still px-3 py-1 [grid-area:done]">
+              <h2 className="text-[19px]">
+                <button
+                  type="button"
+                  aria-expanded={showDone}
+                  onClick={() => setShowDone(!showDone)}
+                  className="flex min-h-[46px] w-full items-center gap-2 rounded-button px-1.5 text-left active:bg-active"
+                >
+                  Gotovo
+                  <span className="ml-auto text-[15px] font-[450] text-muted tabular-nums">{done.length}</span>
+                  <Icon name="right" className={`size-5 text-accent ${showDone ? '-rotate-90' : 'rotate-90'}`} />
+                </button>
+              </h2>
+              {showDone && <ul>{done.map(taskRow)}</ul>}
+            </section>
+          )}
         </div>
       )}
 
@@ -127,18 +137,33 @@ function Study({ today, categories, events, tasks }: Agenda & { today: DateStr }
 }
 
 const add = 'grid-flow-col gap-[7px] pr-3.5 pl-[11px] text-[15px]'
-const none = 'px-1.5 pt-1.5 pb-2 text-muted'
+const row = 'flex min-h-[46px] min-w-0 flex-1 items-center gap-3 rounded-button px-1.5 py-[3px] text-left leading-tight active:bg-active'
+const small = 'block truncate text-[13.5px] text-muted'
 
-function Group({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+interface GroupProps<T> {
+  title: string
+  area: string
+  items: T[]
+  /** Koliko ih stoji prije "Prikaži sve". */
+  shown: number
+  none: string
+  children: (item: T) => ReactNode
+}
+
+function Group<T>({ title, area, items, shown, none, children }: GroupProps<T>) {
+  const [all, setAll] = useState(false)
   return (
-    <section aria-label={title} className="glass-still px-3 pt-3 pb-2.5">
-      <div className="flex items-center justify-between px-1.5 pt-0.5 pb-1.5">
-        <h2 className="flex items-center gap-2 text-[19px]">
-          {title === 'Zaostalo' && <Icon name="clock" className="size-[19px] text-muted" />}{title}
-        </h2>
-        {count > 0 && <span className="text-[15px] text-muted tabular-nums">{count}</span>}
+    <section aria-label={title} className="glass-still min-w-0 px-3 pt-2 pb-2.5" style={{ gridArea: area }}>
+      <div className="flex min-h-9 items-center justify-between px-1.5">
+        <h2 className="text-[19px]">{title}</h2>
+        {items.length > 0 && <span className="text-[15px] text-muted tabular-nums">{items.length}</span>}
       </div>
-      {children}
+      {items.length ? <ul>{(all ? items : items.slice(0, shown)).map(children)}</ul> : <p className="border-t border-hair px-1.5 pt-2.5 pb-2 text-muted">{none}</p>}
+      {items.length > shown && (
+        <Button className="mx-1.5 mt-1.5 px-3.5 text-[15px]" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Prikaži manje' : `Prikaži sve (${items.length})`}
+        </Button>
+      )}
     </section>
   )
 }
@@ -150,44 +175,43 @@ function dateLabel(date: DateStr | undefined, today: DateStr) {
   return `${weekdayShort(date)}, ${formatShort(date, today)}`
 }
 
-interface RowProps {
-  item: StudyItem
-  today: DateStr
-  shade: Shade
-  onToggle: (task: Task) => void
-  onEdit: (task: Task) => void
-  onEditEvent: (target: EventTarget) => void
-}
-
-function StudyRow({ item: { date, task, occurrence }, today, shade, onToggle, onEdit, onEditEvent }: RowProps) {
-  const when = dateLabel(date, today)
-  const { title, note } = task ?? occurrence.event
-  const done = !!task?.doneDate
-  const event = occurrence?.event
-  const time = event ? (event.startTime ? [event.startTime, event.endTime].filter(Boolean).join('–') : 'cijeli dan') : task!.time
-  const details = event
-    ? [occurrence.end > occurrence.start && `do ${formatShort(occurrence.end, today)}`, event.recurrence && `ponavlja se ${frequencyName(event)}`, note].filter(Boolean).join(', ')
-    : note
+function TaskRow({ task, today, onToggle, onEdit }: { task: Task; today: DateStr; onToggle: () => void; onEdit: () => void }) {
+  const { title, note, date, time } = task
+  const done = !!task.doneDate
+  const late = !done && !!date && date < today
+  const when = [dateLabel(date, today), time].filter(Boolean).join(', ')
   return (
     <li className="flex items-center border-t border-hair">
-      {task ? <Checkmark checked={done} label={`Gotovo: ${title}`} onChange={() => onToggle(task)} /> : (
-        <span className="grid w-11 flex-none place-items-center">
-          <span className="h-[26px] w-[3px] rounded-full" style={{ background: `var(--n${shade})` }} />
+      <Checkmark checked={done} label={`Gotovo: ${title}`} onChange={onToggle} />
+      <button type="button" aria-label={`Uredi: ${title}, ${when}${late ? ', zaostalo' : ''}`} onClick={onEdit} className={`${row} !pl-0.5`}>
+        <span className="min-w-0 flex-1">
+          <span className={`block font-medium wrap-anywhere ${done ? 'text-muted line-through decoration-1' : ''}`}>{title}</span>
+          <span className={`${small} tabular-nums`}>
+            {late && <span className="mr-1.5 inline-block rounded-[6px] bg-active px-1.5 font-semibold text-ink">Zaostalo</span>}
+            {[when, note].filter(Boolean).join(' · ')}
+          </span>
         </span>
-      )}
-      <button
-        type="button"
-        aria-label={[`${task ? 'Uredi' : 'Uredi događaj'}: ${title}`, when, time].filter(Boolean).join(', ')}
-        onClick={() => (task ? onEdit(task) : onEditEvent({ event: occurrence!.event, start: occurrence!.start }))}
-        className="flex min-h-[54px] min-w-0 flex-1 items-center gap-3 rounded-button px-1 py-1.5 text-left leading-tight active:bg-active"
-      >
-        <span className={`w-[92px] flex-none text-[15px] font-semibold tabular-nums ${done ? 'text-muted' : ''}`}>
-          {when}
-          {time && <span className="mt-px block text-[13.5px] font-medium tracking-[-.01em] whitespace-nowrap text-muted">{time}</span>}
+      </button>
+    </li>
+  )
+}
+
+function ExamRow({ exam, today, onEdit }: { exam: Occurrence; today: DateStr; onEdit: () => void }) {
+  const { event, start, end } = exam
+  const time = eventTime(event)
+  // Godina stoji uz dan, da datum ostane kratak.
+  const year = start.slice(0, 4) === today.slice(0, 4) ? '' : ` ${start.slice(0, 4)}.`
+  const details = [end > start && `do ${formatShort(end, start)}`, time, event.note].filter(Boolean).join(' · ')
+  return (
+    <li className="flex border-t border-hair">
+      <button type="button" aria-label={`Uredi događaj: ${event.title}, ${dateLabel(start, today)}, ${time}`} onClick={onEdit} className={`${row} tabular-nums`}>
+        <span className="min-w-[54px] flex-none text-[15px] font-semibold whitespace-nowrap">
+          {formatShort(start, start)}
+          <span className="block text-[13.5px] font-[450] text-muted">{weekdayShort(start).toLowerCase()}{year}</span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block wrap-anywhere ${done ? 'text-muted line-through decoration-1' : event ? 'font-medium' : ''}`}>{title}</span>
-          {details && <span className="mt-px line-clamp-2 text-[13.5px] wrap-anywhere text-muted">{details}</span>}
+          <span className="block font-medium wrap-anywhere">{event.title}</span>
+          <span className={small}>{details}</span>
         </span>
       </button>
     </li>

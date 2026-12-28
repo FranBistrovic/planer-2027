@@ -1,0 +1,15 @@
+/* Faks: uspravno je raspored iznad dva stupca, a položeno lijevo od ostatka. */
+@layer components {
+  .study {
+    display: grid;
+    align-items: start;
+    gap: 14px;
+    grid-template: "schedule schedule" auto "tasks exams" auto "tasks done" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  @media (orientation: landscape) {
+    .study {
+      grid-template: "schedule tasks" auto "schedule exams" auto "schedule done" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+}

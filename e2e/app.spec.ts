@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { PNG } from 'pngjs'
-import { addTask, dayTitle, group, heading, NOW } from './helpers'
+import { addTask, dayTitle, heading, NOW } from './helpers'
 import { INSIDE_CALENDAR, SCREENS } from './look'
 
 let errors: string[]
@@ -84,9 +84,11 @@ test('poslije ponoći svi ekrani prelaze na novi dan, a drugi dani ostaju', asyn
   await expect(dayTitle(page)).toHaveText('Petak, 15. siječnja')
 
   await page.goto('#/faks')
-  await expect(group(page, 'Zaostalo')).toContainText('Za danas')
+  await expect(page.getByRole('button', { name: 'Uredi: Za danas, Čet, 14. 1., zaostalo' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Petak, 15. siječnja, danas, bez događaja' })).toHaveAttribute('aria-pressed', 'true')
   await page.clock.fastForward('24:00:00')
   await expect(page.getByText('Subota, 16. siječnja')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Subota, 16. siječnja, danas, bez događaja' })).toHaveAttribute('aria-pressed', 'true')
   await page.goto('#/mjesec/2027-01')
   await expect(page.locator('.month-day[aria-current=date] .day-number')).toHaveText('16')
 

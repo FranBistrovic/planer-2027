@@ -1,13 +1,15 @@
+import { CRESCENT } from '../day/skyArt'
+
 /**
- * Vlastiti crtež otoka i biljaka. Oblici nastaju jednom, iz stalnih sjemena, pa su
- * uvijek isti; ekran ih zatim samo ponavlja kroz <use>. Boje su u tokens.css (--o-*).
+ * Vlastiti crtež livade i biljaka. Oblici nastaju iz stalnih sjemena, pa su uvijek
+ * isti; biljke se zatim samo ponavljaju kroz <use>. Boje su u tokens.css (--o-*).
  */
 type Point = readonly [x: number, y: number]
 type Oval = readonly [x: number, y: number, rx: number, ry: number]
 type Branch = readonly [x: number, y: number, from: number, width: number]
 type Random = () => number
 
-export function randomFrom(seed: number): Random {
+function randomFrom(seed: number): Random {
   let state = seed
   return () => {
     state = (state * 1664525 + 1013904223) >>> 0
@@ -85,7 +87,7 @@ interface Plant {
   fruit: string
   /** Krošnja mladice. */
   young: Oval[]
-  /** Pojednostavljena krošnja za male otoke u prikazu godine. */
+  /** Pojednostavljena krošnja za male livade u prikazu godine. */
   simple: Oval[]
 }
 
@@ -152,98 +154,73 @@ const sprout = `<g id="o-sprout"><g transform="scale(1.35)">${shadow(2, 12, 3.5)
 <path d="M0 -15C1 -22 6 -26 13 -26.5 13 -20 8 -15 0 -15Z" fill="var(--o-leaf1)"/>
 <path d="M0 -10Q-6 -14 -11 -17.5M0 -15Q5 -20 10.5 -24" stroke="var(--o-vein)" stroke-width=".7" fill="none"/></g></g>`
 
-/* ---- otok ---- */
+/* ---- livada ---- */
 
-const topEdge = (() => {
-  const random = randomFrom(11)
-  return times(28, (i): Point => {
-    const angle = (i / 28) * TURN
-    const scale = 1 + (random() - .5) * .045
-    return [470 + Math.cos(angle) * 446 * scale, 272 + Math.sin(angle) * (Math.sin(angle) > 0 ? 205 : 196) * scale]
-  })
-})()
-const frontEdge = topEdge.slice(0, 15)
+/** Isti obrisi brežuljaka kao uz pozdrav. */
+const FAR_HILLS = 'M0 6Q60 2 130 17T330 25T520 9T700 15V400H0Z'
+const NEAR_HILLS = 'M0 17Q90 12 190 27T400 32T590 21T700 27V400H0Z'
 
-/** Trava koja visi preko prednjeg ruba. */
-const fringe = (() => {
-  const random = randomFrom(5)
-  const points: Point[] = []
-  for (let i = 0; i < frontEdge.length - 1; i++) {
-    const [a, b] = [frontEdge[i], frontEdge[i + 1]]
-    for (let j = 0; j < 5; j++) {
-      const drop = j % 2 ? 7 + random() * 7 : 14 + random() * 13
-      points.push([a[0] + ((b[0] - a[0]) * j) / 5, a[1] + ((b[1] - a[1]) * j) / 5 + drop])
-    }
-  }
-  points.push(frontEdge.at(-1)!)
-  return `${curve(points, false)}Z`
-})()
-
-const SOIL: Point[] = [
-  [62, 300], [84, 352], [118, 392], [136, 436], [176, 452], [204, 508], [268, 528], [312, 582], [372, 592], [424, 646],
-  [476, 618], [528, 636], [582, 584], [648, 570], [692, 512], [756, 494], [792, 436], [824, 410], [862, 356], [882, 300],
+/** Mekani pojasevi trave: središte i polumjeri; `x` i `rx` su dijelovi širine. */
+const BANDS = [
+  [.2, 150, .2, 9, 1, .5], [.7, 142, .24, 7, 1, .45], [.45, 192, .26, 9, 3, .3], [.88, 205, .18, 12, 1, .35],
+  [.1, 226, .18, 13, 3, .32], [.72, 246, .16, 8, 1, .3], [.2, 288, .24, 12, 3, .4], [.84, 290, .22, 12, 3, .4],
 ]
-const soilPath = `${curve(SOIL, false)}L800 250H140Z`
+const POND = 'M-100 4C-98 -46 -52 -88 4 -94C62 -100 102 -52 100 2C98 58 46 96 -6 98C-60 100 -102 52 -100 4Z'
 
-const soilDetails = (() => {
-  const random = randomFrom(21)
-  let art = ''
-  for (let i = 1; i < SOIL.length - 1; i++) {
-    const [x, y] = SOIL[i]
-    const [nx, ny] = SOIL[i + 1]
-    const top = 300 + (y - 300) * .18 + Math.sqrt(Math.max(0, 1 - ((x - 470) / 446) ** 2)) * 120
-    art += `<path d="M${round(470 + (x - 470) * 1.01)} ${round(top)}L${x} ${y}L${nx} ${ny}Z" fill="var(--o-soil${i % 2 ? 3 : 1})" opacity="${i % 2 ? .3 : .22}"/>`
-  }
-  for (const [y, width] of [[372, .94], [430, .76], [492, .55], [552, .34]]) {
-    const layer = times(13, (i): Point => {
-      const u = i / 6 - 1
-      return [470 + u * 446 * width, y + Math.sqrt(1 - (u * .9) ** 2) * 62 - 20 + (random() - .5) * 14]
-    })
-    art += `<path d="${curve(layer, false)}" fill="none" stroke="var(--o-strata)" stroke-width="${round(2 + random() * 2)}" opacity=".5"/>`
-  }
-  for (let i = 0; i < 22; i++) {
-    const x = 150 + random() * 640
-    const y = 470 + random() * 110
-    if (y > 640 - (Math.abs(x - 470) / 400) * 330) continue
-    art += `<path d="${blob([x, y, 5 + random() * 9, 3 + random() * 6], 7, .2, random)}" fill="var(--o-stone1)" opacity=".5"/>`
-  }
-  art += `<path d="${curve([...SOIL.slice(9), [560, 300]])}" fill="url(#o-side)"/>`
-  for (const [x, y, l, d] of [[170, 430, 58, -10], [262, 476, 70, 8], [388, 492, 86, -12], [742, 452, 64, 10], [812, 410, 50, -6]]) {
-    art += `<path d="M${x} ${y}q${d} ${l * .4} ${d * .3} ${l * .7}t${d * .5} ${l * .3}M${x + 1} ${y + l * .35}q${-d} ${l * .15} ${-d * 1.3} ${l * .35}" fill="none" stroke="var(--o-root)" stroke-width="2" stroke-linecap="round" opacity=".7"/>`
-  }
-  return art
-})()
+const stars = (width: number, count: number, size: number) => {
+  const random = randomFrom(17)
+  return `<g fill="var(--o-star)">${times(count, () =>
+    `<circle cx="${round(random() * width)}" cy="${round(random() * 88)}" r="${round(size + random() * .7)}" opacity="${round(.35 + random() * .6)}"/>`).join('')}</g>`
+}
 
-const [meadow, tufts] = (() => {
-  const random = randomFrom(3)
-  const patches = times(9, (i) => {
-    const angle = random() * TURN
-    const distance = Math.sqrt(random()) * .74
-    const oval: Oval = [470 + Math.cos(angle) * 400 * distance, 266 + Math.sin(angle) * 170 * distance, 46 + random() * 60, 12 + random() * 16]
-    return `<path d="${blob(oval, 9, .16, random)}" fill="var(--o-grass${i % 2 ? 1 : 3})" opacity=".42"/>`
-  }).join('')
+/** Sunce danju, a mjesec u tamnoj temi; onaj drugi je proziran. */
+const orb = (x: number) => `<circle cx="${x}" cy="40" r="50" fill="url(#o-halo)" style="opacity:var(--o-halo)"/>
+<circle cx="${x}" cy="40" r="14" fill="var(--o-sun)"/><path transform="translate(${round(x - 20)} 19) scale(1.12)" d="${CRESCENT}" fill="var(--o-moon)"/>`
+
+function lake(x: number, y: number, scale: number): string {
+  const oval = (rx: number, ry: number, fill: string, drop = 0) =>
+    `<path transform="translate(${x} ${round(y + drop)}) scale(${round(rx * scale) / 100} ${round(ry * scale) / 100})" d="${POND}" fill="${fill}"/>`
+  return `${oval(100, 25, 'var(--o-shore)', 1)}${oval(93, 21, 'url(#o-water)')}<g transform="translate(${x} ${round(y)}) scale(${round(scale * 10) / 10})">
+<path d="M-62 -5q20 -4 40 0M-30 7q26 -5 54 0M26 -7q18 -4 36 0M2 -1q14 -3 28 0" stroke="var(--o-shine)" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".55"/>
+<g fill="var(--o-stone)"><ellipse cx="-84" cy="15" rx="8" ry="4.5"/><ellipse cx="-73" cy="19" rx="5" ry="3"/><ellipse cx="83" cy="14" rx="7" ry="4"/></g>
+<path d="M80 -8q-2 -13 -6 -19M84 -7q0 -14 1 -24M88 -6q3 -11 7 -16M-90 2q-3 -10 -7 -14M-86 1q0 -12 1 -19" stroke="var(--o-reed)" stroke-width="1.6" stroke-linecap="round" fill="none"/></g>`
+}
+
+/** Sitna trava i cvjetići, svugdje osim u jezercu. */
+function tufts(width: number, height: number, lakeX: number, lakeY: number): string {
+  const random = randomFrom(5)
   let grass = ''
-  for (let i = 0; i < 120; i++) {
-    const angle = random() * TURN
-    const distance = Math.sqrt(random()) * .95
-    const x = round(470 + Math.cos(angle) * 425 * distance)
-    const y = round(272 + Math.sin(angle) * 186 * distance)
-    if (((x - 600) / 118) ** 2 + ((y - 376) / 50) ** 2 < 1) continue
-    const h = 4 + random() * 5
+  for (let i = 0; i < width / 5.5; i++) {
+    const near = random()
+    const x = round(random() * width)
+    const y = round(122 + near * (height - 126))
+    if (((x - lakeX) / 114) ** 2 + ((y - lakeY) / 36) ** 2 < 1) continue
+    const h = 3 + near * 4 + random() * 2
     const [low, high] = [round(-h * .6), round(-h * .8)]
     grass += `<path d="M${round(x - 3)} ${y}q-1 ${low} -3 ${high}M${x} ${y}v${round(-h)}M${round(x + 3)} ${y}q1 ${low} 3 ${high}" opacity="${round(.35 + random() * .35)}"/>`
-    if (i % 5 === 0) grass += `<circle cx="${round(x + 7)}" cy="${round(y - 4)}" r="1.9" fill="var(--o-flower)" stroke="none"/>`
+    if (i % 4 === 0) grass += `<circle cx="${round(x + 7)}" cy="${round(y - 3)}" r="${round(1.1 + near * .8)}" fill="var(--o-flower)" stroke="none"/>`
   }
-  return [patches, `<g stroke="var(--o-tuft)" stroke-width="1.2" stroke-linecap="round" fill="none">${grass}</g>`]
-})()
+  return `<g stroke="var(--o-tuft)" stroke-width="1.1" stroke-linecap="round" fill="none">${grass}</g>`
+}
 
-const lake = `<path d="M574 408C580 440 578 462 580 482C582 530 578 566 586 604H624C630 566 626 530 628 482C630 462 626 440 632 408Z" fill="url(#o-fall)"/>
-<path d="M592 440C594 500 592 540 597 580M606 440C606 490 610 530 607 590M618 446C616 500 620 530 616 566" stroke="var(--o-shine)" stroke-width="1.6" fill="none" opacity=".45" stroke-linecap="round"/>
-<path d="${blob([600, 376, 116, 46], 14, .05, randomFrom(8))}" fill="var(--o-shore)"/>
-<path d="${blob([600, 373, 106, 39], 14, .05, randomFrom(8))}" fill="url(#o-water)"/>
-<path d="M520 362q26 -6 52 0M548 378q34 -6 70 1M632 366q22 -5 44 0M584 394q24 -4 46 0" stroke="var(--o-shine)" stroke-width="2" stroke-linecap="round" fill="none" opacity=".5"/>
-<g fill="var(--o-stone2)"><ellipse cx="497" cy="391" rx="11" ry="6"/><ellipse cx="511" cy="397" rx="7" ry="4.5"/><ellipse cx="703" cy="386" rx="10" ry="6"/><ellipse cx="692" cy="393" rx="6" ry="4"/></g>
-<path d="M690 362q-2 -16 -7 -24M695 363q0 -18 1 -30M700 364q3 -14 8 -21M506 366q-3 -12 -8 -18M511 364q0 -14 1 -23" stroke="var(--o-reed)" stroke-width="1.8" stroke-linecap="round" fill="none"/>`
+/** Nebo, brežuljci, trava i jezerce, bez biljaka. Mala livada nema oblaka ni sitne trave. */
+export function landscape(width: number, height: number, small = false): string {
+  const stretch = width / 700
+  const at = (part: number) => round(width * part)
+  const [lakeX, lakeY] = [at(.5), height - 38]
+  const clouds = [[.05, 18, .62, .75], [.36, 4, .5, .55], [.57, 30, .42, .4]].map(([x, y, scale, opacity]) =>
+    `<use href="#o-cloud" transform="translate(${at(x)} ${y}) scale(${scale})" opacity="${opacity}"/>`).join('')
+  const bands = BANDS.map(([x, y, rx, ry, grass, opacity]) =>
+    `<ellipse cx="${at(x)}" cy="${round((y * height) / 300)}" rx="${at(rx)}" ry="${ry}" fill="var(--o-grass${grass})" opacity="${opacity}"/>`).join('')
+  return `${stars(width, small ? 14 : 44, small ? 1 : .6)}${orb(at(.8))}${small ? '' : `<g style="opacity:var(--o-clouds)">${clouds}</g>`}
+<path transform="translate(0 60) scale(${stretch} 1.5)" d="${FAR_HILLS}" fill="var(--o-hill1)"/>
+<path transform="translate(${width} 60) scale(${-stretch} 1.25)" d="${NEAR_HILLS}" fill="var(--o-hill2)"/>
+<path transform="translate(0 78) scale(${stretch} .95)" d="${NEAR_HILLS}" fill="var(--o-hill3)"/>
+<path d="M0 113Q${at(.24)} 99 ${at(.5)} 108T${width} 105V${height}H0Z" fill="url(#o-meadow)"/>${bands}
+${lake(lakeX, lakeY, small ? .7 : height / 300)}${small ? '' : tufts(width, height, lakeX, lakeY)}`
+}
+
+export const SMALL = { width: 470, height: 262 }
 
 /* ---- prijelazi boja ---- */
 
@@ -255,20 +232,15 @@ const radial = (id: string, position: string, body: string) => `<radialGradient 
 const gradients = [
   linear('trunk', 'x2="1"', stops([0, 'trunk1'], [1, 'trunk2'])),
   ...PLANTS.map((_, i) => linear(`c${i + 1}`, 'x1=".15" y1="0" x2=".8" y2="1"', stops([0, `l${i + 1}`], [.45, `m${i + 1}`], [1, `d${i + 1}`]))),
-  radial('grass', 'cx=".42" cy=".3" r=".8"', stops([0, 'grass1'], [.55, 'grass2'], [1, 'grass3'])),
-  linear('soil', 'x2="0" y2="1"', stops([0, 'soil1'], [.5, 'soil2'], [1, 'soil3'])),
-  linear('side', 'x2="1"', stops([0, 'soil3', 0], [1, 'soil3', .55])),
+  linear('meadow', 'x2="0" y2="1"', stops([0, 'meadow1'], [.45, 'meadow2'], [1, 'meadow3'])),
+  radial('halo', '', stops([0, 'light', .7], [.4, 'light', .22], [1, 'light', 0])),
   linear('water', 'x1=".1" x2=".7" y2="1"', stops([0, 'water1'], [1, 'water2'])),
-  linear('fall', 'x2="0" y2="1"', stops([0, 'water1'], [1, 'water1', 0])),
   linear('cloud-fill', 'x2="0" y2="1"', stops([0, 'cloud', .95], [1, 'cloud', 0])),
   radial('shadow', '', stops([0, 'shadow', .5], [1, 'shadow', 0])),
   radial('glow', '', stops([0, 'glow', .95], [.55, 'glow', .45], [1, 'glow', 0])),
 ].join('')
 
-/** Sadržaj jednog skrivenog <defs>; otok, biljke i oblaci odande se crtaju kroz <use>. */
-export const ISLAND_DEFS = `${gradients}<clipPath id="o-soil-clip"><path d="${soilPath}"/></clipPath>
-<g id="o-land"><path d="${soilPath}" fill="url(#o-soil)"/><g clip-path="url(#o-soil-clip)">${soilDetails}</g>
-<path d="${fringe}" fill="var(--o-grass4)"/><path d="${curve(topEdge)}" fill="url(#o-grass)"/>
-<path d="${curve(frontEdge, false)}" fill="none" stroke="var(--o-grass1)" stroke-width="2.5" opacity=".75"/>${meadow}${lake}</g>
-<g id="o-tufts">${tufts}</g>${plants}${sprout}
-<g id="o-cloud" fill="url(#o-cloud-fill)"><ellipse cx="78" cy="46" rx="86" ry="13"/><ellipse cx="50" cy="35" rx="34" ry="17"/><ellipse cx="88" cy="27" rx="33" ry="23"/><ellipse cx="121" cy="38" rx="27" ry="14"/></g>`
+/** Sadržaj jednog skrivenog <defs>; biljke, oblaci i mala livada odande se crtaju kroz <use>. */
+export const MEADOW_DEFS = `${gradients}${plants}${sprout}
+<g id="o-cloud" fill="url(#o-cloud-fill)"><ellipse cx="78" cy="46" rx="86" ry="13"/><ellipse cx="50" cy="35" rx="34" ry="17"/><ellipse cx="88" cy="27" rx="33" ry="23"/><ellipse cx="121" cy="38" rx="27" ry="14"/></g>
+<g id="o-small">${landscape(SMALL.width, SMALL.height, true)}</g>`

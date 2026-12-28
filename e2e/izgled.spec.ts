@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { dayTitle, goalDays, group, heading, layoutProblems, NOW, openDay, put, seed, TODAY } from './helpers'
-import { ACCOUNT, FULL, INSIDE_CALENDAR, look, SCREENS } from './look'
+import { dayTitle, goalDays, heading, layoutProblems, NOW, openDay, put, seed, TODAY } from './helpers'
+import { ACCOUNT, FULL, INSIDE_CALENDAR, look, SCREENS, STUDY } from './look'
 import { textContrasts } from './pixels'
 
 // Jedini testovi koji uz san idu na sve veličine i u oba preglednika.
@@ -175,10 +175,30 @@ test('popunjen Kalendar i Faks', ALL, async ({ page }, info) => {
   await expect(today).toBeVisible()
   await look(page, info, 'Godina-popunjena')
   await page.goto('#/faks')
-  await expect(group(page, 'Zaostalo')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Raspored' })).toContainText('Statistika, predavanje')
   await look(page, info, 'Faks-popunjen')
-  await page.getByRole('button', { name: 'Prikaži sve (7)' }).click()
-  await expect(group(page, 'Gotovo').getByRole('listitem')).toHaveCount(7)
+})
+
+test('pun Faks: raspored dana i prve obaveze bez pomicanja', ALL, async ({ page }, info) => {
+  await seed(page, STUDY)
+  await page.goto('#/faks')
+  const rows = (name: string) => page.getByRole('region', { name, exact: true }).getByRole('listitem')
+  await expect(rows('Raspored')).toHaveCount(5)
+  await expect(rows('Obaveze')).toHaveCount(6)
+  await expect(rows('Ispiti i rokovi')).toHaveCount(3)
+  for (const row of [...await rows('Raspored').all(), ...await rows('Obaveze').all()]) await expect(row).toBeInViewport({ ratio: 1 })
+  // Redovi su niži nego prije (55 px).
+  expect(Math.max(...await rows('Raspored').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().height)))).toBeLessThan(50)
+  await look(page, info, 'Faks-pun')
+  await page.getByRole('button', { name: 'Subota, 16. siječnja, bez događaja' }).click()
+  await expect(page.getByText('Nema predavanja ni drugih događaja.')).toBeVisible()
+  await look(page, info, 'Faks-slobodan-dan')
+  await page.getByRole('button', { name: 'Prikaži sve (12)' }).click()
+  await page.getByRole('button', { name: 'Prikaži sve (5)' }).click()
+  await page.getByRole('button', { name: /^Gotovo/ }).click()
+  await expect(rows('Obaveze')).toHaveCount(12)
+  await expect(rows('Ispiti i rokovi')).toHaveCount(5)
+  await look(page, info, 'Faks-otvoren', { fullPage: true })
 })
 
 test('popunjen Tjedan i pregled raspoloženja', ALL, async ({ page }, info) => {
@@ -363,9 +383,9 @@ test('traka tjedna: ime iznad broja, danas i odabrani dan', ALL, async ({ page }
   await expect(dayTitle(page)).toHaveText('Petak, 15. siječnja')
 })
 
-test('otok voćnjaka: sredina, pun, godina i najmanji iPad', ALL, async ({ page }, info) => {
+test('livada voćnjaka: sredina, pun, godina i najmanji iPad', ALL, async ({ page }, info) => {
   const card = page.getByRole('region', { name: /^Voćnjak/ })
-  const spots = page.getByRole('group', { name: 'Otok voćnjaka' }).locator('a')
+  const spots = page.getByRole('group', { name: 'Livada voćnjaka' }).locator('a')
   const january = (count: number, goals: (i: number) => number) =>
     goalDays(Object.fromEntries(Array.from({ length: count }, (_, i) => [`2027-01-${String(i + 1).padStart(2, '0')}`, goals(i)])))
   await page.clock.setSystemTime(new Date('2027-01-31T10:00:00+01:00'))
@@ -373,26 +393,33 @@ test('otok voćnjaka: sredina, pun, godina i najmanji iPad', ALL, async ({ page 
   await expect(card).toBeVisible()
   await put(page, january(16, (i) => i % 4))
   await expect(spots).toHaveCount(13)
-  await look(page, info, 'otok-sredina')
+  await look(page, info, 'livada-sredina')
   await put(page, january(31, () => 3))
   await expect(card).toContainText('31 stablo')
-  await look(page, info, 'otok-pun')
+  await look(page, info, 'livada-pun')
+  const picture = (await page.locator('.meadow-picture').boundingBox())!
+  expect(picture.height).toBeLessThanOrEqual(320)
   // Svako od 31 stabla može se zasebno dodirnuti u sredini svoje površine.
   expect(await spots.evaluateAll((all) => all.filter((a) => {
-    const box = a.querySelector('.island-touch')!.getBoundingClientRect()
+    const box = a.querySelector('.meadow-touch')!.getBoundingClientRect()
     return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('a') !== a
   }).map((a) => a.getAttribute('aria-label')))).toEqual([])
+  // Vrh krošnje je izvan dodirne površine, a ipak otvara svoje stablo (10. 1. je u prednjem redu).
+  const front = (await spots.and(page.locator('[aria-label^="Nedjelja, 10. siječnja"]')).locator('.meadow-touch').boundingBox())!
+  await page.mouse.click(front.x + front.width / 2, front.y - 6)
+  await expect(page).toHaveURL(/#\/dan\/2027-01-10$/)
+  await page.goBack()
   await page.getByRole('button', { name: 'Godina' }).click()
-  await expect(card.locator('.island-month')).toHaveCount(12)
-  await look(page, info, 'otok-godina')
+  await expect(card.locator('.meadow-month')).toHaveCount(12)
+  await look(page, info, 'livada-godina')
   await page.setViewportSize({ width: 744, height: 1133 })
   await page.getByRole('button', { name: 'Mjesec', exact: true }).click()
   await expect(spots).toHaveCount(31)
-  await look(page, info, 'otok-mini')
+  await look(page, info, 'livada-mini')
   // Najmanje slike: iPad mini u oba smjera, i u Safariju s trakom adrese.
   for (const [width, height] of [[744, 1133], [1133, 744], [1133, 660]]) {
     await page.setViewportSize({ width, height })
-    const touch = await spots.locator('.island-touch').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().width))
+    const touch = await spots.locator('.meadow-touch').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().width))
     expect(Math.min(...touch), `${width}x${height}`).toBeGreaterThanOrEqual(44)
   }
 })
@@ -462,7 +489,7 @@ test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', {
 
   await put(page, { ...FULL, ...ACCOUNT })
   for (const [name, hash, ready] of [
-    ['Početna', TODAY, 'main li'], ['Self care', '#/self-care/2027-01-14', '.island-touch'],
+    ['Početna', TODAY, 'main li'], ['Self care', '#/self-care/2027-01-14', '.meadow-touch'],
     ['Mjesec', '#/mjesec/2027-08', '.month-item'], ['Godina', '#/godina/2027', '.year-day'],
     ['Tjedan', '#/tjedan/2027-01-11', '.week-block'], ['Raspoloženje', '#/raspolozenje/2027-01', '.mood-face'], ['Faks', '#/faks', 'main li'],
     ['Knjižnica', '#/knjiznica', '.shelf'], ['Knjiga', '#/knjiznica/k4', '.quote'],

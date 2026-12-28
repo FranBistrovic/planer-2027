@@ -25,7 +25,7 @@ function scope(browserName: 'webkit' | 'chromium', size: string): Pick<Project, 
   return browserName === 'webkit' ? {} : { grep: /@sve|@oba/ }
 }
 
-// Drugi port omogućuje da WebKit i Chromium rade kao dva istodobna pokretanja.
+// Drugi port je za slučaj da je zadani zauzet. Dva istodobna pokretanja nisu moguća jer Vite zaključava projekt.
 const port = Number(process.env.E2E_PORT ?? 4173)
 const preview = `http://localhost:${port}/planer-2027/`
 process.env.E2E_DEV_URL = `http://localhost:${port + 1000}/planer-2027/`

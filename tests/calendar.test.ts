@@ -4,8 +4,8 @@ import { categoryLooks, itemsByDay, monthGrid, monthOfWeek, monthOfYear, weekOfM
 import { datesOfMonth, diffDays } from '../src/domain/dates'
 import { eventError, type EventFields } from '../src/domain/events'
 import { easter, holidayOn, holidaysOf } from '../src/domain/holidays'
-import { hasOccurrence, lastBefore, movesSeries, nextAfter, occurrences } from '../src/domain/recurrence'
-import { studyGroups, type StudyItem } from '../src/domain/study'
+import { hasOccurrence, movesSeries, nextAfter, occurrences } from '../src/domain/recurrence'
+import { studyDay, studyTasks, upcomingOnce } from '../src/domain/study'
 
 const event = (date: string, freq?: Recurrence['freq'], extra: Partial<PlannerEvent> & { until?: string } = {}): PlannerEvent => {
   const { until, ...rest } = extra
@@ -59,17 +59,11 @@ describe('ponavljanja', () => {
     }
   })
 
-  it('sljedeće i zadnje pojavljivanje, i kroz niz obrisanih', () => {
+  it('sljedeće pojavljivanje, i kroz niz obrisanih', () => {
     const e = event('2027-01-04', 'weekly', { until: '2027-02-15', excludedDates: ['2027-01-18', '2027-01-25'] })
     expect(nextAfter(e, '2027-01-17')?.start).toBe('2027-02-01')
     expect(nextAfter(e, '2027-02-15')).toBeUndefined()
     expect(nextAfter(e, '2026-01-01')?.start).toBe('2027-01-04')
-    expect(lastBefore(e, '2027-02-01')?.start).toBe('2027-01-11')
-    expect(lastBefore(e, '2030-01-01')?.start).toBe('2027-02-15')
-    expect(lastBefore(e, '2027-01-04')).toBeUndefined()
-    // Događaj koji još traje nije prošao.
-    expect(lastBefore(event('2027-01-10', undefined, { endDate: '2027-01-14' }), '2027-01-14')).toBeUndefined()
-    expect(lastBefore(event('2020-02-29', 'yearly'), '2027-01-14')?.start).toBe('2026-02-28')
     expect(hasOccurrence(event('2027-01-04', 'weekly', { until: '2027-01-11', excludedDates: ['2027-01-04', '2027-01-11'] }))).toBe(false)
     expect(hasOccurrence(event('2027-01-04', 'weekly', { until: '2027-01-11', excludedDates: ['2027-01-04'] }))).toBe(true)
   })
@@ -168,46 +162,39 @@ describe('mjesec i godina', () => {
 })
 
 describe('Faks', () => {
-  const keys = (tasks: Task[], events: PlannerEvent[], today: string, isDone?: (t: Task) => boolean) =>
-    Object.fromEntries(Object.entries(studyGroups(tasks, events, today, isDone))
-      .map(([name, items]: [string, StudyItem[]]) => [name, items.map((i) => (i.occurrence ? `${i.occurrence.event.id} ${i.date!.slice(5)}` : i.key))]))
-  const tasks = [
-    task('jučer', '2027-01-13'), task('danas', '2027-01-14'), task('danas u 8', '2027-01-14', { time: '08:00' }),
-    task('nedjelja', '2027-01-17'), task('ponedjeljak', '2027-01-18'), task('bez datuma'),
-    task('gotova', '2027-01-20', { doneDate: '2027-01-12' }), task('gotova danas', undefined, { doneDate: '2027-01-14' }),
-  ]
+  const ids = (items: { id: string }[]) => items.map((t) => t.id)
+  const days = (items: ReturnType<typeof studyDay>) => items.map((o) => `${o.event.id} ${o.start.slice(5)}`)
 
-  it('četiri skupine i redoslijed u njima', () => {
-    expect(keys(tasks, [event('2027-01-14', undefined, { id: 'cijeli' }), event('2027-01-13', undefined, { id: 'prošli' })], '2027-01-14')).toEqual({
-      late: ['jučer'],
-      week: ['cijeli 01-14', 'danas u 8', 'danas', 'nedjelja'],
-      later: ['ponedjeljak', 'bez datuma'],
-      done: ['gotova danas', 'prošli 01-13', 'gotova'],
-    })
-  })
-
-  it('niz: svako u tjednu, samo sljedeće kasnije i samo zadnje prošlo', () => {
-    const daily = event('2027-01-01', 'daily', { id: 'd', excludedDates: ['2027-01-15', '2027-01-18'] })
-    expect(keys([], [daily], '2027-01-14')).toEqual({
-      late: [], week: ['d 01-14', 'd 01-16', 'd 01-17'], later: ['d 01-19'], done: ['d 01-13'],
-    })
-  })
-
-  it('ponedjeljak i nedjelja, i na rubu godine', () => {
-    const list = [task('nedjelja', '2027-01-03'), task('ponedjeljak', '2027-01-04'), task('Stara godina', '2026-12-31')]
-    expect(keys(list, [], '2026-12-28')).toMatchObject({ late: [], week: ['Stara godina', 'nedjelja'], later: ['ponedjeljak'] })
-    expect(keys(list, [], '2027-01-03')).toMatchObject({ late: ['Stara godina'], week: ['nedjelja'], later: ['ponedjeljak'] })
-    expect(keys(list, [], '2027-01-04')).toMatchObject({ late: ['Stara godina', 'nedjelja'], week: ['ponedjeljak'], later: [] })
-  })
-
-  it('višednevni koji traje je u ovom tjednu, ne i u gotovo', () => {
-    expect(keys([], [event('2027-01-11', undefined, { endDate: '2027-01-20' })], '2027-01-14'))
-      .toEqual({ late: [], week: ['e 01-11'], later: [], done: [] })
+  it('obaveze: zaostale prve, zatim po datumu i vremenu, bez datuma na kraju', () => {
+    const { open, done } = studyTasks([
+      task('bez datuma'), task('danas', '2027-01-14'), task('danas u 8', '2027-01-14', { time: '08:00' }), task('jučer', '2027-01-13'),
+      task('ponedjeljak', '2027-01-18'), task('stara godina', '2026-12-31'),
+      task('gotova', '2027-01-20', { doneDate: '2027-01-12' }), task('gotova danas', undefined, { doneDate: '2027-01-14' }),
+    ], '2027-01-14')
+    expect(ids(open)).toEqual(['stara godina', 'jučer', 'danas u 8', 'danas', 'ponedjeljak', 'bez datuma'])
+    expect(ids(done)).toEqual(['gotova danas', 'gotova'])
   })
 
   it('kvačica premješta tek kad to dopusti `isDone`', () => {
     const ticked = [task('a', '2027-01-14', { doneDate: '2027-01-14' })]
-    expect(keys(ticked, [], '2027-01-14', () => false)).toMatchObject({ week: ['a'], done: [] })
-    expect(keys([task('a', '2027-01-14')], [], '2027-01-14', () => true)).toMatchObject({ week: [], done: ['a'] })
+    expect(studyTasks(ticked, '2027-01-14', () => false)).toMatchObject({ open: [{ id: 'a' }], done: [] })
+    expect(studyTasks([task('a')], '2027-01-14', () => true)).toMatchObject({ open: [], done: [{ id: 'a' }] })
+  })
+
+  it('raspored dana: po vremenu, cjelodnevni prvi, i niz i višednevni preko ruba godine', () => {
+    const events = [
+      event('2026-12-18', 'weekly', { id: 'kasnije', startTime: '12:00' }), event('2027-01-01', undefined, { id: 'ranije', startTime: '09:00' }),
+      event('2026-12-30', undefined, { id: 'rok', endDate: '2027-01-02' }), event('2026-12-25', 'weekly', { id: 'obrisan', excludedDates: ['2027-01-01'] }),
+    ]
+    expect(days(studyDay(events, '2027-01-01'))).toEqual(['rok 12-30', 'ranije 01-01', 'kasnije 01-01'])
+    expect(studyDay(events, '2027-01-03')).toEqual([])
+  })
+
+  it('ispiti i rokovi: samo jednokratni koji nisu prošli, i onaj koji još traje', () => {
+    expect(days(upcomingOnce([
+      event('2027-01-14', 'weekly', { id: 'niz' }), event('2028-02-01', undefined, { id: 'daleki' }), event('2027-01-13', undefined, { id: 'prošli' }),
+      event('2027-01-14', undefined, { id: 'popodne', startTime: '15:00' }), event('2027-01-14', undefined, { id: 'ujutro', startTime: '08:00' }),
+      event('2027-01-11', undefined, { id: 'traje', endDate: '2027-01-14' }),
+    ], '2027-01-14'))).toEqual(['traje 01-11', 'ujutro 01-14', 'popodne 01-14', 'daleki 02-01'])
   })
 })

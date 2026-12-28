@@ -63,13 +63,6 @@ export function nextAfter(event: PlannerEvent, date: DateStr): Occurrence | unde
   return occurrences(event, from, addDays(from, reach(event))).find((o) => o.start > date)
 }
 
-/** Zadnje pojavljivanje koje je završilo prije zadanog dana. */
-export function lastBefore(event: PlannerEvent, date: DateStr): Occurrence | undefined {
-  const until = event.recurrence?.until
-  const to = until && until < date ? until : addDays(date, -1)
-  return occurrences(event, addDays(to, -reach(event) - length(event)), to).filter((o) => o.end < date).at(-1)
-}
-
 /** Niz kojem su obrisana sva pojavljivanja više se nigdje ne bi vidio. */
 export const hasOccurrence = (event: PlannerEvent) => !!nextAfter(event, addDays(event.date, -1))
 

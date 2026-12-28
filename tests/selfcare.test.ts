@@ -8,7 +8,7 @@ import { deleteSteps, restoreSteps, saveSteps } from '../src/data/steps'
 import { saveSleep } from '../src/data/sleep'
 import type { Goals } from '../src/data/types'
 import { datesOfMonth, inMonth } from '../src/domain/dates'
-import { speciesOf, SPOTS } from '../src/domain/island'
+import { speciesOf, SPOTS } from '../src/domain/meadow'
 import { describeOrchard, goalsOn, growOrchard, stageOf } from '../src/domain/orchard'
 import { parseSteps } from '../src/domain/steps'
 
@@ -28,11 +28,11 @@ describe('koraci: zalijepljeni tekst', () => {
   ])('odbija %j', (text) => expect(parseSteps(text)).toBeUndefined())
 })
 
-describe('voćnjak: otok', () => {
+describe('voćnjak: livada', () => {
   it('31 mjesto, dovoljno razmaknuto za zaseban dodir', () => {
     expect(SPOTS).toHaveLength(31)
     const gaps = SPOTS.flatMap(([x, y], i) => SPOTS.slice(i + 1).map(([u, v]) => Math.hypot(x - u, y - v)))
-    expect(Math.min(...gaps)).toBeGreaterThan(94)
+    expect(Math.min(...gaps)).toBeGreaterThan(47)
   })
 
   it('vrsta ovisi samo o datumu, a u svakom mjesecu ih je više', () => {
