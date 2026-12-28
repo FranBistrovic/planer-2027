@@ -2,6 +2,7 @@ import { createHashRouter, Navigate, Outlet } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { MonthScreen } from './features/calendar/MonthScreen'
 import { YearScreen } from './features/calendar/YearScreen'
+import { CinemaScreen } from './features/cinema/CinemaScreen'
 import { DayScreen } from './features/day/DayScreen'
 import { LibraryScreen } from './features/library/LibraryScreen'
 import { MoodScreen } from './features/selfcare/MoodScreen'
@@ -55,6 +56,7 @@ const router = createHashRouter([
       { path: '/self-care/:date?', element: <SelfCareScreen /> },
       { path: '/raspolozenje/:month?', element: <MoodScreen /> },
       { path: '/knjiznica/:id?', element: <LibraryScreen /> },
+      { path: '/kino/:id?', element: <CinemaScreen /> },
       { path: '/zelje/:id?', element: <WishesScreen /> },
       { path: '/novac/:month?', element: <MoneyScreen /> },
       { path: '/postavke', element: <SettingsScreen /> },

@@ -7,6 +7,7 @@ const ICONS = {
   month: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M4 9.3h16M4 14.6h16M9.3 9.3V20M14.6 9.3V20" /></>,
   year: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></>,
   library: <path d="M5 4h4v16H5zM9 7h4v13H9zM14 7.6l3.8-1 3.3 12.4-3.8 1z" />,
+  film: <><rect x="3.5" y="9" width="17" height="11" rx="2.5" /><path d="M3.800 9L3.200 6.200 19 3l.6 2.900zM8.300 5.200l2.200 2.400M13.300 4.200l2.200 2.400" /></>,
   settings: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   leaf: <path d="M12 20.5v-8M12 15c-4.5 0-7.5-2.6-8-7.5 4.8 0 8 2.7 8 7.5zM12 12.5c0-4.6 2.8-7.7 8-8 0 5-3 8-8 8z" />,
   wallet: <><rect x="3.5" y="6.5" width="17" height="12.5" rx="3" /><path d="M20.5 11H16a2 2 0 000 4h4.5M6.5 6.5L15 3.8v2.7" /></>,

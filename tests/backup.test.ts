@@ -4,6 +4,7 @@ import { countRecords, createBackup, importBackup, markBackedUp, restoreBeforeIm
 import { addPages, saveBook } from '../src/data/books'
 import { BACKUP_TABLES, BACKUP_VERSION, keyFields, parseBackup, upgradeData, type TableData } from '../src/data/backupFormat'
 import { addCategory, listCategories } from '../src/data/categories'
+import { saveWatched } from '../src/data/cinema'
 import { db } from '../src/data/db'
 import { addDrink } from '../src/data/drinks'
 import { markDose, recordAsNeeded, saveMedication, setMedicationState } from '../src/data/medications'
@@ -77,6 +78,14 @@ async function fillAll() {
   await saveWish(undefined, {
     kind: 'thing', title: 'Sve čćđšž', note: 'prvi\ndrugi', url: 'https://example.com/a?b=c', priceCents: 123_456, shade: 6, fulfilledDate: DAY,
   }, { data: image.slice(0, 50_001).buffer, mime: 'image/jpeg' })
+  await saveWatched(undefined, { kind: 'film', title: 'Samo naslov', shade: 1, viewing: {} })
+  await saveWatched(undefined, {
+    kind: 'film', title: 'Sve čćđšž', shade: 6, place: 'cinema', companions: ['Đurđa', 'Vito'], impression: 'prvi\ndrugi', viewing: { watchedDate: DAY, rating: 5 },
+  }, { data: image.slice(0, 60_002).buffer, mime: 'image/jpeg' })
+  await db.watched.add({
+    id: 's', kind: 'series', title: 'Serija', shade: 3, place: 'home', alone: true, seasons: [{ id: '1', number: 1, watchedDate: '2026-12-31', rating: 4 }, { id: '2' }],
+    createdAt: 1, updatedAt: 1,
+  })
   await addMoneyCategory('expense', { name: 'Vlastita čćđšž', icon: 'heart', shade: 2 })
   for (const kind of ['expense', 'income'] as const) {
     const category = (await db.moneyCategories.toArray()).filter((c) => c.kind === kind).at(-1)!
@@ -142,6 +151,8 @@ describe('sve tablice', () => {
     expect(image.every((value, i) => value === (i * 7) % 256)).toBe(true)
     const [wishImage] = await db.wishImages.toArray()
     expect(new Uint8Array(wishImage.data)).toEqual(image.slice(0, 50_001))
+    const [poster] = await db.posters.toArray()
+    expect(new Uint8Array(poster.data)).toEqual(image.slice(0, 60_002))
   })
 
   it('prazan planer također se može spremiti i vratiti', async () => {
@@ -220,6 +231,11 @@ describe('neispravna datoteka', () => {
     ['necijeli iznos', (r) => { r.data.moneyEntries[0].amountCents = 0.5 }],
     ['iznos nula', (r) => { r.data.moneyEntries[0].amountCents = 0 }],
     ['kategorija novca bez naziva', (r) => { delete r.data.moneyCategories[0].name }],
+    ['nepoznata vrsta gledanja', (r) => { r.data.watched[0].kind = 'x' }],
+    ['serija bez sezona', (r) => { r.data.watched.find((w: { kind: string }) => w.kind === 'series').seasons = [] }],
+    ['film sa sezonama', (r) => { r.data.watched.find((w: { kind: string }) => w.kind === 'film').seasons = [{ id: 'x' }] }],
+    ['ocjena izvan raspona', (r) => { r.data.watched[0].rating = 6 }],
+    ['oštećen plakat', (r) => { r.data.posters[0].data = '***' }],
     ['dvostruki ključ', (r) => { r.data.drinks.push(r.data.drinks[0]) }],
     ['dvostruki složeni ključ', (r) => { r.data.medicationPlans.push(r.data.medicationPlans[0]) }],
     ['necijelo stanje računa', (r) => { r.data.settings[0].accountBaseCents = 0.5 }],
@@ -279,7 +295,7 @@ describe('stanje prije uvoza', () => {
     const { settings: [settings], categories } = await dump()
     // Prije sheme 4 kategorija Faks nije imala oznaku.
     const unmarked = categories.map((c) => { const { isStudy: _, ...rest } = c as Record<string, unknown>; return rest })
-    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals', 'bookPages', 'wishes', 'wishImages', 'moneyEntries', 'moneyCategories']
+    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals', 'bookPages', 'wishes', 'wishImages', 'moneyEntries', 'moneyCategories', 'watched', 'posters']
     const data = Object.fromEntries(BACKUP_TABLES.filter((t) => !newer.includes(t)).map((t) => [t, []])) as TableData
     Object.assign(data, {
       settings: [{ ...settings, sleepGoalMin: 450, waterGoalMl: 1800 }], categories: unmarked, dayNotes: [{ date: DAY, text: 'staro', updatedAt: 1 }],
@@ -291,7 +307,7 @@ describe('stanje prije uvoza', () => {
       ...data,
       categories,
       settings: [settings],
-      medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], wishImages: [], moneyEntries: [],
+      medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], wishImages: [], moneyEntries: [], watched: [], posters: [],
       moneyCategories: expect.objectContaining({ length: 12 }),
       goals: [{ from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: expect.any(Number) }],
     })
@@ -314,7 +330,7 @@ describe('stanje prije uvoza', () => {
   })
 })
 
-it.each([1, 2, 3, 4, 5, 6])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
+it.each([1, 2, 3, 4, 5, 6, 7])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
   // Doslovne datoteke objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
   const stamp = { createdAt: 1, updatedAt: 1 }
   const data = {
@@ -350,18 +366,23 @@ it.each([1, 2, 3, 4, 5, 6])('kopija sheme %i uvozi se bez gubitka', async (schem
       wishImages: [{ wishId: 'z', data: 'BAU=', mime: 'image/jpeg', updatedAt: 1 }],
     })
   }
+  const money = [{ id: 'nk', name: 'Vlastita', kind: 'expense', icon: 'star', shade: 2, order: 0, updatedAt: 1 }]
+  if (schemaVersion >= 7) {
+    Object.assign(data, { moneyEntries: [{ id: 'n', kind: 'expense', amountCents: 1250, date: DAY, categoryId: 'nk', ...stamp }], moneyCategories: money })
+  }
   await fillAll()
   await importBackup(parsed(JSON.stringify({ app: 'planer-2027', schemaVersion, exportedAt: 1, data })))
   const { categories, moneyCategories, ...rest } = await dump()
-  // Samo početne kategorije novca, kao i pri migraciji baze.
-  expect(moneyCategories).toHaveLength(12)
+  // Prije sheme 7 samo početne kategorije novca, kao i pri migraciji baze.
+  if (schemaVersion >= 7) expect(moneyCategories).toEqual(money)
+  else expect(moneyCategories).toHaveLength(12)
   expect(moneyCategories).not.toContainEqual(expect.objectContaining({ name: 'Vlastita čćđšž' }))
   // Bez kategorije Faks stvara se nova, kao i pri migraciji baze.
   expect(categories.filter((c) => !('isStudy' in c))).toEqual(own)
   expect(categories.filter((c) => 'isStudy' in c)).toMatchObject([{ name: 'Faks', order: 1, isStudy: true }])
-  const { categories: _, ...others } = data
+  const { categories: _, moneyCategories: __, ...others } = data as typeof data & { moneyCategories?: unknown }
   expect(rest).toEqual({
-    medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], moneyEntries: [],
+    medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], moneyEntries: [], watched: [], posters: [],
     ...others,
     wishImages: schemaVersion >= 6 ? [{ wishId: 'z', data: new Uint8Array([4, 5]).buffer, mime: 'image/jpeg', updatedAt: 1 }] : [],
     // Prije sheme 5 sve su knjige bile na polici.

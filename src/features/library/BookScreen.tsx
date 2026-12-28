@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { setImpression, setRating } from '../../data/books'
 import type { Book, BookPages } from '../../data/types'
@@ -8,6 +8,7 @@ import { formatNumber } from '../../domain/numbers'
 import { Button } from '../../ui/Button'
 import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
+import { ImpressionArea } from '../../ui/ImpressionArea'
 import { saved } from '../../ui/toast'
 import { finish, removeBook } from './actions'
 import { BookCover } from './BookCover'
@@ -88,7 +89,7 @@ export function BookScreen({ book, pages, image, today }: { book: Book; pages: B
           <div className="grid gap-3.5">
             <section aria-labelledby="dojam" className="glass-still px-[18px] pt-3 pb-4">
               <h2 id="dojam" className="flex min-h-11 items-center text-[19px]">Dojam</h2>
-              <Impression key={book.id} id={book.id} stored={book.impression ?? ''} />
+              <ImpressionArea key={book.id} labelledBy="dojam" placeholder="Kakva je knjiga?" stored={book.impression ?? ''} onSave={(text) => setImpression(book.id, text)} />
             </section>
             <section aria-labelledby="citati" className="glass-still px-[18px] pt-3 pb-4">
               <div className="flex min-h-11 items-center justify-between gap-2">
@@ -136,37 +137,5 @@ export function BookScreen({ book, pages, image, today }: { book: Book; pages: B
       <EntryDialog book={book} entry={entry} read={read} today={today} onClose={() => setEntry(undefined)} />
       <QuoteDialog book={book} quote={quote} onClose={() => setQuote(undefined)} />
     </>
-  )
-}
-
-/** Svaka se izmjena sprema odmah, pa ni nagli odlazak s ekrana ne gubi tekst. */
-function Impression({ id, stored }: { id: string; stored: string }) {
-  const [local, setLocal] = useState<string>()
-  const text = local ?? stored
-  useEffect(() => {
-    if (local === stored) setLocal((current) => (current === local ? undefined : current))
-  }, [local, stored])
-
-  // Polje raste s tekstom.
-  const area = useRef<HTMLTextAreaElement>(null)
-  useLayoutEffect(() => {
-    const e = area.current!
-    e.style.height = '0'
-    e.style.height = `${Math.max(112, e.scrollHeight)}px`
-  }, [text])
-
-  return (
-    <textarea
-      ref={area}
-      aria-labelledby="dojam"
-      placeholder="Kakva je knjiga?"
-      value={text}
-      onChange={(e) => {
-        setLocal(e.target.value)
-        void saved(setImpression(id, e.target.value))
-      }}
-      onBlur={() => { if (!local?.trim()) setLocal(undefined) }}
-      className="block w-full resize-none rounded-[4px] bg-transparent leading-[1.5] placeholder:text-muted placeholder:opacity-100"
-    />
   )
 }

@@ -62,6 +62,7 @@ const VERSIONS: { version: number; tables: TableName[]; upgrade?: (data: TableDa
     tables: ['moneyEntries', 'moneyCategories'],
     upgrade: (data) => { data.moneyCategories = defaultMoneyCategories(Date.now()) },
   },
+  { version: 8, tables: ['watched', 'posters'] },
 ]
 export const BACKUP_VERSION = VERSIONS.at(-1)!.version
 
@@ -76,6 +77,7 @@ const text = z.string()
 const shade = z.literal([1, 2, 3, 4, 5, 6])
 const part = z.enum(['morning', 'noon', 'afternoon', 'evening'])
 const moneyKind = z.enum(['expense', 'income'])
+const rating = z.int().min(1).max(5)
 const stamps = { createdAt: timestamp, updatedAt: timestamp }
 
 const bytes = z.string().transform((value, context) => {
@@ -129,6 +131,13 @@ const RECORDS = {
     id, kind: moneyKind, amountCents: z.int().min(1), date, categoryId: id, note: text.optional(), ...stamps,
   }),
   moneyCategories: record({ id, name: text, kind: moneyKind, icon: text, shade, order: z.number(), updatedAt: timestamp }),
+  watched: record({
+    id, kind: z.enum(['film', 'series']), title: text, watchedDate: date.optional(), rating: rating.optional(),
+    seasons: z.array(record({ id, number: z.int().min(1).optional(), watchedDate: date.optional(), rating: rating.optional() })).min(1).optional(),
+    place: z.enum(['cinema', 'home']).optional(), alone: z.literal(true).optional(), companions: z.array(text).optional(),
+    impression: text.optional(), shade, ...stamps,
+  }).refine((w) => (w.kind === 'series') === !!w.seasons),
+  posters: record({ watchedId: id, data: bytes, mime: text, updatedAt: timestamp }),
   medications: record({ id, name: text, note: text.optional(), ...stamps }),
   medicationPlans: record({
     medicationId: id, from: date, state: z.enum(['active', 'paused', 'archived']), kind: z.enum(['scheduled', 'asNeeded']),
@@ -151,7 +160,7 @@ const RECORDS = {
 export const BACKUP_TABLES = Object.keys(RECORDS) as TableName[]
 
 const KEYS: Partial<Record<TableName, string[]>> = {
-  sleep: ['date'], dayNotes: ['date'], covers: ['bookId'], wishImages: ['wishId'], medicationPlans: ['medicationId', 'from'],
+  sleep: ['date'], dayNotes: ['date'], covers: ['bookId'], wishImages: ['wishId'], posters: ['watchedId'], medicationPlans: ['medicationId', 'from'],
   steps: ['date'], moods: ['date'], goals: ['from'],
 }
 /** Polja primarnog ključa. */

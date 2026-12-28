@@ -416,6 +416,47 @@ test('popunjena Knjižnica, knjiga i dijalozi', ALL, async ({ page }, info) => {
   await look(page, info, 'dijalog-knjiga-slika', { dialog: true })
 })
 
+test('popunjeno Kino i detalji', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  await page.goto('#/kino')
+  const photo = page.locator('.poster-photo').first()
+  await expect(photo).toBeVisible()
+  await expect(page.getByText('Pogledano u 2027.: 5')).toBeVisible()
+  await look(page, info, 'Kino-popunjeno')
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+  await look(page, info, 'Kino-dno')
+  await page.goto('#/kino/g1')
+  await expect(photo).toBeVisible()
+  await look(page, info, 'Gledanje-film')
+  await page.goto('#/kino/g2')
+  await expect(heading(page)).toHaveText('Kvart iza pruge')
+  await look(page, info, 'Gledanje-serija')
+})
+
+test('Kino: dijalozi', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  await page.goto('#/kino')
+  await page.getByRole('button', { name: 'Dodaj film ili seriju' }).click()
+  // Za brz unos dovoljan je naslov, pa je „Spremi“ vidljiv i bez pomicanja obrasca.
+  await expect(dialog(page).getByRole('button', { name: 'Spremi' })).toBeInViewport({ ratio: 1 })
+  await look(page, info, 'dijalog-gledanje', { dialog: true })
+  await dialog(page).evaluate((e) => { e.scrollTop = e.scrollHeight })
+  const bottom = await dialog(page).evaluate((e) => {
+    const [picker, bar] = [...e.querySelectorAll('button')].filter((b) => /Odaberi sliku|Spremi/.test(b.textContent!)).map((b) => b.getBoundingClientRect())
+    return bar.top - picker.bottom
+  })
+  expect(bottom).toBeGreaterThan(8)
+  await look(page, info, 'dijalog-gledanje-dno', { dialog: true })
+  await dialog(page).getByText('Serija', { exact: true }).click()
+  await dialog(page).getByLabel('Naslov').fill('kvart iza pruge')
+  await dialog(page).getByLabel('Sezona').fill('4')
+  await look(page, info, 'dijalog-gledanje-postojeca', { dialog: true })
+  await closeDialog(page)
+  await page.goto('#/kino/g2')
+  await page.getByRole('button', { name: /^Uredi: 2\. sezona/ }).click()
+  await look(page, info, 'dijalog-sezona', { dialog: true })
+})
+
 test('popunjene Želje i pojedina želja', ALL, async ({ page }, info) => {
   await seed(page, FULL)
   await page.goto('#/zelje')
@@ -654,7 +695,7 @@ test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', {
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height })
     expect(await page.evaluate(() => scrollY)).toBe(0)
-    await expect(links).toHaveCount(8)
+    await expect(links).toHaveCount(9)
     for (const link of await links.all()) await expect(link).toBeInViewport({ ratio: 1 })
     for (const title of ['Prva obaveza', 'Druga obaveza']) {
       await expect(page.getByRole('button', { name: `Uredi: ${title}` })).toBeInViewport({ ratio: 1 })
@@ -669,6 +710,7 @@ test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', {
     ['Mjesec', '#/mjesec/2027-08', '.month-item'], ['Godina', '#/godina/2027', '.year-day'],
     ['Tjedan', '#/tjedan/2027-01-11', '.week-block'], ['Raspoloženje', '#/raspolozenje/2027-01', '.mood-face'], ['Faks', '#/faks', 'main li'],
     ['Knjižnica', '#/knjiznica', '.shelf'], ['Knjiga', '#/knjiznica/k4', '.quote'],
+    ['Kino', '#/kino', '.poster-photo'], ['Gledanje', '#/kino/g2', '.watched-page'],
     ['Želje', '#/zelje', '.wish-photo'], ['Želja', '#/zelje/z4', '.wish-photo'], ['Novac', '#/novac', '.money-entries button'],
   ]) {
     await page.goto(hash)

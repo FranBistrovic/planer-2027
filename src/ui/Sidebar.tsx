@@ -12,6 +12,7 @@ export function Sidebar() {
     ['/faks', '', 'cap', 'Faks'],
     ['/self-care', `/${today}`, 'leaf', 'Self care', ['/raspolozenje']],
     ['/knjiznica', '', 'library', 'Knjižnica'],
+    ['/kino', '', 'film', 'Kino'],
     ['/zelje', '', 'star', 'Želje'],
     ['/novac', '', 'wallet', 'Novac'],
     ['/postavke', '', 'settings', 'Postavke'],

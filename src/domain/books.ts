@@ -1,5 +1,6 @@
 import type { Book, BookPages } from '../data/types'
 import { countOf } from './numbers'
+import { matchesText } from './search'
 
 export const sumPages = (entries: Pick<BookPages, 'pages'>[]) => entries.reduce((sum, e) => sum + e.pages, 0)
 
@@ -18,14 +19,8 @@ export const percentRead = (totalPages: number, read: number) => Math.min(100, M
 export const booksCount = (n: number) => countOf(n, 'knjiga', 'knjige', 'knjiga')
 export const pagesCount = (n: number) => countOf(n, 'stranica', 'stranice', 'stranica')
 
-/** Bez velikih slova i dijakritika; đ se ne rastavlja samo. */
-const plain = (text: string) => text.toLowerCase().replaceAll('đ', 'd').normalize('NFD').replace(/\p{M}/gu, '')
-
-/** Svaka riječ upita mora biti u naslovu ili autoru. */
-export function matchesBook({ title, author = '' }: Pick<Book, 'title' | 'author'>, query: string): boolean {
-  const text = plain(`${title} ${author}`)
-  return plain(query).split(/\s+/).every((word) => text.includes(word))
-}
+/** Pretraga gleda naslov i autora. */
+export const matchesBook = ({ title, author = '' }: Pick<Book, 'title' | 'author'>, query: string) => matchesText(`${title} ${author}`, query)
 
 const byTitle = (a: Book, b: Book) => a.title.localeCompare(b.title, 'hr')
 /** Najnovije prvo, a bez datuma na kraju. */

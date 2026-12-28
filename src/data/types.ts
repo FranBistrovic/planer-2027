@@ -160,6 +160,38 @@ export interface WishImage extends StoredImage, Stamped {
   wishId: string
 }
 
+/** Bez broja kad ga serija nema ili nije upisan. */
+export interface Season {
+  id: string
+  number?: number
+  watchedDate?: DateStr
+  rating?: number
+}
+
+/** Pogledan film ili serija. */
+export interface Watched extends Stamped {
+  id: string
+  kind: 'film' | 'series'
+  title: string
+  /** Samo uz film; serija ih ima po sezonama. */
+  watchedDate?: DateStr
+  rating?: number
+  /** Samo uz seriju, i tada barem jedna. */
+  seasons?: Season[]
+  place?: 'cinema' | 'home'
+  /** Nikad zajedno s `companions`. */
+  alone?: true
+  companions?: string[]
+  impression?: string
+  /** Nijansa plakata bez slike. */
+  shade: Shade
+  createdAt: Timestamp
+}
+
+export interface Poster extends StoredImage, Stamped {
+  watchedId: string
+}
+
 export type MoneyKind = 'expense' | 'income'
 
 export interface MoneyEntry extends Stamped {

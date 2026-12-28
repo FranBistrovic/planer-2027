@@ -9,6 +9,7 @@ import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
 import { storedUrl } from '../../ui/imageUrl'
 import { ScreenHeader } from '../../ui/ScreenHeader'
+import { SearchField } from '../../ui/SearchField'
 import { nextShade } from '../../ui/ShadeChoices'
 import { useToday } from '../../ui/useToday'
 import { BookCover } from './BookCover'
@@ -124,25 +125,7 @@ function Library({ books, pages, image, today }: Props) {
         </Button>
       </header>
 
-      <div role="search" className="flex items-center rounded-nav bg-fill pl-[13px] shadow-hairline focus-within:shadow-focus">
-        <Icon name="search" className="size-[22px] text-muted" />
-        <input
-          type="search"
-          aria-label="Pretraži knjige"
-          placeholder="Naslov ili autor"
-          autoComplete="off"
-          enterKeyHint="search"
-          value={query}
-          onChange={(e) => setQuery(kept.query = e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
-          className="h-[46px] min-w-0 flex-1 appearance-none bg-transparent px-2.5 text-[16px] outline-none placeholder:text-muted placeholder:opacity-100 [&::-webkit-search-cancel-button]:hidden"
-        />
-        {query && (
-          <button type="button" aria-label="Očisti pretragu" className="grid size-11 place-items-center rounded-button" onClick={() => setQuery(kept.query = '')}>
-            <Icon name="close" />
-          </button>
-        )}
-      </div>
+      <SearchField label="Pretraži knjige" placeholder="Naslov ili autor" value={query} onChange={(value) => setQuery(kept.query = value)} />
 
       {searching && !found.length && <GlassCard className="p-5"><p role="status" className="text-muted">Nema knjige za „{query.trim()}“.</p></GlassCard>}
 

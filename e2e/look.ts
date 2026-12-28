@@ -9,6 +9,7 @@ export const SCREENS = [
   ['Faks', '#/faks', 'Faks'],
   ['Self care', '#/self-care/2027-01-14', 'Self care'],
   ['Knjižnica', '#/knjiznica', 'Knjižnica'],
+  ['Kino', '#/kino', 'Kino'],
   ['Želje', '#/zelje', 'Želje'],
   ['Novac', '#/novac', 'Novac'],
   ['Postavke', '#/postavke', 'Postavke'],
@@ -191,6 +192,24 @@ export const FULL: Data = {
     { wishId: 'z4', data: photo(900, 600), mime: 'image/png' },
     { wishId: 'z5', data: photo(60, 60), mime: 'image/png' },
     { wishId: 'z8', data: photo(600, 800), mime: 'image/png' },
+  ],
+  watched: [
+    { id: 'g1', kind: 'film', title: 'Svjetionik broj sedam', shade: 1, watchedDate: '2027-01-13', place: 'cinema', companions: ['Tena', 'Vito'], rating: 5, impression: 'Tiha priča o dvoje čuvara i jednoj zimi. Zadnji kadar pamtim i danas, a glazba me pratila do kuće.' },
+    {
+      id: 'g2', kind: 'series', title: 'Kvart iza pruge', shade: 3, place: 'home', alone: true,
+      seasons: [{ id: 's1', number: 1, watchedDate: '2026-11-02', rating: 5 }, { id: 's2', number: 2, watchedDate: '2027-01-11', rating: 4 }, { id: 's3', number: 3 }],
+    },
+    // Bijeli plakat s najduljim naslovom: tekst mora ostati čitljiv i na njemu.
+    { id: 'g3', kind: 'film', title: 'Bijela tišina iznad beskrajno dugog zaleđenog jezera na sjeveru svijeta', shade: 2, watchedDate: '2027-01-09', place: 'cinema', rating: 4 },
+    { id: 'g4', kind: 'film', title: 'Neobično dugo putovanje gospođe Klementine na kraj svijeta i natrag', shade: 5, watchedDate: '2027-01-06', place: 'home', companions: ['Mirta'], rating: 3 },
+    { id: 'g5', kind: 'series', title: 'Noćna smjena u zoološkom', shade: 6, seasons: [{ id: 's4', watchedDate: '2027-01-02' }] },
+    ...['Ponoćni tramvaj', 'Šuma koja pamti', 'Kradljivac kišobrana', 'Tri koraka do Mjeseca', 'Zadnja kokica', 'Ljeto tete Zore', 'Pansion Galeb', 'Mačak'].map((title, i) => (
+      { id: `g2026${i}`, kind: 'film', title, shade: (i % 6) + 1, watchedDate: `2026-0${i + 1}-11`, place: i % 2 ? 'home' : 'cinema', rating: (i % 5) + 1 })),
+    { id: 'g6', kind: 'film', title: 'Otok bez signala', shade: 4 },
+  ],
+  posters: [
+    { watchedId: 'g1', data: photo(60, 90), mime: 'image/png' },
+    { watchedId: 'g3', data: photo(60, 90, true), mime: 'image/png' },
   ],
   moneyEntries: ([
     ['2026-12-01', 'Plaća', 42_000], ['2026-12-03', 'Stan i računi', -26_000, 'Najam'], ['2026-12-10', 'Hrana', -9640], ['2026-12-15', 'Stipendija', 20_000],

@@ -25,12 +25,12 @@ const dump = (page: Page, skip: string[] = []) => page.evaluate((skip) => new Pr
 }), skip)
 const records = (page: Page) => dump(page, ['importBackup'])
 
-/** Zapisi koje ovaj test ne unosi kroz ekran: događaji, knjige, stranice, korice, želje i novac. */
+/** Zapisi koje ovaj test ne unosi kroz ekran: događaji, knjige, stranice, korice, želje, novac i kino. */
 const seedHidden = (page: Page) => page.evaluate(() => new Promise<void>((resolve, reject) => {
   const open = indexedDB.open('planer-2027')
   open.onsuccess = () => {
     const db = open.result
-    const tx = db.transaction(['events', 'books', 'bookPages', 'covers', 'wishes', 'wishImages', 'moneyEntries'], 'readwrite')
+    const tx = db.transaction(['events', 'books', 'bookPages', 'covers', 'wishes', 'wishImages', 'moneyEntries', 'watched', 'posters'], 'readwrite')
     tx.objectStore('events').put({ id: 'e', title: 'Događaj', date: '2027-01-14', categoryId: 'k', studyKind: 'exam', excludedDates: [], updatedAt: 1 })
     tx.objectStore('books').put({ id: 'b', title: 'Knjiga', status: 'read', coverShade: 2, quotes: ['citat'], createdAt: 1, updatedAt: 1 })
     tx.objectStore('bookPages').put({ id: 'p', bookId: 'b', date: '2027-01-14', pages: 40, createdAt: 1, updatedAt: 1 })
@@ -38,6 +38,8 @@ const seedHidden = (page: Page) => page.evaluate(() => new Promise<void>((resolv
     tx.objectStore('wishes').put({ id: 'z', kind: 'thing', title: 'Želja', url: 'https://example.com/', priceCents: 1250, shade: 3, createdAt: 1, updatedAt: 1 })
     tx.objectStore('moneyEntries').put({ id: 'n', kind: 'expense', amountCents: 1250, date: '2027-01-14', categoryId: 'k', createdAt: 1, updatedAt: 1 })
     tx.objectStore('wishImages').put({ wishId: 'z', data: Uint8Array.from({ length: 30_001 }, (_, i) => (i * 7) % 256).buffer, mime: 'image/jpeg', updatedAt: 1 })
+    tx.objectStore('watched').put({ id: 'g', kind: 'series', title: 'Serija', seasons: [{ id: 's', number: 1, rating: 5 }], companions: ['Đurđa'], shade: 3, createdAt: 1, updatedAt: 1 })
+    tx.objectStore('posters').put({ watchedId: 'g', data: Uint8Array.from({ length: 35_002 }, (_, i) => (i * 11) % 256).buffer, mime: 'image/jpeg', updatedAt: 1 })
     tx.oncomplete = () => { db.close(); resolve() }
     tx.onerror = () => reject(tx.error)
   }
