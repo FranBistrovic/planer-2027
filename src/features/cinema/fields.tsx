@@ -38,7 +38,7 @@ const Chip = ({ on = false, onClick, children }: { on?: boolean; onClick: () => 
     type="button"
     aria-pressed={on}
     onClick={onClick}
-    className="inline-flex min-h-[46px] min-w-[46px] items-center justify-center gap-[7px] rounded-button px-3 text-left wrap-anywhere shadow-hairline aria-pressed:bg-accent aria-pressed:text-on-accent"
+    className="inline-flex min-h-[46px] min-w-[46px] items-center justify-center gap-[7px] rounded-button px-3 text-left wrap-anywhere bg-input shadow-hairline aria-pressed:bg-accent aria-pressed:text-on-accent"
   >
     {children}
   </button>

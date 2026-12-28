@@ -40,7 +40,7 @@ export function OrchardCard({ day, today, streak, period, grown, onPeriod }: Pro
   return (
     <GlassCard aria-labelledby="vocnjak" className="px-3.5 pt-3 pb-3.5">
       <MeadowDefs />
-      <div className="mb-2.5 flex items-center justify-between gap-2.5">
+      <div className="phone-stack mb-2.5 flex items-center justify-between gap-2.5">
         <div className="flex min-w-0 items-center gap-3 pl-1">
           <Flame streak={streak} className="h-9" />
           <div>

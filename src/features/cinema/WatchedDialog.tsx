@@ -118,7 +118,7 @@ function WatchedForm({ target, all, image, today, onClose }: Props & { target: W
       )}
       {poster.error && <p role="alert" className="font-medium">{poster.error}</p>}
       {/* Uvijek vidljivo: za brz unos dovoljan je naslov, a obrazac je dug. */}
-      <div className="sticky -bottom-[22px] -mx-[22px] -mb-[22px] border-t border-hair bg-solid px-[22px] pt-2 pb-3.5">
+      <div className="dialog-foot sticky -bottom-[22px] -mx-[22px] -mb-[22px] border-t border-hair bg-solid px-[22px] pt-2 pb-3.5">
         <DialogActions submit={existing ? 'Dodaj sezonu' : 'Spremi'} onCancel={onClose} />
       </div>
     </form>

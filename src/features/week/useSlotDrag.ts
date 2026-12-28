@@ -56,7 +56,7 @@ export function useSlotDrag({ grid, hours, onMove }: Options) {
       if (!active.moved && Math.hypot(x - startX, y - startY) <= SLACK) return
       const columns = [...element.querySelectorAll('[data-column]')].map((c) => c.getBoundingClientRect())
       const found = columns.findIndex((c) => x < c.right)
-      const day = found < 0 ? 6 : found
+      const day = found < 0 ? columns.length - 1 : found
       const { hours } = latest.current
       const from = snapStart(hours.first * 60 + y - active.offset - columns[day].top, active.slot, hours)
       if (!active.moved || day !== active.day || from !== active.from) show({ ...active, moved: true, day, from })
@@ -68,7 +68,8 @@ export function useSlotDrag({ grid, hours, onMove }: Options) {
       const elapsed = last ? Math.min(100, now - last) : 0
       last = now
       const top = document.querySelector('[data-heads]')!.getBoundingClientRect().bottom + 30
-      const direction = pointer.y > innerHeight - 70 ? 1 : pointer.y < top ? -1 : 0
+      const bottom = innerHeight - (document.querySelector<HTMLElement>('.bottom-bar')?.offsetHeight ?? 0) - 70
+      const direction = pointer.y > bottom ? 1 : pointer.y < top ? -1 : 0
       if (direction && active.moved) {
         scrollBy(0, direction * SCROLL_SPEED * elapsed)
         place()

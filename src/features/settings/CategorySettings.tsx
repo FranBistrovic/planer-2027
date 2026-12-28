@@ -50,7 +50,7 @@ export function CategorySettings() {
           <Icon name="plus" className="size-[18px] text-accent" />Nova kategorija
         </Button>
       </div>
-      <ul className="mt-2 grid grid-cols-2 gap-x-6">
+      <ul className="one-col mt-2 grid grid-cols-2 gap-x-6">
         {categories.map((category) => (
           <li key={category.id}>
             <button

@@ -16,6 +16,7 @@ import { CategoryGroup, EMPTY_DRAFT, type Draft } from './CategoryGroup'
 import { assignColumns, type Columns } from './columns'
 import { TripCard } from './TripCard'
 import { WorkoutForm } from './Workouts'
+import { usePhone } from '../../ui/usePhone'
 
 const wide = matchMedia('(min-width: 1700px)')
 
@@ -45,7 +46,7 @@ export function TaskBoard({ date, today, categories, tasks, events, trips, train
   const visible = groups.filter((g) => g.entries.length > 0 || !!drafts[g.category.id]?.title.trim())
 
   // Kategorija koja je sama na danu zauzima cijelu širinu.
-  const count = Math.min(useSyncExternalStore(subscribeWide, () => (wide.matches ? 3 : 2)), visible.length)
+  const count = Math.min(useSyncExternalStore(subscribeWide, () => (wide.matches ? 3 : 2)), usePhone() ? 1 : visible.length)
   const columns = useRef<Columns>({})
   columns.current = assignColumns(
     visible.map((g) => ({ id: g.category.id, size: 1.4 + g.entries.length })),
@@ -88,7 +89,7 @@ export function TaskBoard({ date, today, categories, tasks, events, trips, train
 
   return (
     <GlassCard aria-labelledby="obaveze" className="flex flex-col gap-3 p-4 landscape:min-[1300px]:p-5">
-      <div className="flex items-center justify-between gap-x-3.5 pl-1">
+      <div className="board-head flex items-center justify-between gap-x-3.5 pl-1">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3.5">
           <h2 id="obaveze" className="text-[23px]">Obaveze</h2>
           <p role="status" className="text-[15px] text-muted">{summary}</p>

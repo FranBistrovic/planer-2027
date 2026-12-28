@@ -77,7 +77,7 @@ export function Schedule({ day, today, events, category, onDay, onEdit }: Props)
                       ? <ItemIcon category={category} studyKind={event.studyKind} />
                       : <span className="h-[26px] w-[3px] rounded-full" style={{ background: `var(--n${category.shade})` }} />}
                   </span>
-                  <span className="min-w-0 flex-1 portrait:flex portrait:items-baseline portrait:justify-between portrait:gap-3.5">
+                  <span className="study-line min-w-0 flex-1 portrait:flex portrait:items-baseline portrait:justify-between portrait:gap-3.5">
                     <span className="block font-medium wrap-anywhere">{event.title}</span>
                     {details && <span className="block truncate text-[13.5px] text-muted portrait:max-w-[45%] portrait:flex-none">{details}</span>}
                   </span>

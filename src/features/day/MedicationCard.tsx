@@ -69,7 +69,7 @@ export function MedicationCard({ date, today, parts, asNeeded, manage }: Props) 
           {manage?.any ? 'Za ovaj dan nema lijekova u rasporedu.' : 'Još nema dodanih lijekova. Dodaj ih gumbom „Uredi lijekove”.'}
         </p>
       )}
-      <div className="grid grid-cols-2 items-start gap-3 empty:hidden">
+      <div className="one-col grid grid-cols-2 items-start gap-3 empty:hidden">
         {parts.map(({ part, doses }) => (
           <Group key={part} title={partLabel(part)}>
             {doses.map((dose) => (

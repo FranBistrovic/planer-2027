@@ -24,7 +24,7 @@ export function PeriodControls({ nav }: { nav: PeriodNav }) {
 
 export function ScreenHeader({ title, subtitle, nav }: { title: string; subtitle?: string; nav?: PeriodNav }) {
   return (
-    <header className="flex min-h-[52px] items-center justify-between gap-3 px-1.5 py-1">
+    <header className={`${nav ? 'nav-header ' : ''}flex min-h-[52px] items-center justify-between gap-3 px-1.5 py-1`}>
       <div>
         <h1 className="text-[31px] tracking-[-.022em]">{title}</h1>
         {subtitle && <p className="mt-0.5 text-muted">{subtitle}</p>}

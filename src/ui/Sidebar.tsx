@@ -1,14 +1,12 @@
 import { Link, useLocation } from 'react-router'
-import { useSettings } from '../data/settings'
-import { isBackupDue } from '../domain/reminder'
 import { Icon, type IconName } from './icons'
+import { useBackupDue } from './useBackupDue'
 import { useToday } from './useToday'
 
 export function Sidebar() {
   const today = useToday()
   const { pathname } = useLocation()
-  const settings = useSettings()
-  const backupDue = !!settings && isBackupDue(today, settings)
+  const backupDue = useBackupDue()
   // `also` su adrese koje pripadaju istoj stavci.
   const items: [path: string, param: string, icon: IconName, label: string, also?: string[]][] = [
     ['/dan', `/${today}`, 'home', 'Početna'],

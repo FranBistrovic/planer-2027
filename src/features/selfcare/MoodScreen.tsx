@@ -27,7 +27,7 @@ export function MoodScreen() {
 
   return (
     <>
-      <header className="flex min-h-[52px] items-center gap-3.5 px-1 py-1">
+      <header className="phone-stack flex min-h-[52px] items-center gap-3.5 px-1 py-1">
         <Link
           to={`/self-care/${isDateStr(day) ? day : today}`}
           aria-label="Natrag na Self care"

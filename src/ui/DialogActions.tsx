@@ -14,7 +14,7 @@ interface Props {
 export function DialogActions({ submit, onCancel, onDelete, deleteLabel = 'Obriši', undoable }: Props) {
   const [confirming, setConfirming] = useState(false)
   return (
-    <div className="mt-1 flex flex-wrap justify-end gap-2">
+    <div className="dialog-actions mt-1 flex flex-wrap justify-end gap-2">
       {onDelete && (
         <Button
           className="mr-auto grid-flow-col gap-[7px] pr-3.5 pl-[11px]"

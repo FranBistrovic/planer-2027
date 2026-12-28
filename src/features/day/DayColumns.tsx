@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DayData } from '../../data/day'
 import { hasMedications } from '../../domain/medications'
 import { GlassCard } from '../../ui/GlassCard'
+import { usePhone } from '../../ui/usePhone'
 import { balance } from './columns'
 import { DayNote } from './DayNote'
 import { MedicationCard } from './MedicationCard'
@@ -29,7 +30,8 @@ const MOVABLE = 3
  */
 function useMoved(day: DayData) {
   const box = useRef<HTMLDivElement>(null)
-  const isLandscape = useSyncExternalStore(subscribeLandscape, () => landscape.matches)
+  const sideways = useSyncExternalStore(subscribeLandscape, () => landscape.matches)
+  const isLandscape = !usePhone() && sideways
   // Uspravno je Bilješka zadnja, pa je i u dokumentu iza Sna i Tekućine.
   const [state, setState] = useState({ moved: isLandscape ? 0 : 1, done: true })
   const measured = useRef(false)

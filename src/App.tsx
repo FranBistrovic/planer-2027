@@ -13,20 +13,25 @@ import { StudyScreen } from './features/study/StudyScreen'
 import { WeekScreen } from './features/week/WeekScreen'
 import { WishesScreen } from './features/wishes/WishesScreen'
 import { Button } from './ui/Button'
+import { BottomBar, MoreScreen } from './ui/BottomBar'
 import { Sidebar } from './ui/Sidebar'
 import { Toaster } from './ui/toast'
 import { UpdatePrompt } from './ui/UpdatePrompt'
+import { useKeyboard } from './ui/useKeyboard'
 import { useLook } from './ui/useLook'
+import { usePhone } from './ui/usePhone'
 
 function Layout() {
   useLook()
+  const phone = usePhone()
+  useKeyboard(phone)
   return (
-    <div className="grid min-h-dvh grid-cols-[92px_minmax(0,1fr)] gap-3.5 pt-[var(--inset-top)] pr-[var(--inset-right)] pb-[var(--inset-bottom)] pl-[var(--inset-left)] landscape:grid-cols-[152px_minmax(0,1fr)] landscape:min-[1300px]:grid-cols-[176px_minmax(0,1fr)] landscape:min-[1300px]:gap-[18px]">
-      <Sidebar />
+    <div className="app-layout grid min-h-dvh grid-cols-[92px_minmax(0,1fr)] gap-3.5 pt-[var(--inset-top)] pr-[var(--inset-right)] pb-[var(--inset-bottom)] pl-[var(--inset-left)] landscape:grid-cols-[152px_minmax(0,1fr)] landscape:min-[1300px]:grid-cols-[176px_minmax(0,1fr)] landscape:min-[1300px]:gap-[18px]">
+      {phone ? <BottomBar /> : <Sidebar />}
       <main className="flex min-w-0 flex-col gap-3.5">
         <Outlet />
       </main>
-      <div className="pointer-events-none fixed bottom-[calc(var(--inset-bottom)+12px)] left-1/2 z-10 grid -translate-x-1/2 justify-items-center gap-2 *:pointer-events-auto">
+      <div className="toast-area pointer-events-none fixed bottom-[calc(var(--inset-bottom)+12px)] left-1/2 z-10 grid -translate-x-1/2 justify-items-center gap-2 *:pointer-events-auto">
         <Toaster />
         <UpdatePrompt />
       </div>
@@ -61,6 +66,7 @@ const router = createHashRouter([
       { path: '/kino/:id?', element: <CinemaScreen /> },
       { path: '/zelje/:id?', element: <WishesScreen /> },
       { path: '/novac/:month?', element: <MoneyScreen /> },
+      { path: '/vise', element: <MoreScreen /> },
       { path: '/postavke', element: <SettingsScreen /> },
       { path: '*', element: <Navigate to="/dan" replace /> },
     ],

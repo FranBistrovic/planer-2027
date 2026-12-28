@@ -5,7 +5,7 @@ import { useLatest } from '../../data/live'
 import { updateTask } from '../../data/tasks'
 import { useWeek } from '../../data/week'
 import { categoryLooks, itemsByDay, monthOfWeek } from '../../domain/calendar'
-import { addDays, formatDay, formatWeek, isDateStr, startOfWeek, type DateStr } from '../../domain/dates'
+import { addDays, diffDays, formatDay, formatWeek, isDateStr, startOfWeek, type DateStr } from '../../domain/dates'
 import { eventError } from '../../domain/events'
 import { holidayOn } from '../../domain/holidays'
 import { toMinutes, toTime } from '../../domain/sleep'
@@ -21,6 +21,11 @@ import { AllDayRow } from './AllDayRow'
 import { DayHeads } from './DayHeads'
 import { MoveDialog, type Move } from './MoveDialog'
 import { TimeGrid } from './TimeGrid'
+import { usePhone } from '../../ui/usePhone'
+import { PhoneDayStrip } from './PhoneDayStrip'
+import { DayItems } from '../calendar/DayItems'
+import { Link } from 'react-router'
+import { Icon } from '../../ui/icons'
 import { useColumns } from './useColumns'
 import { WeekRows, WeekSummary } from './WeekSummary'
 
@@ -31,7 +36,8 @@ export function WeekScreen() {
   const valid = isDateStr(monday) ? startOfWeek(monday) : startOfWeek(today)
   // Dok se novi tjedan učitava, ispod zaglavlja ostaje prethodni, bez praznog međukoraka.
   const records = useLatest(useWeek(valid))
-  const { state } = useLocation() as { state: { month?: string } | null }
+  const { state, key } = useLocation() as { state: { month?: string } | null; key: string }
+  const phone = usePhone()
   if (monday !== valid) return <Navigate to={`/tjedan/${valid}`} replace />
 
   const { range, years } = formatWeek(monday)
@@ -52,7 +58,7 @@ export function WeekScreen() {
         today={today}
         categories={agenda?.categories}
       />
-      {agenda && records && <Week key={records.monday} today={today} records={records} {...agenda} />}
+      {agenda && records && <Week key={records.monday + (phone ? key : '')} today={today} records={records} {...agenda} />}
     </>
   )
 }
@@ -61,6 +67,8 @@ function Week({ today, records, categories, events, tasks, trips }: Agenda & { t
   const { monday } = records
   const navigate = useNavigate()
   const [target, setTarget] = useState<ItemTarget>()
+  const phone = usePhone()
+  const [picked, setPicked] = useState(startOfWeek(today) === monday ? diffDays(monday, today) : 0)
   const [moving, setMoving] = useState<Move>()
   const byId = useMemo(() => categoryLooks(categories), [categories])
   const slots = useMemo(() => weekSlots(events, tasks, monday), [events, tasks, monday])
@@ -122,9 +130,39 @@ function Week({ today, records, categories, events, tasks, trips }: Agenda & { t
 
   const empty = !items.size && !days.some((d) => holidayOn(d.date) || d.sleep !== undefined || d.water !== undefined || d.workouts.length || d.taken)
 
+  const day = days[picked]
+  const allDay = (items.get(day.date) ?? []).filter((i) => !i.time)
+  const holiday = holidayOn(day.date)
   return (
     <>
-      <GlassCard
+      {phone ? (
+        <>
+          <PhoneDayStrip dates={days.map((d) => d.date)} today={today} picked={picked} items={items} onPick={setPicked} />
+          <GlassCard ref={ref} aria-label="Satnica dana" className="week-card phone-week" style={{ '--week-columns': 'minmax(0, 1fr)' } as CSSProperties}>
+            <h2 className="text-[18px]"><Link to={`/dan/${day.date}`} className="flex min-h-12 items-center gap-1 px-2.5">{formatDay(day.date)}<Icon name="right" className="size-[17px] text-accent" /></Link></h2>
+            {(holiday || allDay.length > 0) && (
+              <div className="border-y border-hair px-2.5">
+                {holiday && <p className="py-2.5 text-[15px] font-semibold text-[var(--holiday)]">{holiday.fullName ?? holiday.name}</p>}
+                <DayItems items={allDay} categories={byId} onOpen={open} />
+              </div>
+            )}
+            {!items.has(day.date) && <p className="px-2.5 pb-2.5 text-[15px] text-muted">Dodirni prazno mjesto u satnici za novi događaj.</p>}
+            <TimeGrid
+              key={day.date}
+              dates={[day.date]}
+              today={today}
+              slots={[slots[picked]]}
+              columns={[{ weight: 1, width: columns.reduce((sum, c) => sum + c.width, 0) }]}
+              compact={false}
+              categories={byId}
+              onOpen={open}
+              onCreate={(_, minutes) => create(picked, minutes)}
+              onMove={move}
+            />
+            <WeekRows days={[day]} today={today} medications={records.medications.length > 0} />
+          </GlassCard>
+        </>
+      ) : <GlassCard
         ref={ref}
         aria-label="Satnica tjedna"
         className="week-card"
@@ -144,7 +182,7 @@ function Week({ today, records, categories, events, tasks, trips }: Agenda & { t
           onMove={move}
         />
         <WeekRows days={days} today={today} medications={records.medications.length > 0} />
-      </GlassCard>
+      </GlassCard>}
       <WeekSummary days={days} today={today} />
       <Legend items={items}>
         <span className="flex items-center gap-1.5">

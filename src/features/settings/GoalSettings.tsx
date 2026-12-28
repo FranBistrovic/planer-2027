@@ -39,7 +39,7 @@ export function GoalSettings() {
         {goals.from > now ? 'Ovi ciljevi vrijede od sutra, jer je današnje stablo već naraslo.' : 'Promjena vrijedi od danas, a već narasla stabla ostaju.'}
       </p>
       <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); void save() }}>
-        <div className="grid min-w-[300px] max-w-[560px] flex-1 grid-cols-3 gap-3">
+        <div className="grid goal-fields min-w-[300px] max-w-[560px] flex-1 grid-cols-3 gap-3">
           <Field label="San">
             {(id) => (
               <select id={id} className={inputClass} value={fields.sleep} onChange={(e) => set({ sleep: Number(e.target.value) })}>

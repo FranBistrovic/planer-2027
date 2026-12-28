@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import { Link, Navigate, useParams } from 'react-router'
+import { Link, Navigate, useLocation, useParams } from 'react-router'
 import { useAgenda, type Agenda } from '../../data/events'
 import { categoryLooks, itemsByDay, monthGrid, weekOfMonth } from '../../domain/calendar'
 import { addMonths, datesOfMonth, formatMonth, isMonthStr, type DateStr } from '../../domain/dates'
@@ -7,6 +7,8 @@ import { holidayOn } from '../../domain/holidays'
 import { WEEKDAYS_SHORT } from '../../domain/medications'
 import { GlassCard } from '../../ui/GlassCard'
 import { useToday } from '../../ui/useToday'
+import { usePhone } from '../../ui/usePhone'
+import { PhoneMonth } from './PhoneMonth'
 import { CalendarHeader } from './CalendarHeader'
 import { dayLabel } from './dayLabel'
 import { ItemIcon, Legend } from './ItemIcon'
@@ -15,6 +17,8 @@ export function MonthScreen() {
   const { month } = useParams()
   const today = useToday()
   const agenda = useAgenda()
+  const phone = usePhone()
+  const { key } = useLocation()
   const current = `/mjesec/${today.slice(0, 7)}`
   if (!isMonthStr(month)) return <Navigate to={current} replace />
 
@@ -34,9 +38,11 @@ export function MonthScreen() {
         today={today}
         categories={agenda?.categories}
       />
-      <GlassCard aria-label="Dani u mjesecu" className="flex min-h-0 flex-1 flex-col p-2">
-        {agenda && <MonthGrid month={month} today={today} {...agenda} />}
-      </GlassCard>
+      {phone ? agenda && <PhoneMonth key={key} month={month} today={today} {...agenda} /> : (
+        <GlassCard aria-label="Dani u mjesecu" className="flex min-h-0 flex-1 flex-col p-2">
+          {agenda && <MonthGrid month={month} today={today} {...agenda} />}
+        </GlassCard>
+      )}
     </div>
   )
 }

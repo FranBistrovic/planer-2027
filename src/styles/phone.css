@@ -1,0 +1,163 @@
+/*
+ * iPhone, uspravno i položeno. Sve je unutar istog uvjeta kao u ui/usePhone.ts, pa iPad i
+ * laptop ostaju isti. Nije u sloju, da nadjača Tailwind i pravila za položeni iPad.
+ */
+.dialog-close { display: none; }
+
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+  :root { --bar: 62px; --bar-safe: max(0px, var(--safe-bottom) - 10px); --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); --inset-left: max(12px, env(safe-area-inset-left)); --inset-right: max(12px, env(safe-area-inset-right)); }
+  .app-layout { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(var(--bar) + var(--bar-safe) + 16px); }
+  main { gap: 12px; }
+  /* Sadržaj koji se pomiče ne miješa se sa statusnom trakom. */
+  .app-layout::before { content: ""; position: fixed; inset: 0; z-index: 6; background: var(--bg); clip-path: inset(0 0 calc(100% - var(--safe-top)) 0); pointer-events: none; }
+
+  .bottom-bar {
+    position: fixed; z-index: 7; inset: auto 0 0;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: calc(var(--bar) + var(--bar-safe)); padding: 5px max(8px, env(safe-area-inset-right)) calc(5px + var(--bar-safe)) max(8px, env(safe-area-inset-left));
+    background: var(--solid); border-top: 1px solid var(--hair);
+  }
+  .bottom-bar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: var(--r-nav); font-size: 12px; font-weight: 500; }
+  .bottom-bar a[aria-current] { background: var(--active); font-weight: 650; }
+  .toast-area { bottom: calc(var(--bar) + var(--bar-safe) + 12px); width: calc(100vw - 24px); }
+
+  /* Pozdrav jedno ispod drugog: luk, pozdrav s datumom, pa red s danima i vatricom. */
+  .hero, .hero[data-today] { flex-direction: column; align-items: stretch; gap: 12px; min-height: 0; padding: 14px 12px 12px; }
+  .hero[data-today] { padding-top: 84px; }
+  .hero-text, .hero[data-today] .hero-text { flex: none; align-self: stretch; padding: 0 4px; text-align: center; }
+  .hero h1, .hero[data-today] h1 { font-size: clamp(23px, 100cqw / (var(--length) * .54), 32px); }
+  .hero:not([data-today]) h1 { font-size: 25px; }
+  .hero p, .hero[data-today] p { font-size: 16px; }
+  .hero-side { display: flex; justify-content: center; gap: 8px; }
+  .hero-sky > .hero-arc { inset: 25px 40px auto; height: 42px; }
+  .hero-side button { padding-inline: 13px; }
+  .hero-streak { white-space: normal; line-height: 1.15; }
+  .hero-streak > span { min-height: 44px; padding-inline: 11px; border-radius: var(--r-button); }
+
+  /* Jedan stupac */
+  .home-columns { display: grid; }
+  .home-main, .home-side, .home-pair { display: contents; }
+  .day-columns, .mood-columns { flex-direction: column; gap: 12px; }
+  .mood-columns > * { width: auto; }
+  .window { width: 100%; max-width: 420px; margin-inline: auto; }
+  .home-columns, .one-col, .book-page, .wish-page.has-photo, .book-lead, .book-panels.has-pages, .watched-page, .wish-info { grid-template-columns: minmax(0, 1fr); }
+  .home-columns { gap: 12px; }
+  .care-pair, .care-side { flex-direction: column; width: auto; gap: 12px; }
+  .care-pair > *, .care-side > * { flex: none; }
+  .water-slot { container-type: normal; }
+  .board-head { flex-wrap: wrap; row-gap: 8px; }
+  .board-head > :last-child { flex: 1 0 100%; }
+  .board-head > :last-child > button { flex: 1; justify-content: center; }
+
+  /* Mjesec i Tjedan */
+  .month-screen { height: auto; min-height: 0; gap: 12px; }
+  .calendar-header { grid-template: "title title" auto "views add" auto / minmax(0, 1fr) auto; gap: 8px; padding-inline: 2px; }
+  .calendar-header h1 { font-size: 23px; }
+  .calendar-header > [role="group"] { max-width: none; }
+  .mark-day { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; min-height: 52px; padding-top: 3px; border-radius: 12px; }
+  .mark-day .day-number { align-self: center; }
+  .mark-day.is-outside { opacity: 1; color: var(--muted); }
+  .mark-day.is-outside .day-number { font-weight: 450; }
+  .mark-day[aria-current] .day-number { background: var(--accent); color: var(--on-accent); }
+  .mark-day[aria-pressed="true"] { background: var(--active); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .mark-row { display: flex; align-items: center; gap: 1px; height: 15px; font-size: 11px; font-weight: 650; color: var(--muted); }
+  .mark-row .item-icon { width: 14px; height: 14px; border-radius: 4px; }
+  .mark-row .item-icon.is-task { border-radius: 50%; }
+  .mark-row .item-icon svg { width: 10px; height: 10px; stroke-width: 2.2; }
+  .day-item { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 6px 0; text-align: left; }
+  .day-item .item-icon { width: 26px; height: 26px; border-radius: 8px; }
+  .day-item .item-icon.is-task { border-radius: 50%; }
+  .day-item .item-icon svg { width: 17px; height: 17px; }
+  .day-item-title { display: block; font-weight: 550; line-height: 1.25; overflow-wrap: anywhere; }
+  .day-item.is-done .day-item-title { color: var(--muted); text-decoration: line-through; }
+
+  .phone-strip {
+    position: sticky; top: var(--safe-top); z-index: 5; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+    padding: 4px; border-radius: 18px; background: var(--solid); box-shadow: var(--card-shadow);
+  }
+  .phone-strip button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; border-radius: var(--r-button); }
+  .phone-strip small { font-size: 13px; color: var(--muted); }
+  .phone-strip b { font-size: 19px; font-weight: 600; line-height: 1.15; }
+  .phone-strip i { width: 5px; height: 5px; margin-top: 3px; border-radius: 50%; }
+  .phone-strip i[data-any] { background: currentColor; }
+  .phone-strip .is-holiday b { color: var(--holiday); }
+  .phone-strip [aria-current] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .phone-strip [aria-pressed="true"], .phone-strip [aria-pressed="true"] :is(small, b) { background: var(--accent); color: var(--on-accent); }
+  .week-card.phone-week { --week-gutter: 34px; --week-font: 14.5px; --week-line: 18px; padding-inline: 6px 8px; }
+  .week-summaries { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .week-summary { padding: 14px 16px; }
+  .week-value { font-size: 23px; }
+  .year-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; margin-inline: 0; }
+  .year-month { padding: 4px 8px 10px; scroll-margin: calc(var(--safe-top) + 12px) 0 calc(var(--bar) + var(--bar-safe) + 12px); }
+
+  .calendar-header > :first-child { grid-area: 1 / 1 / 2 / 3; padding-right: 190px; }
+  .calendar-header > :nth-child(3) { grid-area: 1 / 1 / 2 / 3; justify-self: end; }
+  .calendar-header > button { width: 52px; height: 52px; padding: 0; gap: 0; font-size: 0; border-radius: var(--r-group); }
+  .calendar-header > button svg { width: 22px; height: 22px; }
+
+  /* Zaglavlja */
+  .nav-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; }
+  .nav-header > :first-child { display: contents; }
+  .nav-header h1 { order: -2; }
+  .nav-header > :last-child { order: -1; }
+  .nav-header p { grid-column: 1 / -1; }
+  header h1 { font-size: 28px; }
+  .phone-stack { flex-wrap: wrap; row-gap: 8px; }
+  .phone-stack > :last-child { flex: 1 0 100%; }
+  .phone-stack > :last-child > [role="group"] { flex: 1; }
+  .phone-stack [role="group"] > button { flex: 1; }
+  header.phone-stack > :last-child { justify-content: space-between; }
+  header.phone-stack > :last-child > button { flex: 1; }
+
+  /* Ostali ekrani */
+  .study { grid-template: "schedule" auto "tasks" auto "exams" auto "done" auto / minmax(0, 1fr); gap: 12px; }
+  .study [aria-label="Dani u tjednu"] { gap: 0; margin-inline: -4px; }
+  .study-line { display: block; }
+  .study-line > * { max-width: none; }
+  .reading-list > :last-child:nth-child(odd) { grid-column: auto; }
+  .book-lead > :first-child, .watched-page > :first-child { width: 150px; margin-inline: auto; }
+  .book-panels, .book-page { gap: 12px; }
+  .shelf { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .empty-shelf { padding-inline: 14px; }
+  .empty-shelf .cover { width: 72px; }
+  .empty-shelf .cover:nth-child(2) { width: 84px; }
+  .empty-wishes .wish-tile { width: 84px; }
+  .empty-wishes .wish-tile.is-travel { width: 124px; }
+  .posters { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .wish-board.is-thing { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .reading-list, .wish-board.is-travel { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+  .money { grid-template: "overview" auto "spending" auto "entries" auto / minmax(0, 1fr); gap: 12px; }
+  .money-totals { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .money-totals > :first-child { grid-column: 1 / -1; }
+  .money-overview > :first-child { justify-content: space-between; }
+  form > button[type="submit"] { flex: none; }
+  .goal-fields, .app-dialog .grid-cols-2 { align-items: end; }
+  .goal-fields { min-width: 0; flex-basis: 100%; gap: 8px; }
+
+  /* Obrasci preko cijelog zaslona. --view je vidljiva visina iznad tipkovnice (visualViewport). */
+  .app-dialog {
+    top: var(--view-top, 0px); margin: 0; width: 100vw; max-width: none; height: var(--view, 100dvh); max-height: none; border-radius: 0; box-shadow: none;
+    --side-left: max(16px, env(safe-area-inset-left)); --side-right: max(16px, env(safe-area-inset-right));
+    padding: 0 var(--side-right) 0 var(--side-left); scroll-padding: calc(var(--safe-top) + 70px) 0 96px; overscroll-behavior: contain;
+  }
+  .app-dialog[open] { display: flex; flex-direction: column; }
+  .app-dialog > * { flex: none; }
+  .app-dialog > h2 {
+    position: sticky; top: 0; z-index: 3; margin: 0 calc(-1 * var(--side-right)) 12px calc(-1 * var(--side-left)); padding: calc(var(--safe-top) + 10px) calc(var(--side-right) + 52px) 10px var(--side-left); min-height: calc(var(--safe-top) + 56px);
+    display: flex; align-items: center; background: var(--solid); border-bottom: 1px solid var(--hair);
+  }
+  .dialog-close { position: fixed; z-index: 4; top: calc(var(--view-top, 0px) + var(--safe-top) + 6px); right: max(10px, env(safe-area-inset-right)); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--fill); }
+  .app-dialog > form { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .app-dialog > form > * { flex: none; }
+  .dialog-foot { display: contents; }
+  .dialog-actions {
+    position: sticky; bottom: 0; z-index: 3; margin: auto calc(-1 * var(--side-right)) 0 calc(-1 * var(--side-left)); padding: 10px var(--side-right) calc(10px + var(--view-bottom, var(--safe-bottom))) var(--side-left);
+    background: var(--solid); border-top: 1px solid var(--hair);
+  }
+}
+
+/* Položen iPhone: s tipkovnicom ostaje malo visine, pa naslov obrasca ne stoji. */
+@media (max-height: 500px) and (pointer: coarse) {
+  .app-dialog { scroll-padding-top: 12px; }
+  .app-dialog > h2 { position: relative; }
+  .dialog-close { position: absolute; top: calc(var(--safe-top) + 6px); }
+}

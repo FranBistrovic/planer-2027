@@ -714,6 +714,8 @@ for (const name of [undefined, 'Aleksandra', 'Duže Probno Ime']) {
 
 // Veličine zadaje sam test, pa je dovoljan jedan projekt po pregledniku.
 test('iPad i iPad mini: traka i prve obaveze bez pomicanja, bez prelijevanja', { tag: '@oba' }, async ({ page }, info) => {
+  // Četrnaest ekrana na četiri veličine traje oko pola minute.
+  test.setTimeout(90_000)
   const sizes = [[820, 1180], [1180, 820], [744, 1133], [1133, 744]]
   await page.goto('#/postavke')
   await page.getByRole('textbox', { name: 'Ime za pozdrav' }).fill('Duže Probno Ime')

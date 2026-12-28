@@ -80,7 +80,7 @@ function Collection({ all, image, today }: { all: Watched[]; image: (id: string)
         </Button>
       </header>
 
-      <div className="flex gap-2.5">
+      <div className="phone-stack flex gap-2.5">
         <SearchField label="Pretraži kino" placeholder="Naslov ili ime" value={query} onChange={(value) => setQuery(kept.query = value)} className="min-w-0 flex-1" />
         <div role="group" aria-label="Prikaži" className="flex flex-none gap-1 rounded-group bg-active p-1">
           {FILTERS.map(([value, label]) => (
