@@ -30,7 +30,7 @@ for (const [part, screens] of [EMPTY.slice(0, 4), EMPTY.slice(4, 8), EMPTY.slice
     await expect(page.getByText('Nemaš obaveza')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     expect(await page.evaluate(() => document.fonts.check('16px Onest', 'čćđšž'))).toBe(true)
-    for (const [colorScheme, base] of [['light', 'rgb(237, 230, 248)'], ['dark', 'rgb(26, 19, 44)']] as const) {
+    for (const [colorScheme, base] of [['light', 'rgb(216, 202, 241)'], ['dark', 'rgb(26, 19, 44)']] as const) {
       await page.emulateMedia({ colorScheme })
       await expect(page.locator('html')).toHaveCSS('background-color', base)
     }

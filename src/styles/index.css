@@ -38,6 +38,7 @@
   --color-on-accent: var(--on-accent);
   --color-solid: var(--solid);
   --color-fill: var(--fill);
+  --color-input: var(--input);
   --color-active: var(--active);
   --color-field: var(--field);
   --color-ring: var(--ring);
@@ -93,6 +94,10 @@
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: -.01em;
+  }
+
+  option {
+    background: var(--menu);
   }
 
   button {

@@ -9,7 +9,7 @@ export interface Choice<T> {
 }
 
 const optionClass =
-  'relative grid min-h-[46px] min-w-[46px] cursor-pointer place-items-center rounded-button shadow-hairline has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring'
+  'relative grid min-h-[46px] min-w-[46px] cursor-pointer place-items-center rounded-button bg-input shadow-hairline has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring'
 const accentClass = 'has-checked:bg-accent has-checked:text-on-accent'
 const inputClass = 'absolute inset-0 size-full cursor-pointer appearance-none opacity-0'
 

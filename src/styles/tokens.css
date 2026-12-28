@@ -3,19 +3,23 @@
  * Ekrani koriste ove varijable (izravno ili kroz Tailwind temu u index.css).
  */
 :root {
-  --bg: radial-gradient(60% 50% at 88% 8%, #D2C1F0, transparent 75%),
-    radial-gradient(65% 55% at 12% 96%, #CDBBEE, transparent 75%),
-    linear-gradient(165deg, #F6F3FB, #E4DAF5);
-  --base: #EDE6F8;
+  --bg: radial-gradient(60% 50% at 88% 8%, #CDBBEE, transparent 75%),
+    radial-gradient(65% 55% at 12% 96%, #C9B6EC, transparent 75%),
+    linear-gradient(165deg, #E1D6F5, #CFC0ED);
+  --base: #D8CAF1;
   --ink: #221A33;
-  --muted: #574B70;
-  --accent: #6B46B8;
+  --muted: #4C4065;
+  --accent: #5B38A6;
   --on-accent: #fff;
-  --glass: rgb(255 255 255 / .56);
-  --solid: #FAF8FD;
-  --edge: rgb(255 255 255 / .75);
-  --hair: rgb(74 47 134 / .13);
-  --fill: rgb(255 255 255 / .5);
+  --glass: rgb(242 234 253 / .6);
+  --solid: #E7DDF8;
+  --edge: rgb(249 243 254 / .6);
+  --hair: rgb(74 47 134 / .16);
+  --fill: rgb(249 243 254 / .5);
+  /* Polje za unos na prozoru */
+  --input: var(--fill);
+  /* Otvoren padajući popis, gdje ga ne crta sam iPad */
+  --menu: var(--solid);
   --active: rgb(107 70 184 / .13);
   --shade: rgb(60 36 116 / .13);
   --ring: #4A2F86;
@@ -187,6 +191,8 @@
     --edge: rgb(233 225 248 / .13);
     --hair: rgb(233 225 248 / .13);
     --fill: rgb(233 225 248 / .055);
+    --input: transparent;
+    --menu: Field;
     --active: rgb(183 156 240 / .17);
     --shade: rgb(6 3 14 / .36);
     --ring: #D8CAF2;
@@ -252,6 +258,8 @@
   --edge: rgb(233 225 248 / .13);
   --hair: rgb(233 225 248 / .13);
   --fill: rgb(233 225 248 / .055);
+  --input: transparent;
+  --menu: Field;
   --active: rgb(183 156 240 / .17);
   --shade: rgb(6 3 14 / .36);
   --ring: #D8CAF2;

@@ -10,9 +10,15 @@ const THEMES: { value: Theme; content: string }[] = [
 
 export function LookSettings() {
   const settings = useSettings()
-  // Izbor se vidi odmah, a ne tek kad ga baza potvrdi.
+  // Izbor se vidi odmah i vrijedi dok ga baza ne potvrdi; ranija objava starih postavki ne smije ga vratiti.
   const [chosen, setChosen] = useState<Partial<Look>>({})
-  useEffect(() => setChosen({}), [settings])
+  useEffect(() => {
+    if (!settings) return
+    setChosen(({ theme, reduceTransparency }) => ({
+      ...(theme !== undefined && theme !== settings.theme && { theme }),
+      ...(reduceTransparency !== undefined && reduceTransparency !== settings.reduceTransparency && { reduceTransparency }),
+    }))
+  }, [settings])
   if (!settings) return null
   const { theme, reduceTransparency } = { ...settings, ...chosen }
 

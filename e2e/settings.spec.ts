@@ -5,7 +5,7 @@ import { goalDays, group, NOW, openDay, put, read, seed, TODAY } from './helpers
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const dialog = (page: Page) => page.getByRole('dialog')
 const DARK = 'rgb(26, 19, 44)'
-const LIGHT = 'rgb(237, 230, 248)'
+const LIGHT = 'rgb(216, 202, 241)'
 const base = (page: Page) => page.locator('html')
 const DAY = 86_400_000
 
