@@ -4,12 +4,14 @@ import { Icon } from './icons'
 interface Props {
   open: boolean
   title: string
+  /** Mali prozor i na iPhoneu, gdje su obrasci inače preko cijelog zaslona. */
+  small?: boolean
   onClose: () => void
   children: ReactNode
 }
 
 /** Izvorni <dialog>: fokus ostaje unutra, a Escape zatvara. */
-export function Dialog({ open, title, onClose, children }: Props) {
+export function Dialog({ open, title, small, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -39,10 +41,10 @@ export function Dialog({ open, title, onClose, children }: Props) {
       aria-labelledby={titleId}
       // Zakašnjeli događaj prethodnog zatvaranja ne smije zatvoriti ponovno otvoren dijalog.
       onClose={() => { if (!ref.current?.open) onClose() }}
-      className="app-dialog m-auto max-h-[calc(100dvh-28px)] w-[min(440px,calc(100vw-28px))] rounded-dialog bg-solid p-[22px] text-ink shadow-dialog"
+      className={`${small ? 'small-dialog' : 'app-dialog'} m-auto max-h-[calc(100dvh-28px)] w-[min(440px,calc(100vw-28px))] rounded-dialog bg-solid p-[22px] text-ink shadow-dialog`}
     >
       <h2 id={titleId} tabIndex={-1} className="mb-4 text-[21px] outline-none">{title}</h2>
-      <button type="button" aria-label="Zatvori" className="dialog-close" onClick={onClose}><Icon name="close" /></button>
+      {!small && <button type="button" aria-label="Zatvori" className="dialog-close" onClick={onClose}><Icon name="close" /></button>}
       {open && children}
     </dialog>
   )

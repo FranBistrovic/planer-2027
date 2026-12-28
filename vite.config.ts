@@ -26,7 +26,7 @@ export default defineConfig({
     VitePWA({
       // Nova verzija čeka dodir na "Osvježi", da se ne izgubi započet unos.
       registerType: 'prompt',
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'] },
       manifest: {
         id: base,
         name: 'Planer 2027',

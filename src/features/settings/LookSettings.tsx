@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { remember, useSkyMemory } from '../../data/skyHeart'
 import { saveLook, useSettings, type Look } from '../../data/settings'
 import type { Theme } from '../../data/types'
 import { Choices } from '../../ui/Choices'
@@ -10,6 +11,7 @@ const THEMES: { value: Theme; content: string }[] = [
 
 export function LookSettings() {
   const settings = useSettings()
+  const { found, heartOff } = useSkyMemory()
   // Izbor se vidi odmah i vrijedi dok ga baza ne potvrdi; ranija objava starih postavki ne smije ga vratiti.
   const [chosen, setChosen] = useState<Partial<Look>>({})
   useEffect(() => {
@@ -41,6 +43,15 @@ export function LookSettings() {
           choices={[{ value: 'puna', content: 'Puna' }, { value: 'smanjena', content: 'Smanjena' }]}
         />
       </div>
+      {found && (
+        <button
+          type="button" role="switch" aria-checked={!heartOff} onClick={() => remember({ heartOff: !heartOff })}
+          className="group mt-3 flex min-h-11 w-full max-w-[340px] items-center justify-between gap-3 text-left"
+        >
+          Srce uz mjesec
+          <span aria-hidden="true" className="switch-track"><span /></span>
+        </button>
+      )}
     </section>
   )
 }

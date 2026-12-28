@@ -27,8 +27,9 @@
   .hero h1, .hero[data-today] h1 { font-size: clamp(23px, 100cqw / (var(--length) * .54), 32px); }
   .hero:not([data-today]) h1 { font-size: 25px; }
   .hero p, .hero[data-today] p { font-size: 16px; }
+  .hero p.sky-hint, .hero[data-today] p.sky-hint { font-size: 13.5px; }
   .hero-side { display: flex; justify-content: center; gap: 8px; }
-  .hero-sky > .hero-arc { inset: 25px 40px auto; height: 42px; }
+  .hero-arc, .hero-sky > .hero-arc { inset: 25px 40px auto; height: 42px; }
   .hero-side button { padding-inline: 13px; }
   .hero-streak { white-space: normal; line-height: 1.15; }
   .hero-streak > span { min-height: 44px; padding-inline: 11px; border-radius: var(--r-button); }
@@ -153,6 +154,15 @@
     position: sticky; bottom: 0; z-index: 3; margin: auto calc(-1 * var(--side-right)) 0 calc(-1 * var(--side-left)); padding: 10px var(--side-right) calc(10px + var(--view-bottom, var(--safe-bottom))) var(--side-left);
     background: var(--solid); border-top: 1px solid var(--hair);
   }
+}
+
+/* Mali prozor stoji pri vrhu, da ga tipkovnica ne prekrije. */
+@media (max-width: 640px), (max-height: 500px) and (pointer: coarse) {
+  .small-dialog { margin-top: max(calc(var(--safe-top) + 12px), 9dvh); }
+}
+@media (max-height: 500px) and (pointer: coarse) {
+  .small-dialog { padding-block: 14px; }
+  .sky-hold { height: 190px; }
 }
 
 /* Položen iPhone: s tipkovnicom ostaje malo visine, pa naslov obrasca ne stoji. */

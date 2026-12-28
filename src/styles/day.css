@@ -263,7 +263,7 @@
   }
 
   /* Luk završava prije gumba za dan. */
-  .hero-sky > .hero-arc {
+  .hero-arc, .hero-sky > .hero-arc {
     inset: 23px 232px 10px 34px;
   }
 
