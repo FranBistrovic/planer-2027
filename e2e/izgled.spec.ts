@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { dayTitle, goalDays, heading, layoutProblems, NOW, openDay, put, seed, TODAY } from './helpers'
 import { ACCOUNT, FULL, INSIDE_CALENDAR, look, SCREENS, STUDY } from './look'
 import { textContrasts } from './pixels'
+import { toDateStr } from '../src/domain/dates'
 
 // Jedini testovi koji uz san idu na sve veličine i u oba preglednika.
 const ALL = { tag: '@sve' }
@@ -23,7 +24,7 @@ const closeDialog = async (page: Page) => {
 }
 
 const EMPTY = [...SCREENS, ...INSIDE_CALENDAR, ['Raspoloženje', '#/raspolozenje/2027-01', 'Raspoloženje']] as const
-for (const [part, screens] of [EMPTY.slice(0, 5), EMPTY.slice(5)].entries()) {
+for (const [part, screens] of [EMPTY.slice(0, 4), EMPTY.slice(4, 8), EMPTY.slice(8)].entries()) {
   test(`prazni ekrani, ${part + 1}. dio`, ALL, async ({ page }, info) => {
     await page.goto('')
     await expect(page.getByText('Nemaš obaveza')).toBeVisible()
@@ -100,6 +101,34 @@ test('Self care: stupci završavaju na istoj visini, s lijekovima i bez njih', A
     expect(water.bottom, name).toBeCloseTo(info.project.name.includes('portrait') ? night.bottom : training.bottom, 0)
     await look(page, info, `Self-care-${name}`, { fullPage: true })
   }
+})
+
+/** Niz od 364 dana do jučer, uz dugo ime. */
+const LONG_STREAK = {
+  ...goalDays(Object.fromEntries(Array.from({ length: 364 }, (_, i) => [toDateStr(new Date(2026, 0, 15 + i, 12)), 1]))),
+  settings: [{ ...ACCOUNT.settings[0], name: 'Duže Probno Ime' }],
+}
+
+test('niz dana: obris uz dugo ime, unutar kartice', ALL, async ({ page }, info) => {
+  await seed(page, LONG_STREAK)
+  await expect(page.locator('.hero-streak')).toHaveText('364 dana zaredom')
+  await look(page, info, 'Niz-obris')
+  // Oznaka nije šira od gumba za dan iznad nje.
+  const [hero, controls, badge] = await page.evaluate(() => ['.hero', '.hero-side > :first-child', '.hero-streak'].map((selector) => {
+    const { left, right, bottom } = document.querySelector(selector)!.getBoundingClientRect()
+    return { left, right, bottom }
+  }))
+  expect([badge.left, badge.right]).toEqual([controls.left, controls.right])
+  expect(badge.bottom).toBeLessThan(hero.bottom)
+})
+
+test('niz dana: puna vatrica na Početnoj i u Self careu', ALL, async ({ page }, info) => {
+  await seed(page, { ...LONG_STREAK, steps: [{ date: '2027-01-14', count: 10_000 }] })
+  await expect(page.locator('.hero-streak')).toHaveText('365 dana zaredom')
+  await look(page, info, 'Niz-pun')
+  await page.locator('.hero-streak').click()
+  await expect(region(page, 'Voćnjak, siječanj 2027.')).toContainText('365 dana zaredom, najduži niz 365 dana')
+  await look(page, info, 'Self-care-niz')
 })
 
 test('dijalozi i poruke na Početnoj', ALL, async ({ page }, info) => {
@@ -247,7 +276,7 @@ test('popunjena Knjižnica, knjiga i dijalozi', ALL, async ({ page }, info) => {
   await look(page, info, 'dijalog-knjiga-slika', { dialog: true })
 })
 
-test('popunjene Želje, želja i dijalozi', ALL, async ({ page }, info) => {
+test('popunjene Želje i pojedina želja', ALL, async ({ page }, info) => {
   await seed(page, FULL)
   await page.goto('#/zelje')
   const photo = page.locator('.wish-photo').first()
@@ -264,6 +293,13 @@ test('popunjene Želje, želja i dijalozi', ALL, async ({ page }, info) => {
     await expect(heading(page)).toHaveText(title)
     await look(page, info, `Zelja-${name}`)
   }
+})
+
+test('Želje: dijalozi i ploča samo sa stvarima', ALL, async ({ page }, info) => {
+  await seed(page, FULL)
+  const photo = page.locator('.wish-photo').first()
+  await page.goto('#/zelje/z1')
+  await expect(heading(page)).toHaveText('Vikend u Beču')
   await page.getByRole('button', { name: 'Uredi', exact: true }).click()
   await look(page, info, 'dijalog-želja-ostvarena', { dialog: true })
   await closeDialog(page)

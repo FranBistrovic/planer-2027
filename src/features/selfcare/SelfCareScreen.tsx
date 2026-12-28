@@ -1,6 +1,6 @@
 import { Navigate, useSearchParams } from 'react-router'
 import { useLatest } from '../../data/live'
-import { useOrchard } from '../../data/orchard'
+import { useOrchard, useStreak } from '../../data/orchard'
 import { formatDay, isMonthStr, isYearStr } from '../../domain/dates'
 import { hasMedications } from '../../domain/medications'
 import { GlassCard } from '../../ui/GlassCard'
@@ -21,15 +21,16 @@ export function SelfCareScreen() {
   const [search, setSearch] = useSearchParams()
   const chosen = search.get('vocnjak') ?? undefined
   const orchard = useLatest(useOrchard(isMonthStr(chosen) || isYearStr(chosen) ? chosen : shown.slice(0, 7)))
+  const streak = useLatest(useStreak(today))
   if (redirect) return <Navigate to={redirect} replace />
 
   return (
     <>
       <ScreenHeader title="Self care" subtitle={formatDay(shown) + (shown === today ? ', danas' : '')} nav={nav} />
-      {day && orchard && (
-        <OrchardCard day={day} today={today} {...orchard} onPeriod={(vocnjak) => setSearch({ vocnjak }, { replace: true })} />
+      {day && orchard && streak && (
+        <OrchardCard day={day} today={today} streak={streak} {...orchard} onPeriod={(vocnjak) => setSearch({ vocnjak }, { replace: true })} />
       )}
-      {day && orchard && (
+      {day && orchard && streak && (
         <div key={day.date} className="day-columns">
           <div className="flex min-w-0 flex-col gap-3.5 landscape:flex-1">
             <MoodCard date={day.date} today={today} mood={day.mood} overview />

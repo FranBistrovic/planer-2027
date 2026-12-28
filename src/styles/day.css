@@ -150,6 +150,13 @@
     font-size: 16.5px;
   }
 
+  /* Oznaka niza stoji ispod gumba za dan i nije šira od njih. */
+  .hero-side {
+    display: grid;
+    flex: none;
+    gap: 2px;
+  }
+
   .hero-sky, .hero-sky > * {
     position: absolute;
     inset: 0;

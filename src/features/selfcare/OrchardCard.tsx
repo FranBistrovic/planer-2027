@@ -4,7 +4,9 @@ import { addMonths, datesOfMonth, formatMonth, inMonth, type DateStr } from '../
 import { formatNumber } from '../../domain/numbers'
 import { countTrees, describeOrchard, goalProgress, type Stage } from '../../domain/orchard'
 import { formatDuration } from '../../domain/sleep'
+import { countDays, streakLabel, type Streak } from '../../domain/streak'
 import { Button } from '../../ui/Button'
+import { Flame } from '../../ui/Flame'
 import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
 import { Meadow, MeadowDefs, SmallMeadow, type Grown } from './Meadow'
@@ -12,6 +14,7 @@ import { Meadow, MeadowDefs, SmallMeadow, type Grown } from './Meadow'
 interface Props {
   day: DayData
   today: DateStr
+  streak: Streak
   /** "YYYY-MM" ili "YYYY". */
   period: string
   grown: Grown
@@ -19,7 +22,7 @@ interface Props {
 }
 
 /** Livada za mjesec ili 12 livada za godinu, a ispod njih ciljevi prikazanog dana. */
-export function OrchardCard({ day, today, period, grown, onPeriod }: Props) {
+export function OrchardCard({ day, today, streak, period, grown, onPeriod }: Props) {
   const monthButton = useRef<HTMLButtonElement>(null)
   const isMonth = period.length === 7
   const year = period.slice(0, 4)
@@ -38,7 +41,17 @@ export function OrchardCard({ day, today, period, grown, onPeriod }: Props) {
     <GlassCard aria-labelledby="vocnjak" className="px-3.5 pt-3 pb-3.5">
       <MeadowDefs />
       <div className="mb-2.5 flex items-center justify-between gap-2.5">
-        <h2 id="vocnjak" className="text-[23px]">Voćnjak{isMonth ? `, ${formatMonth(period).toLowerCase()}` : ` ${year}.`}</h2>
+        <div className="flex min-w-0 items-center gap-3 pl-1">
+          <Flame streak={streak} className="h-9" />
+          <div>
+            <h2 id="vocnjak" className="text-[23px]">Voćnjak{isMonth ? `, ${formatMonth(period).toLowerCase()}` : ` ${year}.`}</h2>
+            <p className="text-[14px] text-muted tabular-nums">
+              {/* Ako nema mjesta, najduži niz prelazi u drugi red. */}
+              <span className="font-[550] whitespace-nowrap text-ink">{streakLabel(streak)}</span>
+              {streak.longest > 0 && <>, <span className="whitespace-nowrap">najduži niz {countDays(streak.longest)}</span></>}
+            </p>
+          </div>
+        </div>
         <div className="flex flex-none items-center gap-1.5">
           <div role="group" aria-label="Prikaz voćnjaka" className="flex gap-[3px] rounded-[15px] bg-active p-[3px]">
             <button

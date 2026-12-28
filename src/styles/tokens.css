@@ -79,6 +79,16 @@
   --cup-line: color-mix(in srgb, var(--ink) 50%, transparent);
   --cup-shine: rgb(255 255 255 / .35);
 
+  /* Vatrica niza na kartici i, ista u obje teme, na nebu uz pozdrav */
+  --flame-top: var(--water-top);
+  --flame-bottom: var(--water-bottom);
+  --flame-core: #F3EFFA;
+  --flame-glow: var(--water-top);
+  --flame-line: var(--muted);
+  --sky-flame-top: #F3EFFA;
+  --sky-flame-bottom: #B79CF0;
+  --sky-flame-core: #6B46B8;
+
   /* Korice i rub police */
   --cover-shadow: 0 1px 2px rgb(46 28 87 / .34), 0 8px 16px -8px rgb(46 28 87 / .34);
   --cover-spine: linear-gradient(90deg, rgb(255 255 255 / .2) 0 1.5%, transparent 2% 5%, rgb(18 13 30 / .2) 5.5% 6.5%, transparent 8.5%);
