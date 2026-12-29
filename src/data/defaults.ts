@@ -1,4 +1,4 @@
-import type { Book, Category, Goals, MoneyCategory, MoneyKind, Settings, Shade, Timestamp } from './types'
+import type { Book, Category, Goals, MoneyCategory, MoneyKind, MoneyPlace, Settings, Shade, Timestamp } from './types'
 
 const CATEGORIES: [name: string, icon: string, shade: Shade][] = [
   ['Faks', 'cap', 1],
@@ -86,3 +86,7 @@ export function studyCategory(categories: Category[], now: Timestamp): Category 
   const order = Math.max(-1, ...categories.map((c) => c.order)) + 1
   return { ...defaultCategories(now).find((c) => c.isStudy)!, order }
 }
+
+/** Prijelaz na shemu 9: upisano stanje računa postaje stanje mjesta Račun, jednako u cent. Unosi bez mjesta već mu pripadaju. */
+export const accountPlace = (settings: Settings | undefined): MoneyPlace[] =>
+  settings?.accountBaseCents === undefined ? [] : [{ id: 'account', baseCents: settings.accountBaseCents, updatedAt: settings.updatedAt }]

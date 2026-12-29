@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage } from 'node:http'
-import { builtInTypeDefs, TypesonSimplified } from 'dexie-cloud-common'
+import { builtInTypeDefs, TypesonSimplified, undefinedTypeDef } from 'dexie-cloud-common'
 import { WebSocketServer, type WebSocket } from 'ws'
 
 /**
@@ -7,7 +7,8 @@ import { WebSocketServer, type WebSocket } from 'ws'
  * oblak, pa testovi ne smetaju jedan drugome. Pamti sve primljeno, da se može provjeriti
  * da u tome nema ničeg čitljivog: `GET /inspect/<e-mail>`. Prihvaća samo kod 123456.
  */
-const TSON = TypesonSimplified(builtInTypeDefs)
+// Kao i dodatak, poznaje prazna polja. Inače bi se u shemi vraćala kao objekti.
+const TSON = TypesonSimplified(undefinedTypeDef, builtInTypeDefs)
 type Row = Record<string, unknown>
 interface Mutation { type: string; keys: string[]; values?: Row[]; changeSpecs?: Row[] }
 interface Socket { ws: WebSocket; ready?: { rev: string; realmSetHash: string } }
@@ -118,7 +119,9 @@ const server = createServer(async (request, response) => {
   }
   if (path === '/db/sync') {
     const { schema, lastPull, changes } = TSON.parse(body.toString())
-    const answer = (extra: object) => send(200, TSON.stringify({ serverRevision: revision(0), dbId: 'proba', realms: [], inviteRealms: [], schema, changes: [], rejections: [], yMessages: [], ...extra }))
+    const answer = (extra: object) => send(200, TSON.stringify({
+      serverRevision: revision(0), dbId: 'proba', realms: [], inviteRealms: [], schema, changes: [], rejections: [], yMessages: [], ...extra,
+    }))
     if (!email) return answer({})
     const cloud = cloudOf(email)
     cloud.received.push(body)

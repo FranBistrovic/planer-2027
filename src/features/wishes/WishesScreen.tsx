@@ -1,16 +1,20 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import type { Wish } from '../../data/types'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useDeals } from '../../data/deals'
+import type { Deal, Wish } from '../../data/types'
 import { useWishes, useWishImages, wishExists } from '../../data/wishes'
+import type { DateStr } from '../../domain/dates'
 import { formatEuro } from '../../domain/money'
 import { paidTrip, sortWishes, tripDates } from '../../domain/wishes'
 import { Button } from '../../ui/Button'
+import { EmptyButton } from '../../ui/EmptyButton'
 import { GlassCard } from '../../ui/GlassCard'
 import { Icon } from '../../ui/icons'
 import { storedUrl } from '../../ui/imageUrl'
 import { ScreenHeader } from '../../ui/ScreenHeader'
 import { nextShade } from '../../ui/ShadeChoices'
 import { useToday } from '../../ui/useToday'
+import { DealDialog, Deals, type DealTarget } from './Deals'
 import { KINDS } from './kinds'
 import { WishDialog, type WishTarget } from './WishDialog'
 import { WishScreen } from './WishScreen'
@@ -21,11 +25,12 @@ export function WishesScreen() {
   const today = useToday()
   const wishes = useWishes()
   const images = useWishImages()
+  const deals = useDeals()
   // Slike se čekaju, da se umjesto njih nakratko ne pojavi crtež.
-  if (!wishes || !images) return <ScreenHeader title="Želje" />
+  if (!wishes || !images || !deals) return <ScreenHeader title="Želje" />
 
   const image = (wishId: string) => storedUrl(`zelja-${wishId}`, images.get(wishId))
-  if (id === undefined) return <Board wishes={wishes} image={image} />
+  if (id === undefined) return <Board wishes={wishes} deals={deals} image={image} today={today} />
   const wish = wishes.find((w) => w.id === id)
   if (!wish) return <Missing key={id} id={id} />
   return <WishScreen key={id} wish={wish} image={image(id)} today={today} />
@@ -45,31 +50,54 @@ function Missing({ id }: { id: string }) {
 /** Mjesto na ploči ostaje pri povratku sa želje. */
 let keptScroll = 0
 
-function Board({ wishes, image }: { wishes: Wish[]; image: (wishId: string) => string | undefined }) {
+interface BoardProps {
+  wishes: Wish[]
+  deals: Deal[]
+  image: (wishId: string) => string | undefined
+  today: DateStr
+}
+
+function Board({ wishes, deals, image, today }: BoardProps) {
+  const [search] = useSearchParams()
+  const navigate = useNavigate()
+  const [target, setTarget] = useState<DealTarget>()
   const [adding, setAdding] = useState<WishTarget>()
   useLayoutEffect(() => {
     scrollTo(0, keptScroll)
     keptScroll = 0
   }, [])
 
+  // Dogovor otvoren s Početne ili iz Kalendara: adresa se zatim čisti, da ga povratak ne otvori ponovno.
+  const linked = search.get('dogovor')
+  const found = linked ? deals.find((d) => d.id === linked) : undefined
+  useEffect(() => {
+    if (!found) return
+    setTarget(found)
+    navigate('/zelje', { replace: true })
+  }, [found, navigate])
+
   const add = (kind: Wish['kind']) => setAdding({ kind, shade: nextShade(wishes.length) })
   const buttons = (
-    <div className="flex gap-2">
+    <div className="wish-actions flex gap-2">
       {KINDS.map(({ kind, one, add: label }) => (
         <Button key={kind} variant="primary" aria-label={label} className="grid-flow-col gap-[7px] px-3.5 text-[15px]" onClick={() => add(kind)}>
           <Icon name="plus" className="size-[18px]" />{one}
         </Button>
       ))}
+      <Button variant="primary" aria-label="Dodaj dogovor" className="grid-flow-col gap-[7px] px-3.5 text-[15px]" onClick={() => setTarget('new')}>
+        <Icon name="plus" className="size-[18px]" />Dogovor
+      </Button>
     </div>
   )
+  const filled = wishes.length > 0 || deals.length > 0
 
   return (
     <>
-      <header className="flex min-h-[52px] items-center justify-between gap-3 px-1.5 py-1">
+      <header className="phone-stack flex min-h-[52px] items-center justify-between gap-3 px-1.5 py-1">
         <h1 className="text-[31px] tracking-[-.022em]">Želje</h1>
-        {!!wishes.length && buttons}
+        {filled && buttons}
       </header>
-      {wishes.length ? KINDS.map(({ kind, name, icon, hint }) => {
+      {filled ? KINDS.map(({ kind, name, icon, hint }) => {
         const part = sortWishes(wishes.filter((w) => w.kind === kind))
         return (
           <GlassCard key={kind} aria-labelledby={kind} className="p-4">
@@ -85,18 +113,7 @@ function Board({ wishes, image }: { wishes: Wish[]; image: (wishId: string) => s
                 ))}
               </ul>
             ) : (
-              <button
-                type="button"
-                onClick={() => add(kind)}
-                className="flex min-h-[76px] w-full items-center gap-3 rounded-group bg-fill py-2 pr-[18px] pl-3.5 text-left shadow-hairline active:bg-active"
-              >
-                <span className="grid size-10 place-items-center rounded-button bg-accent text-on-accent"><Icon name={icon} /></span>
-                <span className="flex-1">
-                  <span className="block text-[17px] font-semibold">{hint}</span>
-                  <span className="block text-[14px] text-muted">Dodaj prvu želju</span>
-                </span>
-                <Icon name="plus" className="size-[22px] text-accent" />
-              </button>
+              <EmptyButton icon={icon} title={hint} text="Dodaj prvu želju" onClick={() => add(kind)} />
             )}
           </GlassCard>
         )
@@ -109,11 +126,13 @@ function Board({ wishes, image }: { wishes: Wish[]; image: (wishId: string) => s
           </div>
           <h2 className="text-[23px]">Ploča čeka prvu želju</h2>
           <p className="max-w-[430px] text-muted">
-            Dodaj mjesto koje želiš vidjeti ili stvar koju želiš imati. Dovoljan je naslov, a sliku možeš dodati i kasnije.
+            Dodaj mjesto koje želiš vidjeti, stvar koju želiš imati ili dogovor. Dovoljan je naslov, a sliku možeš dodati i kasnije.
           </p>
           <div className="mt-1.5">{buttons}</div>
         </GlassCard>
       )}
+      {filled && <Deals deals={deals} today={today} onAdd={() => setTarget('new')} onOpen={setTarget} />}
+      <DealDialog target={target} deals={deals} onClose={() => setTarget(undefined)} />
       <WishDialog target={adding} onClose={() => setAdding(undefined)} />
     </>
   )

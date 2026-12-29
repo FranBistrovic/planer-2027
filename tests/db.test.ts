@@ -44,6 +44,11 @@ describe('baza', () => {
       moneyCategories: 'id',
       watched: 'id',
       posters: 'watchedId',
+      moneyPlaces: 'id',
+      moneyTransfers: 'id',
+      debts: 'id',
+      repayments: 'id, debtId, categoryId',
+      deals: 'id',
     })
   })
 
@@ -67,7 +72,7 @@ describe('baza', () => {
     }
   })
 
-  it.each([1, 2, 3, 4, 5, 6, 7])('prijelaz s objavljene verzije %i čuva svaki zapis', async (version) => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('prijelaz s objavljene verzije %i čuva svaki zapis', async (version) => {
     // Doslovne sheme objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
     const old = new Dexie(NAME)
     old.version(1).stores({
@@ -101,6 +106,7 @@ describe('baza', () => {
     if (version >= 5) old.version(5).stores({ bookPages: 'id, bookId' })
     if (version >= 6) old.version(6).stores({ wishes: 'id', wishImages: 'wishId' })
     if (version >= 7) old.version(7).stores({ moneyEntries: 'id, date, categoryId', moneyCategories: 'id' })
+    if (version >= 8) old.version(8).stores({ watched: 'id', posters: 'watchedId' })
     const date = '2027-01-14'
     const records: Record<string, object> = {
       sleep: { date, bedTime: '23:30', wakeTime: '07:00', updatedAt: 1 },
@@ -148,6 +154,13 @@ describe('baza', () => {
         moneyCategories: { id: 'nk', name: 'Vlastita', kind: 'expense', icon: 'star', shade: 2, order: 0, updatedAt: 1 },
       })
     }
+    if (version >= 8) {
+      Object.assign(records, {
+        settings: { ...records.settings, accountBaseCents: -4211 },
+        watched: { id: 'g', kind: 'film', title: 'g', shade: 1, createdAt: 1, updatedAt: 1 },
+        posters: { watchedId: 'g', data: new Uint8Array([6]).buffer, mime: 'image/jpeg', updatedAt: 1 },
+      })
+    }
     // Verzija 4 već ima označenu kategoriju Faks.
     const marked = { id: 'f', name: 'Faks', shade: 1, icon: 'cap', order: 1, isTraining: false, isStudy: true, updatedAt: 1 }
     await old.open()
@@ -158,9 +171,11 @@ describe('baza', () => {
 
     db = new PlannerDb(NAME)
     await db.open()
-    expect(db.verno).toBe(8)
+    expect(db.verno).toBe(9)
     // Ciljevi samo mijenjaju mjesto: vlastite vrijednosti ostaju iste i vrijede za sve dotadašnje dane.
-    records.settings = { id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1 }
+    records.settings = { id: 'settings', name: 'x', theme: 'tamna', reduceTransparency: true, firstUsedAt: 1, updatedAt: 1, ...(version >= 8 && { accountBaseCents: -4211 }) }
+    // Stanje računa prelazi na mjesto Račun, a unosi se ne mijenjaju.
+    if (version >= 8) records.moneyPlaces = { id: 'account', baseCents: -4211, updatedAt: 1 }
     records.goals = { from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: 1 }
     // Knjige bez stanja, iz verzija prije 5, sve su bile na polici.
     if (version < 5) records.books = { ...records.books, status: 'read' }

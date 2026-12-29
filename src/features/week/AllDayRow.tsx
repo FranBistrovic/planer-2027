@@ -21,7 +21,7 @@ const MOST = 3
 
 export const shadeStyle = (category: CategoryLook | undefined) => ({ '--week-shade': `var(--n${category?.shade ?? 4})` }) as CSSProperties
 
-/** Blagdani, putovanja, cjelodnevni događaji i obaveze bez vremena. */
+/** Blagdani, putovanja, dogovori, cjelodnevni događaji i obaveze bez vremena. */
 export function AllDayRow({ days, items, categories, empty, onOpen }: Props) {
   const [open, setOpen] = useState(false)
   return (
@@ -47,7 +47,7 @@ export function AllDayRow({ days, items, categories, empty, onOpen }: Props) {
                 aria-label={[
                   `${categories.get(item.categoryId)?.name ?? ''}: ${item.title}`,
                   studyKindName(item.studyKind),
-                  item.kind !== 'task' ? 'cijeli dan' : item.done ? 'obaveza, gotovo' : 'obaveza bez vremena',
+                  item.kind === 'deal' ? 'rok' : item.kind !== 'task' ? 'cijeli dan' : item.done ? 'obaveza, gotovo' : 'obaveza bez vremena',
                   formatDay(date),
                 ].filter(Boolean).join(', ')}
                 onClick={() => onOpen(item)}

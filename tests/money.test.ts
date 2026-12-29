@@ -1,9 +1,11 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '../src/data/db'
-import { addMoneyCategory, countEntries, deleteEntry, deleteMoneyCategory, removeAccount, saveAccount, saveEntry, updateMoneyCategory, type EntryFields } from '../src/data/money'
-import type { MoneyEntry, MoneyKind } from '../src/data/types'
-import { formatShare, groupByDay, sumMonth, sumUntil } from '../src/domain/ledger'
+import { addMoneyCategory, countEntries, addRepayment, deleteDebt, deleteEntry, deleteMoneyCategory, deleteRepayment, deleteTransfer, removeBalance, saveBalance, saveDebt, saveEntry, saveTransfer, updateMoneyCategory, type EntryFields } from '../src/data/money'
+import type { MoneyEntry, MoneyKind, PlaceId } from '../src/data/types'
+import { openDebts, settledDebts } from '../src/domain/debts'
+import { formatShare, groupByDay, inMonth, ledgerOf, sumMonth, sumYear, type LedgerEntry } from '../src/domain/ledger'
+import { balancesOf, lastPlace, shownPlaces, totalOf } from '../src/domain/places'
 import { formatMoney, formatSigned, MAX_CENTS, parseCents, parseSignedCents, toggleMinus } from '../src/domain/money'
 import { MONEY_ICONS } from '../src/ui/icons'
 
@@ -104,8 +106,8 @@ describe('unosi', () => {
 
 describe('stanje na računu', () => {
   const balance = async (day = DAY) => {
-    const base = (await db.settings.get('settings'))!.accountBaseCents
-    return base === undefined ? undefined : base + sumUntil(await db.moneyEntries.toArray(), day)
+    const [places, entries] = [await db.moneyPlaces.toArray(), await db.moneyEntries.toArray()]
+    return balancesOf({ places, entries, transfers: [], debts: [], repayments: [] }, day).account
   }
   const income = async (amountCents: number, change: Partial<EntryFields> = {}) => fields({ kind: 'income', categoryId: await idOf('Plaća', 'income'), amountCents, ...change })
 
@@ -121,7 +123,7 @@ describe('stanje na računu', () => {
     const before = await db.moneyEntries.toArray()
     expect(await balance()).toBeUndefined()
     for (const cents of [100_000, 0, -4210]) {
-      await saveAccount(cents, DAY)
+      await saveBalance('account', cents, DAY)
       expect(await balance()).toBe(cents)
     }
     expect(await db.moneyEntries.toArray()).toEqual(before)
@@ -130,7 +132,7 @@ describe('stanje na računu', () => {
   it('novi unosi, izmjena i brisanje starog, i svako „Poništi“', async () => {
     await saveEntry(undefined, await fields({ amountCents: 1000 }))
     const { id } = await only()
-    await saveAccount(10_000, DAY)
+    await saveBalance('account', 10_000, DAY)
     const undoIncome = await saveEntry(undefined, await income(2010))
     expect(await balance()).toBe(12_010)
     await saveEntry(undefined, await fields({ amountCents: 20 }))
@@ -148,27 +150,27 @@ describe('stanje na računu', () => {
 
   it('budući unos ulazi tek na svoj dan, i kad je upisan prije stanja', async () => {
     await saveEntry(undefined, await fields({ amountCents: 300, date: '2027-01-15' }))
-    await saveAccount(1000, DAY)
+    await saveBalance('account', 1000, DAY)
     await saveEntry(undefined, await income(50, { date: '2027-02-01' }))
     await saveEntry(undefined, await fields({ amountCents: 7, date: '20270-01-01' }))
     expect(await Promise.all([DAY, '2027-01-15', '2027-01-31', '2027-02-01'].map(balance))).toEqual([1000, 700, 700, 750])
   })
 
   it('usklađivanje i uklanjanje mogu se poništiti, uz unos upisan u međuvremenu', async () => {
-    await saveAccount(1000, DAY)
-    const undoSync = await saveAccount(800, DAY)
+    await saveBalance('account', 1000, DAY)
+    const undoSync = await saveBalance('account', 800, DAY)
     await saveEntry(undefined, await fields({ amountCents: 100 }))
     expect(await balance()).toBe(700)
     await undoSync()
     expect(await balance()).toBe(900)
-    const undoRemove = await removeAccount()
-    expect(await db.settings.get('settings')).not.toHaveProperty('accountBaseCents')
+    const undoRemove = await removeBalance('account')
+    expect(await db.moneyPlaces.count()).toBe(0)
     await undoRemove()
     expect(await balance()).toBe(900)
   })
 
   it('neispravno stanje se ne sprema', async () => {
-    for (const bad of [1.5, NaN, MAX_CENTS + 1, -MAX_CENTS - 1]) await expect(saveAccount(bad, DAY), String(bad)).rejects.toThrow()
+    for (const bad of [1.5, NaN, MAX_CENTS + 1, -MAX_CENTS - 1]) await expect(saveBalance('account', bad, DAY), String(bad)).rejects.toThrow()
     expect(await balance()).toBeUndefined()
   })
 })
@@ -203,5 +205,136 @@ describe('kategorije novca', () => {
     for (const { id } of income.slice(1)) await deleteMoneyCategory(id)
     await expect(deleteMoneyCategory(income[0].id)).rejects.toThrow()
     expect(await db.moneyCategories.get(income[0].id)).toBeDefined()
+  })
+})
+
+describe('više mjesta', () => {
+  const records = async () => ({
+    places: await db.moneyPlaces.toArray(), entries: await db.moneyEntries.toArray(), transfers: await db.moneyTransfers.toArray(),
+    debts: await db.debts.toArray(), repayments: await db.repayments.toArray(),
+  })
+  const balances = async (day = DAY) => balancesOf(await records(), day)
+  const ledger = async () => { const r = await records(); return ledgerOf(r.entries, r.debts, r.repayments) }
+  const debtOf = async (direction: 'owe' | 'lent', amountCents: number, place?: PlaceId) => {
+    const undo = await saveDebt(undefined, { direction, person: 'Osoba', amountCents, date: DAY, place })
+    return { undo, id: (await db.debts.toArray()).at(-1)!.id }
+  }
+  beforeEach(async () => {
+    await saveBalance('account', 100_001, DAY)
+    await saveBalance('wallet', 2000, DAY)
+  })
+
+  it('unos mijenja samo svoje mjesto, a Račun se ne zapisuje posebno', async () => {
+    await saveEntry(undefined, await fields({ amountCents: 1, place: 'account' }))
+    expect(await only()).not.toHaveProperty('place')
+    await saveEntry(undefined, await fields({ amountCents: 333, place: 'wallet' }))
+    expect(await balances()).toEqual({ account: 100_000, wallet: 1667 })
+    expect(lastPlace([entry('a', 'expense', 1, { createdAt: 5, place: 'wallet' }), entry('b', 'expense', 1, { createdAt: 4 })])).toBe('wallet')
+    expect(lastPlace([])).toBe('account')
+  })
+
+  it('premještanje ne mijenja Ukupno ni pregled; izmjena, brisanje i „Poništi“ vraćaju stanja', async () => {
+    const move = { from: 'account', to: 'wallet', amountCents: 5000, date: DAY } as const
+    const undo = await saveTransfer(undefined, move, DAY)
+    expect(await balances()).toEqual({ account: 95_001, wallet: 7000 })
+    expect([totalOf(await balances()), await ledger()]).toEqual([102_001, []])
+    const { id } = (await db.moneyTransfers.toArray())[0]
+    const undoEdit = await saveTransfer(id, { ...move, from: 'wallet', to: 'account', amountCents: 100 }, DAY)
+    expect(await balances()).toEqual({ account: 100_101, wallet: 1900 })
+    await undoEdit()
+    const undoDelete = await deleteTransfer(id)
+    expect(await balances()).toEqual({ account: 100_001, wallet: 2000 })
+    await undoDelete()
+    expect(await balances()).toEqual({ account: 95_001, wallet: 7000 })
+    await undo()
+    expect(await balances()).toEqual({ account: 100_001, wallet: 2000 })
+    // Budući prijenos čeka svoj dan na oba mjesta.
+    await saveTransfer(undefined, { ...move, date: '2027-01-15' }, DAY)
+    expect([await balances(), await balances('2027-01-15')]).toEqual([{ account: 100_001, wallet: 2000 }, { account: 95_001, wallet: 7000 }])
+  })
+
+  it('mjesto bez stanja pri prvom premještanju kreće od nule, i uz ranije unose', async () => {
+    await saveEntry(undefined, await fields({ amountCents: 700, place: 'other' }))
+    expect((await balances()).other).toBeUndefined()
+    expect(shownPlaces(await records())).toEqual(['account', 'wallet', 'other'])
+    const undo = await saveTransfer(undefined, { from: 'account', to: 'other', amountCents: 5000, date: DAY }, DAY)
+    expect(await balances()).toEqual({ account: 95_001, wallet: 2000, other: 5000 })
+    await undo()
+    expect(await balances()).toEqual({ account: 100_001, wallet: 2000 })
+    await expect(saveTransfer(undefined, { from: 'other', to: 'account', amountCents: 1, date: DAY }, DAY)).rejects.toThrow()
+    await expect(saveTransfer(undefined, { from: 'account', to: 'account', amountCents: 1, date: DAY }, DAY)).rejects.toThrow()
+  })
+
+  it.each([['owe', 1, 'expense'], ['lent', -1, 'income']] as const)('dug %s: djelomičan i potpun povrat, i poništavanje svakog', async (direction, sign, kind) => {
+    const { id } = await debtOf(direction, 5000, 'wallet')
+    expect(await balances()).toEqual({ account: 100_001, wallet: 2000 + sign * 5000 })
+    const category = await idOf('Ostalo', kind)
+    await addRepayment(id, { amountCents: 1999, date: DAY, place: 'account', categoryId: category })
+    // Isti povrat mijenja stanje jednom, iako je upisan i u pregled.
+    expect(await balances()).toEqual({ account: 100_001 - sign * 1999, wallet: 2000 + sign * 5000 })
+    expect(sumMonth(await ledger())).toMatchObject({ [kind]: 1999, left: -sign * 1999 })
+    await expect(addRepayment(id, { amountCents: 3002, date: DAY })).rejects.toThrow()
+    const state = async () => { const r = await records(); return [openDebts(r.debts, r.repayments).map((d) => d.left), settledDebts(r.debts, r.repayments).length] }
+    expect(await state()).toEqual([[3001], 0])
+    await expect(saveDebt(id, { direction, person: 'Osoba', amountCents: 1998, date: DAY })).rejects.toThrow()
+
+    const undoLast = await addRepayment(id, { amountCents: 3001, date: DAY, place: 'wallet' })
+    expect(await state()).toEqual([[], 1])
+    expect(await balances()).toEqual({ account: 100_001 - sign * 1999, wallet: 2000 + sign * 1999 })
+    expect(sumMonth(await ledger())[kind]).toBe(1999)
+    await undoLast()
+    expect(await state()).toEqual([[3001], 0])
+
+    const first = (await db.repayments.toArray())[0]
+    const undoRemove = await deleteRepayment(first.id)
+    expect([await balances(), await ledger()]).toEqual([{ account: 100_001, wallet: 2000 + sign * 5000 }, []])
+    await undoRemove()
+    const undoDebt = await deleteDebt(id)
+    expect([await balances(), await db.repayments.count(), await ledger()]).toEqual([{ account: 100_001, wallet: 2000 }, 0, []])
+    await undoDebt()
+    expect(await balances()).toEqual({ account: 100_001 - sign * 1999, wallet: 2000 + sign * 5000 })
+    expect(sumMonth(await ledger())[kind]).toBe(1999)
+  })
+
+  it('dug i povrat uz „Ne mijenjaj stanje“ ne diraju ništa, a kategorija povrata seli se kao i kod unosa', async () => {
+    const { id, undo } = await debtOf('owe', 900)
+    const health = await idOf('Zdravlje')
+    await addRepayment(id, { amountCents: 900, date: DAY, categoryId: health })
+    expect(await balances()).toEqual({ account: 100_001, wallet: 2000 })
+    expect(await countEntries(health)).toBe(1)
+    await expect(deleteMoneyCategory(health)).rejects.toThrow()
+    const undoCategory = await deleteMoneyCategory(health, await idOf('Hrana'))
+    expect((await db.repayments.toArray())[0].categoryId).toBe(await idOf('Hrana'))
+    await undoCategory()
+    expect((await db.repayments.toArray())[0].categoryId).toBe(health)
+    await undo()
+    expect([await db.debts.count(), await db.repayments.count()]).toEqual([0, 0])
+  })
+})
+
+describe('grafovi', () => {
+  const at = (date: string, kind: MoneyKind, amountCents: number): LedgerEntry => ({ ...entry(date + kind + amountCents, kind, amountCents), date })
+  const all = [
+    at('2026-12-31', 'expense', 10), at('2027-01-01', 'expense', 20), at('2027-01-31', 'income', 1), at('2027-03-05', 'income', 500),
+    at('2027-05-02', 'expense', MAX_CENTS), at('2027-12-31', 'expense', 3), at('2028-01-01', 'expense', 7), at('20270-01-01', 'expense', 9),
+  ]
+
+  it('zbroj godine i svaki mjesec podudaraju se s mjesečnim pregledom', () => {
+    for (const kind of ['expense', 'income'] as const) {
+      for (const year of ['2026', '2027', '2028']) {
+        const { months, total } = sumYear(all, year, kind, '2028-02-01')
+        for (const { month, cents } of months) expect(cents, month).toBe(sumMonth(inMonth(all, month))[kind])
+        expect(total).toBe(sumMonth(all.filter((e) => e.date.startsWith(`${year}-`)))[kind])
+      }
+    }
+    expect(sumYear(all, '2027', 'expense', '2028-02-01').total).toBe(MAX_CENTS + 23)
+  })
+
+  it('prosjek: samo završeni mjeseci s unosima, tek kad su dva', () => {
+    const average = (today: string, kind: MoneyKind = 'expense') => sumYear(all, '2027', kind, today).average
+    expect([average('2027-01-31'), average('2027-02-01'), average('2027-03-31')]).toEqual([undefined, undefined, undefined])
+    // Ožujak ima samo prihod, pa ulazi s nula eura troška.
+    expect([average('2027-04-01'), average('2027-04-01', 'income')]).toEqual([10, 251])
+    expect(sumYear([], '2027', 'expense', '2028-01-01')).toMatchObject({ total: 0 })
   })
 })

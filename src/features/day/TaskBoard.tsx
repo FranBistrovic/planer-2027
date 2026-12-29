@@ -3,6 +3,8 @@ import type { DayData } from '../../data/day'
 import { addTask, updateTask } from '../../data/tasks'
 import type { Task } from '../../data/types'
 import { today as currentDay } from '../../domain/dates'
+import { dealLook, dueText } from '../../domain/deals'
+import { formatMoney } from '../../domain/money'
 import type { Occurrence } from '../../domain/recurrence'
 import { isOverdue, isShownOn, movedMessage, orderEntries } from '../../domain/tasks'
 import { Button } from '../../ui/Button'
@@ -14,6 +16,7 @@ import { useHeldDone } from '../../ui/useHeldDone'
 import { ItemDialog, type ItemTarget } from '../events/ItemDialog'
 import { CategoryGroup, EMPTY_DRAFT, type Draft } from './CategoryGroup'
 import { assignColumns, type Columns } from './columns'
+import { DueCard } from './DueCard'
 import { TripCard } from './TripCard'
 import { WorkoutForm } from './Workouts'
 import { usePhone } from '../../ui/usePhone'
@@ -25,9 +28,9 @@ const subscribeWide = (onChange: () => void) => {
   return () => wide.removeEventListener('change', onChange)
 }
 
-type Props = Pick<DayData, 'date' | 'today' | 'categories' | 'tasks' | 'events' | 'trips' | 'trained'>
+type Props = Pick<DayData, 'date' | 'today' | 'categories' | 'tasks' | 'events' | 'trips' | 'deals' | 'debts' | 'trained'>
 
-export function TaskBoard({ date, today, categories, tasks, events, trips, trained }: Props) {
+export function TaskBoard({ date, today, categories, tasks, events, trips, deals, debts, trained }: Props) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [target, setTarget] = useState<ItemTarget>()
   const [training, setTraining] = useState<Occurrence>()
@@ -85,7 +88,7 @@ export function TaskBoard({ date, today, categories, tasks, events, trips, train
   const overdue = tasks.filter((t) => isOverdue(t, today)).length
   const summary = tasks.length
     ? `${done} od ${tasks.length} gotovo${overdue ? `, zaostalo: ${overdue}` : ''}`
-    : events.length || trips.length ? '' : 'Nemaš obaveza'
+    : events.length || trips.length || deals.length || debts.length ? '' : 'Nemaš obaveza'
 
   return (
     <GlassCard aria-labelledby="obaveze" className="flex flex-col gap-3 p-4 landscape:min-[1300px]:p-5">
@@ -105,6 +108,16 @@ export function TaskBoard({ date, today, categories, tasks, events, trips, train
       </div>
 
       {trips.map((trip) => <TripCard key={trip.wishId} trip={trip} />)}
+      {deals.map(({ id, kind, title, person }) => {
+        const { name, icon, shade } = dealLook(kind)
+        return <DueCard key={id} to={`/zelje?dogovor=${id}`} icon={icon} shade={shade} title={title} detail={['Dogovor', name, person, dueText(date, today)].filter(Boolean).join(' · ')} />
+      })}
+      {debts.map(({ id, direction, person, left, note }) => (
+        <DueCard
+          key={id} to={`/novac?dug=${id}`} icon="wallet" shade={3} title={`${direction === 'owe' ? 'Dugujem' : 'Duguje mi'}: ${person}`}
+          detail={[formatMoney(left), dueText(date, today), note].filter(Boolean).join(' · ')}
+        />
+      ))}
 
       <div className="flex items-start gap-3 empty:hidden">
         {Array.from({ length: count }, (_, column) => (

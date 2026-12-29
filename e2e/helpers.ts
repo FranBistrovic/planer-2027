@@ -24,10 +24,11 @@ export async function addTask(page: Page, category: string, title: string, time?
   await expect(group(page, category).getByRole('button', { name: `Uredi: ${title}` })).toBeVisible()
 }
 
-/** Dodirne površine manje od 44 px i vodoravno prelijevanje. */
+/** Dodirne površine manje od 44 px i vodoravno prelijevanje. Dvanaest stupaca godine ne može biti toliko široko, pa su zato visoki. */
 export const layoutProblems = (page: Page) =>
   page.evaluate(() => ({
     small: [...document.querySelectorAll('a, button, input, select, textarea')]
+      .filter((e) => !e.matches('.chart-hit'))
       .filter((e) => e.checkVisibility())
       .map((e) => [e.getAttribute('aria-label') ?? e.textContent, e.getBoundingClientRect()] as const)
       .filter(([, r]) => r.width < 43.9 || r.height < 43.9)

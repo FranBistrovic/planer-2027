@@ -47,9 +47,9 @@ export function MonthScreen() {
   )
 }
 
-function MonthGrid({ month, today, categories, events, tasks, trips }: Agenda & { month: string; today: DateStr }) {
+function MonthGrid({ month, today, categories, events, tasks, trips, deals }: Agenda & { month: string; today: DateStr }) {
   const dates = useMemo(() => monthGrid(datesOfMonth(month)), [month])
-  const days = useMemo(() => itemsByDay(events, tasks, trips, dates[0], dates.at(-1)!), [events, tasks, trips, dates])
+  const days = useMemo(() => itemsByDay(events, tasks, trips, dates[0], dates.at(-1)!, deals), [events, tasks, trips, deals, dates])
   const byId = useMemo(() => categoryLooks(categories), [categories])
   const grid = useFit()
   const any = dates.some((d) => d.startsWith(month) && days.has(d))

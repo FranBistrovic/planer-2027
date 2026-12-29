@@ -126,9 +126,11 @@
   .posters { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .wish-board.is-thing { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .reading-list, .wish-board.is-travel { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
-  .money { grid-template: "overview" auto "spending" auto "entries" auto / minmax(0, 1fr); gap: 12px; }
+  .money { grid-template: "overview" auto "month" auto "year" auto "spending" auto "debts" auto "entries" auto / minmax(0, 1fr); gap: 12px; }
   .money-totals { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .money-totals > :first-child { grid-column: 1 / -1; }
+  .deals { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .wish-actions > button { padding-inline: 8px; justify-content: center; }
   .money-overview > :first-child { justify-content: space-between; }
   form > button[type="submit"] { flex: none; }
   .goal-fields, .app-dialog .grid-cols-2 { align-items: end; }

@@ -9,7 +9,7 @@ import { useToday } from './useToday'
 const MORE: [path: string, icon: IconName, label: string, text: string][] = [
   ['/knjiznica', 'library', 'Knjižnica', 'Čitam, polica i citati'],
   ['/kino', 'film', 'Kino', 'Pogledani filmovi i serije'],
-  ['/zelje', 'star', 'Želje', 'Putovanja i stvari'],
+  ['/zelje', 'star', 'Želje', 'Putovanja, stvari i dogovori'],
   ['/novac', 'wallet', 'Novac', 'Prihodi i troškovi'],
   ['/postavke', 'settings', 'Postavke', 'Ciljevi, izgled, lijekovi i kopija'],
 ]

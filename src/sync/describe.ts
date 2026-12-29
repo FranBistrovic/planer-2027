@@ -1,10 +1,12 @@
 import { db, type PlannerDb } from '../data/db'
-import type { MedicationSlot, PaidTrip, Recurrence, Season, Timestamp } from '../data/types'
+import type { MedicationSlot, PaidTrip, PlaceId, Recurrence, Season, Timestamp } from '../data/types'
 import { formatFull, formatMoment, toDateStr, today } from '../domain/dates'
 import { seasonName } from '../domain/cinema'
+import { dealLook } from '../domain/deals'
 import { formatMoney } from '../domain/money'
 import { partLabel, WEEKDAYS_SHORT } from '../domain/medications'
 import { countOf, formatNumber } from '../domain/numbers'
+import { placeName } from '../domain/places'
 import { formatDuration } from '../domain/sleep'
 import { studyKindName } from '../domain/study'
 import type { Table } from 'dexie'
@@ -81,7 +83,21 @@ const KINDS: { [K in TableName]: Kind<RecordOf<K>> } = {
   } },
   posters: { name: 'Plakat', ending: '', fields: { watchedId: ['Naslov', linked] } },
   moneyEntries: { name: 'Unos u Novcu', ending: '', fields: {
-    kind: ['Vrsta', pick({ expense: 'Trošak', income: 'Prihod' })], amountCents: ['Iznos', formatMoney], date: ['Dan', formatFull], categoryId: ['Kategorija', linked], note: ['Bilješka', text],
+    kind: ['Vrsta', pick({ expense: 'Trošak', income: 'Prihod' })], amountCents: ['Iznos', formatMoney], date: ['Dan', formatFull], categoryId: ['Kategorija', linked], place: ['Mjesto', placeName], note: ['Bilješka', text],
+  } },
+  moneyPlaces: { name: 'Stanje novca', ending: 'o', fields: { baseCents: ['Početno stanje', formatMoney] } },
+  moneyTransfers: { name: 'Premještanje novca', ending: 'o', fields: {
+    from: ['S mjesta', placeName], to: ['Na mjesto', placeName], amountCents: ['Iznos', formatMoney], date: ['Dan', formatFull], note: ['Bilješka', text],
+  } },
+  debts: { name: 'Dug', ending: '', fields: {
+    person: ['Osoba', text], direction: ['Vrsta', pick({ owe: 'Dugujem', lent: 'Duguju mi' })], amountCents: ['Iznos', formatMoney], date: ['Dan', formatFull],
+    dueDate: ['Rok', formatFull], place: ['Mjesto', placeName], note: ['Bilješka', text],
+  } },
+  repayments: { name: 'Povrat duga', ending: '', fields: {
+    debtId: ['Dug', linked], amountCents: ['Iznos', formatMoney], date: ['Dan', formatFull], place: ['Mjesto', placeName], categoryId: ['Kategorija', linked],
+  } },
+  deals: { name: 'Dogovor', ending: '', fields: {
+    title: ['Što', text], kind: ['Vrsta', (kind) => dealLook(kind).name], person: ['S kim', text], dueDate: ['Rok', formatFull], doneDate: ['Ispunjeno', formatFull], note: ['Bilješka', text],
   } },
   moneyCategories: { name: 'Kategorija u Novcu', ending: 'a', fields: {
     name: ['Naziv', text], kind: ['Vrsta', pick({ expense: 'Trošak', income: 'Prihod' })], shade: ['Boja', shade], icon: ['Ikona', text],
@@ -135,7 +151,7 @@ export const differences = (table: TableName, current: Plain | undefined, saved:
 export function subject({ table, record }: Conflict, names: Names): string {
   const { name } = KINDS[table]
   const link = fieldsOf(table).find(([, [, format]]) => format === linked)?.[0]
-  const title = (record.title ?? record.name ?? (record.categoryId ? undefined : link && names.get(record[link] as string))) as string | undefined
+  const title = (record.title ?? record.name ?? record.person ?? (table === 'moneyPlaces' ? placeName(record.id as PlaceId) : undefined) ?? (record.categoryId ? undefined : link && names.get(record[link] as string))) as string | undefined
   const date = (record.date ?? undefined) as string | undefined
   return table !== 'settings' && title ? `${name} „${title}”` : date ? `${name}, ${formatFull(date)}` : name
 }
@@ -147,7 +163,7 @@ export const formatWhen = (at: Timestamp) => {
 }
 
 export async function loadNames(): Promise<Names> {
-  const records: { id: string; name?: string; title?: string }[] = (await Promise.all(
-    [db.categories, db.moneyCategories, db.medications, db.books, db.wishes, db.watched].map((t) => (t as Table).toArray()))).flat()
-  return new Map(records.map((r) => [r.id, r.name ?? r.title ?? '']))
+  const records: { id: string; name?: string; title?: string; person?: string }[] = (await Promise.all(
+    [db.categories, db.moneyCategories, db.medications, db.books, db.wishes, db.watched, db.debts].map((t) => (t as Table).toArray()))).flat()
+  return new Map(records.map((r) => [r.id, r.name ?? r.title ?? r.person ?? '']))
 }

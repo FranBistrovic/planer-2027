@@ -68,7 +68,8 @@ function photo(width: number, height: number, white = false): string {
 
 /** Upisano stanje računa; uz unose iz `FULL` današnji je iznos 1.234,56 €. */
 export const ACCOUNT: Data = {
-  settings: [{ id: 'settings', theme: 'sustav', reduceTransparency: false, firstUsedAt: 1, accountBaseCents: 110_947 }],
+  settings: [{ id: 'settings', theme: 'sustav', reduceTransparency: false, firstUsedAt: 1 }],
+  moneyPlaces: [{ id: 'account', baseCents: 109_447 }],
 }
 
 /** Pun semestar: 20 predavanja tjedno (danas 5), 12 obaveza, 5 ispita i nekoliko dovršenih. */
@@ -86,6 +87,12 @@ export const STUDY: Data = {
       .map((date, i) => ({ category: 'Faks', title: `Predati zadatak za vježbe ${i + 1}`, ...(date && { date }), ...(i % 3 === 0 && { note: 'Statistika, poglavlje 6' }) })),
     ...[1, 2, 3].map((n) => ({ category: 'Faks', title: `Riješena vježba ${n}`, date: `2027-01-0${n}`, doneDate: `2027-01-0${n}` })),
   ],
+}
+
+/** Novac na svim mjestima, uz premještanje. Ukupno 1.311,56 €. */
+export const PLACES: Data = {
+  moneyPlaces: [{ id: 'account', baseCents: 114_447 }, { id: 'wallet', baseCents: 700 }, { id: 'other', baseCents: 2000 }],
+  moneyTransfers: [{ from: 'account', to: 'wallet', amountCents: 5000, date: '2027-01-10', note: 'Bankomat' }],
 }
 
 /** Pun planer: nešto na svakom ekranu, i dan s više stavki nego što stane u Mjesec. */
@@ -192,6 +199,22 @@ export const FULL: Data = {
     { wishId: 'z4', data: photo(900, 600), mime: 'image/png' },
     { wishId: 'z5', data: photo(60, 60), mime: 'image/png' },
     { wishId: 'z8', data: photo(600, 800), mime: 'image/png' },
+  ],
+  deals: [
+    { id: 'o1', kind: 'mine', title: 'Ispeći pitu od jabuka', person: 'Lana', dueDate: TODAY },
+    { id: 'o2', kind: 'theirs', title: 'Večera kad položim ispit', person: 'Marin', dueDate: '2027-01-12', note: 'Ja biram mjesto, a može i netko drugi ako smisli nešto bolje.' },
+    { id: 'o3', kind: 'both', title: 'Jednom tjedno duga šetnja bez mobitela, i kad pada kiša i kad je najhladnije', person: 'Đurđica Probna', dueDate: '2027-03-01' },
+    { id: 'o4', kind: 'both', title: 'Pogledati cijelu trilogiju' },
+    { id: 'o5', kind: 'mine', title: 'Poslati razglednicu', person: 'Dora', doneDate: '2027-01-03' },
+  ],
+  debts: [
+    { id: 'd1', direction: 'owe', person: 'Petra', amountCents: 4000, date: '2027-01-05', dueDate: TODAY, note: 'Karte za koncert', place: 'account' },
+    { id: 'd2', direction: 'lent', person: 'Marin', amountCents: 2550, date: '2026-12-20', dueDate: '2027-01-10' },
+    { id: 'd3', direction: 'lent', person: 'Iva', amountCents: 1000, date: '2027-01-02' },
+  ],
+  repayments: [
+    { id: 'r1', debtId: 'd1', amountCents: 4000 - 1500, date: '2027-01-09', place: 'account' },
+    { id: 'r3', debtId: 'd3', amountCents: 1000, date: '2027-01-08' },
   ],
   watched: [
     { id: 'g1', kind: 'film', title: 'Svjetionik broj sedam', shade: 1, watchedDate: '2027-01-13', place: 'cinema', companions: ['Tena', 'Vito'], rating: 5, impression: 'Tiha priča o dvoje čuvara i jednoj zimi. Zadnji kadar pamtim i danas, a glazba me pratila do kuće.' },

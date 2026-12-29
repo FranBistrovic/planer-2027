@@ -4,8 +4,8 @@ import { addDays } from '../domain/dates'
 import { MAX_STEPS } from '../domain/steps'
 import { isWebUrl } from '../domain/wishes'
 import type { PlannerDb } from './db'
-import { defaultMoneyCategories, shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
-import type { Book, Category, Timestamp } from './types'
+import { accountPlace, defaultMoneyCategories, shelved, splitGoals, studyCategory, type SettingsV2 } from './defaults'
+import type { Book, Category, Settings, Timestamp } from './types'
 
 /** Sve tablice osim stanja prije uvoza, koje ostaje samo na uređaju. */
 type TableName = Exclude<
@@ -67,6 +67,11 @@ const VERSIONS: { version: number; tables: TableName[]; upgrade?: (data: TableDa
     upgrade: (data) => { data.moneyCategories = defaultMoneyCategories(Date.now()) },
   },
   { version: 8, tables: ['watched', 'posters'] },
+  {
+    version: 9,
+    tables: ['moneyPlaces', 'moneyTransfers', 'debts', 'repayments', 'deals'],
+    upgrade: (data) => { data.moneyPlaces = (data.settings as Settings[]).flatMap(accountPlace) },
+  },
 ]
 export const BACKUP_VERSION = VERSIONS.at(-1)!.version
 
@@ -81,6 +86,8 @@ const text = z.string()
 const shade = z.literal([1, 2, 3, 4, 5, 6])
 const part = z.enum(['morning', 'noon', 'afternoon', 'evening'])
 const moneyKind = z.enum(['expense', 'income'])
+const place = z.enum(['account', 'wallet', 'other'])
+const cents = z.int().min(1)
 const rating = z.int().min(1).max(5)
 const stamps = { createdAt: timestamp, updatedAt: timestamp }
 
@@ -132,9 +139,18 @@ const RECORDS = {
   }),
   wishImages: record({ wishId: id, data: bytes, mime: text, updatedAt: timestamp }),
   moneyEntries: record({
-    id, kind: moneyKind, amountCents: z.int().min(1), date, categoryId: id, note: text.optional(), ...stamps,
+    id, kind: moneyKind, amountCents: cents, date, categoryId: id, place: z.enum(['wallet', 'other']).optional(), note: text.optional(), ...stamps,
   }),
   moneyCategories: record({ id, name: text, kind: moneyKind, icon: text, shade, order: z.number(), updatedAt: timestamp }),
+  moneyPlaces: record({ id: place, baseCents: z.int(), updatedAt: timestamp }),
+  moneyTransfers: record({ id, from: place, to: place, amountCents: cents, date, note: text.optional(), ...stamps }).refine((t) => t.from !== t.to),
+  debts: record({
+    id, direction: z.enum(['owe', 'lent']), person: text, amountCents: cents, date, dueDate: date.optional(), note: text.optional(), place: place.optional(), ...stamps,
+  }),
+  repayments: record({ id, debtId: id, amountCents: cents, date, place: place.optional(), categoryId: id.optional(), ...stamps }),
+  deals: record({
+    id, kind: z.enum(['mine', 'theirs', 'both']), title: text, person: text.optional(), dueDate: date.optional(), note: text.optional(), doneDate: date.optional(), ...stamps,
+  }),
   watched: record({
     id, kind: z.enum(['film', 'series']), title: text, watchedDate: date.optional(), rating: rating.optional(),
     seasons: z.array(record({ id, number: z.int().min(1).optional(), watchedDate: date.optional(), rating: rating.optional() })).min(1).optional(),

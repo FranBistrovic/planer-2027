@@ -2,12 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { expect, test, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
 import { layoutProblems, put, read, seed } from './helpers'
 import { look } from './look'
+import { card, dialog, enableFirst, enableSecond, signIn } from './syncSteps'
 
 test.use({ baseURL: process.env.E2E_DEV_URL })
 
 const TITLE = 'Vrlo tajna obaveza'
-const card = (page: Page) => page.getByRole('region', { name: 'Sinkronizacija' })
-const dialog = (page: Page, name: string) => page.getByRole('dialog', { name })
 const titles = async (page: Page) => (await read(page, 'tasks')).map((t) => t.title).sort()
 
 interface Inspection { rows: number; pushes: number[]; blobWrites: number; received: string }
@@ -37,36 +36,6 @@ async function device(browser: Browser, info: TestInfo, size?: { width: number; 
   return page
 }
 
-async function signIn(page: Page) {
-  await page.goto('#/postavke')
-  await card(page).getByRole('button', { name: 'Uključi sinkronizaciju' }).click()
-  await dialog(page, 'Uključi sinkronizaciju').getByRole('button', { name: 'Spremi kopiju i nastavi' }).click()
-  await dialog(page, 'Prijava').getByLabel('E-mail').fill(email)
-  await page.getByRole('button', { name: 'Pošalji kod' }).click()
-  await dialog(page, 'Upiši kod iz e-maila').getByLabel('Kod', { exact: true }).fill('123456')
-  await page.getByRole('button', { name: 'Prijavi se' }).click()
-}
-
-/** Uključuje prvi uređaj i vraća ključ. */
-async function enableFirst(page: Page): Promise<string> {
-  await signIn(page)
-  await expect(dialog(page, 'Spremi ključ')).toBeVisible()
-  const key = (await dialog(page, 'Spremi ključ').getByLabel('Ključ', { exact: true }).locator('span').allTextContents()).join('-')
-  await page.getByRole('button', { name: 'Ključ je spremljen' }).click()
-  await dialog(page, 'Provjeri ključ').getByLabel('Zadnja 4 znaka').fill(key.slice(-4).toLowerCase())
-  await page.getByRole('button', { name: 'Uključi', exact: true }).click()
-  await expect(card(page)).toContainText('Sve je usklađeno')
-  await expect(page.getByRole('dialog')).toBeHidden()
-  return key
-}
-
-async function enableSecond(page: Page, key: string) {
-  await signIn(page)
-  await dialog(page, 'Upiši ključ').getByLabel('Ili prepiši ključ').fill(key)
-  await page.getByRole('button', { name: 'Preuzmi planer' }).click()
-  await expect(card(page)).toContainText('Sve je usklađeno')
-}
-
 /** Mijenja obavezu izravno u bazi, kao što to radi obrazac. */
 const rename = (page: Page, title: string) => page.evaluate(async (title) => {
   const path = '/planer-2027/src/data/tasks.ts'
@@ -85,14 +54,14 @@ test('planer se prenosi na drugi uređaj i natrag, a poslužitelj ne vidi ništa
   const a = await device(browser, info)
   await seed(a, TASKS)
   await put(a, { wishes: [{ id: 'w', kind: 'travel', title: 'Tajno putovanje', shade: 1 }], wishImages: [{ wishId: 'w', mime: 'image/jpeg', data: IMAGE.toString('base64') }] })
-  const key = await enableFirst(a)
+  const key = await enableFirst(a, email)
   // Ključ prelazi QR kodom, kao kad se iPhoneom slika zaslon iPada.
   await card(a).getByRole('button', { name: 'Prikaži ključ' }).click()
   const photo = await dialog(a, 'Ključ').screenshot()
   await a.keyboard.press('Escape')
   const b = await device(browser, info)
   await b.goto('')
-  await signIn(b)
+  await signIn(b, email)
   await b.getByLabel('Fotografija QR koda').setInputFiles({ name: 'kljuc.png', mimeType: 'image/png', buffer: photo })
   await expect(dialog(b, 'Upiši ključ').getByLabel('Ili prepiši ključ')).toHaveValue(key)
   await b.getByRole('button', { name: 'Preuzmi planer' }).click()
@@ -142,10 +111,10 @@ test('bez mreže promjene čekaju, ode samo zadnje stanje, a sukob se može uspo
   test.setTimeout(60_000)
   const a = await device(browser, info)
   await seed(a, TASKS)
-  const key = await enableFirst(a)
+  const key = await enableFirst(a, email)
   const b = await device(browser, info)
   await b.goto('')
-  await enableSecond(b, key)
+  await enableSecond(b, email, key)
   await contexts[0].setOffline(true)
   await rename(a, 'Jedan')
   await rename(a, 'Dva')
@@ -179,7 +148,7 @@ test('pogrešan kod i ključ vide se na ekranu i ništa ne mijenjaju', async ({ 
   test.setTimeout(60_000)
   const a = await device(browser, info)
   await seed(a, TASKS)
-  const key = await enableFirst(a)
+  const key = await enableFirst(a, email)
   const { rows } = await inspect(email)
 
   const b = await device(browser, info)
@@ -228,10 +197,10 @@ test('bez ključa se može krenuti ispočetka, a stari uređaj to vidi', async (
   test.setTimeout(60_000)
   const a = await device(browser, info)
   await seed(a, TASKS)
-  await enableFirst(a)
+  await enableFirst(a, email)
   const b = await device(browser, info)
   await seed(b, { tasks: [{ id: 'v', title: 'Novi početak', category: 'Zabava' }] })
-  await signIn(b)
+  await signIn(b, email)
   await b.getByRole('button', { name: 'Nemam ključ' }).click()
   await b.getByRole('button', { name: 'Obriši iz oblaka' }).click()
   await b.getByRole('button', { name: 'Potvrdi brisanje' }).click()
@@ -245,7 +214,7 @@ test('odustajanje ne ostavlja ništa, a uvoz kopije pita gdje vrijedi', async ({
   test.setTimeout(60_000)
   const a = await device(browser, info)
   await seed(a, TASKS)
-  await signIn(a)
+  await signIn(a, email)
   await dialog(a, 'Spremi ključ').getByRole('button', { name: 'Odustani' }).click()
   await expect(card(a)).toContainText('Isključena')
   await expect.poll(async () => (await a.evaluate(() => indexedDB.databases())).map((d) => d.name)).toEqual(['planer-2027'])
@@ -256,7 +225,7 @@ test('odustajanje ne ostavlja ništa, a uvoz kopije pita gdje vrijedi', async ({
   const file = await (await downloading).path()
   await put(a, { tasks: Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, title: `Nova ${i}`, category: 'Zabava' })) })
   await a.goto('#/postavke')
-  await enableFirst(a)
+  await enableFirst(a, email)
   const full = (await inspect(email)).rows
 
   await a.getByLabel('Datoteka s kopijom').setInputFiles(file)
@@ -281,7 +250,7 @@ test('mnogo brisanja čeka potvrdu', async ({ browser }, info) => {
   test.setTimeout(60_000)
   const a = await device(browser, info)
   await seed(a, { tasks: Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, title: `Obaveza ${i}`, category: 'Zabava' })) })
-  await enableFirst(a)
+  await enableFirst(a, email)
   await a.evaluate(async () => {
     const path = '/planer-2027/src/data/db.ts'
     const { db } = await import(/* @vite-ignore */ path)
@@ -368,7 +337,7 @@ async function tour(browser: Browser, info: TestInfo, page: Page, shoot: (page: 
 
   const other = await device(browser, info, page.viewportSize()!)
   await seed(other, { tasks: [{ id: 'v', title: 'Vlastita', category: 'Zabava' }] })
-  await signIn(other)
+  await signIn(other, email)
   await other.getByLabel('Ili prepiši ključ').fill(key.replace(/.$/, key.endsWith('7') ? '8' : '7'))
   await other.getByRole('button', { name: 'Preuzmi planer' }).click()
   await expect(other.getByRole('alert')).toBeVisible()

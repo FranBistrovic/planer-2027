@@ -13,12 +13,12 @@ import { dayLabel } from './dayLabel'
 import { ItemIcon, Legend } from './ItemIcon'
 
 /** Mjesec na iPhoneu: u danu su samo oznake, a dodirnuti dan otvara se ispod. */
-export function PhoneMonth({ month, today, categories, events, tasks, trips }: Agenda & { month: string; today: DateStr }) {
+export function PhoneMonth({ month, today, categories, events, tasks, trips, deals }: Agenda & { month: string; today: DateStr }) {
   const navigate = useNavigate()
   const [picked, setPicked] = useState<DateStr>()
   const [target, setTarget] = useState<ItemTarget>()
   const dates = useMemo(() => monthGrid(datesOfMonth(month)), [month])
-  const days = useMemo(() => itemsByDay(events, tasks, trips, dates[0], dates.at(-1)!), [events, tasks, trips, dates])
+  const days = useMemo(() => itemsByDay(events, tasks, trips, dates[0], dates.at(-1)!, deals), [events, tasks, trips, deals, dates])
   const byId = useMemo(() => categoryLooks(categories), [categories])
   const selected = picked && dates.includes(picked) ? picked : today.startsWith(month) ? today : `${month}-01`
   const items = days.get(selected) ?? []
@@ -26,6 +26,7 @@ export function PhoneMonth({ month, today, categories, events, tasks, trips }: A
 
   function open({ key, kind }: CalendarItem) {
     if (kind === 'trip') return void navigate(`/zelje/${key}`)
+    if (kind === 'deal') return void navigate(`/zelje?dogovor=${key}`)
     if (kind === 'task') {
       const task = tasks.find((t) => t.id === key)
       return setTarget(task && { task })

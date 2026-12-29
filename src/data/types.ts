@@ -192,6 +192,21 @@ export interface Poster extends StoredImage, Stamped {
   watchedId: string
 }
 
+/** `mine`: obećala sam, `theirs`: obećano mi je, `both`: zajedno. */
+export type DealKind = 'mine' | 'theirs' | 'both'
+
+export interface Deal extends Stamped {
+  id: string
+  kind: DealKind
+  title: string
+  person?: string
+  dueDate?: DateStr
+  note?: string
+  /** Dan kad je ispunjen; dok ga nema, dogovor vrijedi. */
+  doneDate?: DateStr
+  createdAt: Timestamp
+}
+
 export type MoneyKind = 'expense' | 'income'
 
 export interface MoneyEntry extends Stamped {
@@ -202,7 +217,57 @@ export interface MoneyEntry extends Stamped {
   amountCents: number
   date: DateStr
   categoryId: string
+  /** Bez polja je Račun; tako vrijede i svi unosi iz vremena kad je mjesto bilo jedno. */
+  place?: Exclude<PlaceId, 'account'>
   note?: string
+  createdAt: Timestamp
+}
+
+/** Račun, Novčanik i neobavezno Ostalo. */
+export type PlaceId = 'account' | 'wallet' | 'other'
+
+/** Postoji samo za mjesto čije je stanje upisano. */
+export interface MoneyPlace extends Stamped {
+  id: PlaceId
+  /** Stanje bez ijednog zapisa, u centima. Današnje se računa, vidi `balancesOf`. */
+  baseCents: number
+}
+
+/** Novac premješten s jednog mjesta na drugo; nije ni prihod ni trošak. */
+export interface MoneyTransfer extends Stamped {
+  id: string
+  from: PlaceId
+  to: PlaceId
+  amountCents: number
+  date: DateStr
+  note?: string
+  createdAt: Timestamp
+}
+
+export interface Debt extends Stamped {
+  id: string
+  /** `owe`: dugujem, `lent`: duguju mi. */
+  direction: 'owe' | 'lent'
+  person: string
+  amountCents: number
+  date: DateStr
+  dueDate?: DateStr
+  note?: string
+  /** Mjesto na koje je novac stigao ili s kojeg je otišao. Bez polja stanje se ne mijenja. */
+  place?: PlaceId
+  createdAt: Timestamp
+}
+
+/** Povrat duga. Jedan zapis nosi i mjesto i kategoriju, pa isti iznos ne može dvaput promijeniti stanje. */
+export interface Repayment extends Stamped {
+  id: string
+  debtId: string
+  amountCents: number
+  date: DateStr
+  /** Bez polja stanje se ne mijenja. */
+  place?: PlaceId
+  /** Samo ako je povrat upisan i kao trošak, odnosno prihod. */
+  categoryId?: string
   createdAt: Timestamp
 }
 
@@ -291,7 +356,7 @@ export interface Settings extends Stamped {
   reduceTransparency: boolean
   firstUsedAt: Timestamp
   lastBackupAt?: Timestamp
-  /** Stanje računa bez ijednog unosa iz Novca, u centima. Nema ga dok stanje nije upisano. */
+  /** Stanje računa do sheme 8, kakvo je bilo pri prijelazu. Vrijedi `MoneyPlace`, a ovo samo prepoznaje promjenu sa starijeg uređaja. */
   accountBaseCents?: number
 }
 

@@ -18,7 +18,7 @@ export function DayItems({ items, categories, onOpen }: { items: CalendarItem[];
                   {[category?.name, studyKindName(item.studyKind), item.kind === 'task' && 'obaveza', item.done && 'gotovo'].filter(Boolean).join(', ')}
                 </span>
               </span>
-              <span className="text-[14.5px] text-muted tabular-nums">{item.time ?? (item.kind === 'task' ? '' : 'cijeli dan')}</span>
+              <span className="text-[14.5px] text-muted tabular-nums">{item.time ?? (item.kind === 'task' ? '' : item.kind === 'deal' ? 'rok' : 'cijeli dan')}</span>
             </button>
           </li>
         )

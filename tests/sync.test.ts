@@ -3,6 +3,7 @@ import Dexie from 'dexie'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BACKUP_TABLES } from '../src/data/backupFormat'
 import { PlannerDb } from '../src/data/db'
+import { balancesOf } from '../src/domain/places'
 import { codeToKey, keyToCode, newKey, openVault } from '../src/sync/crypto'
 import { conflictMessage, differences, subject } from '../src/sync/describe'
 import { KEEP_MS, SEND_DELAY, SEND_LIMIT, SYNC_STORES, SyncEngine, type Conflict, type SyncDb } from '../src/sync/engine'
@@ -132,11 +133,13 @@ describe('uključivanje', () => {
     for (const word of ['Prva', 'TAJNASLIKA', 'tasks', 'Faks', DAY]) expect(seen).not.toContain(word)
   })
 
-  it('iz postavki putuju samo ime i stanje računa', async () => {
+  it('iz postavki putuje samo ime, a stanje svakog mjesta zaseban je zapis', async () => {
     const [a, b] = await pair()
-    await a.planner.settings.update('settings', { name: 'Probno', accountBaseCents: 500, theme: 'tamna', lastBackupAt: 5, updatedAt: Date.now() })
+    await a.planner.settings.update('settings', { name: 'Probno', theme: 'tamna', lastBackupAt: 5, updatedAt: Date.now() })
+    await a.planner.moneyPlaces.put({ id: 'account', baseCents: 500, updatedAt: Date.now() })
     await settle()
-    expect(await b.planner.settings.get('settings')).toMatchObject({ name: 'Probno', accountBaseCents: 500, theme: 'sustav' })
+    expect(await b.planner.settings.get('settings')).toMatchObject({ name: 'Probno', theme: 'sustav' })
+    expect(await b.planner.moneyPlaces.toArray()).toMatchObject([{ id: 'account', baseCents: 500 }])
     expect(await b.planner.settings.get('settings')).not.toHaveProperty('lastBackupAt')
     await b.planner.settings.update('settings', { name: undefined, updatedAt: Date.now() })
     await settle()
@@ -494,6 +497,7 @@ describe('veze među zapisima', () => {
 
   it.each([
     ['books', { id: 'x', title: 'K', status: 'read', coverShade: 1, quotes: [], createdAt: 1 }, 'bookPages', { id: 'y', bookId: 'x', date: DAY, pages: 1, createdAt: 1 }],
+    ['debts', { id: 'x', direction: 'owe', person: 'O', amountCents: 5, date: DAY, createdAt: 1 }, 'repayments', { id: 'y', debtId: 'x', amountCents: 1, date: DAY, createdAt: 1 }],
     ['medications', { id: 'x', name: 'L', createdAt: 1 }, 'medicationPlans', { medicationId: 'x', from: DAY, state: 'active', kind: 'asNeeded', slots: [], start: DAY }],
     ['wishes', { id: 'x', kind: 'thing', title: 'Ž', shade: 1, createdAt: 1 }, 'wishImages', { wishId: 'x', data: new Uint8Array(9).buffer, mime: 'image/jpeg' }],
   ])('%s: cijelo brisanje prolazi, a s novim zapisom na drugom uređaju ostaje', async (parent, record, child, own) => {
@@ -526,6 +530,144 @@ describe('veze među zapisima', () => {
   })
 })
 
+describe('novac bez mreže na oba uređaja', () => {
+  const total = async ({ planner }: Device) => balancesOf({
+    places: await planner.moneyPlaces.toArray(), entries: await planner.moneyEntries.toArray(), transfers: await planner.moneyTransfers.toArray(),
+    debts: await planner.debts.toArray(), repayments: await planner.repayments.toArray(),
+  }, DAY)
+  const stamp = { date: DAY, createdAt: 1, updatedAt: 1 }
+
+  it('trošak, prihod, premještanje i povrat s oba uređaja ispravno se zbroje', async () => {
+    const [a, b] = await pair()
+    await a.planner.moneyPlaces.bulkPut([{ id: 'account', baseCents: 100_000, updatedAt: 1 }, { id: 'wallet', baseCents: 1000, updatedAt: 1 }])
+    await a.planner.debts.put({ id: 'd', direction: 'owe', person: 'O', amountCents: 900, ...stamp })
+    await settle()
+    for (const [i, { planner }] of [a, b].entries()) {
+      await planner.moneyEntries.put({ id: `e${i}`, kind: i ? 'income' : 'expense', amountCents: 333 + i, categoryId: 'k', ...stamp })
+      await planner.moneyTransfers.put({ id: `t${i}`, from: 'account', to: 'wallet', amountCents: 2000, ...stamp })
+      await planner.repayments.put({ id: `r${i}`, debtId: 'd', amountCents: 450, place: 'wallet', ...stamp })
+    }
+    await settle()
+    for (const d of [a, b]) {
+      expect(await total(d)).toEqual({ account: 100_000 - 333 + 334 - 4000, wallet: 1000 + 4000 - 900 })
+      expect(await d.cloud.conflicts.count()).toBe(0)
+    }
+  })
+})
+
+describe('stanje računa s uređaja koji još nije ažuriran', () => {
+  /** Postavke kakve šalje shema 8, sa stanjem računa u sebi. */
+  async function old(from: Device, accountBaseCents: number | undefined, name = 'Probno') {
+    const vault = await openVault(key)
+    const id = await vault.label('settings', ['settings'])
+    const link = await from.cloud.links.get(id)
+    const record = { id: 'settings', name, ...(accountBaseCents !== undefined && { accountBaseCents }), updatedAt: Date.now() }
+    server.set(id, await vault.seal(id, { t: 'settings', k: ['settings'], r: record, v: { ...link!.v, staro: 1 }, at: Date.now(), u: 'staro', n: 'iPhone', s: 8 }))
+  }
+  /** Uređaj koji je na shemu 9 prešao sa stanjem 800. */
+  async function upgraded() {
+    const [a] = await pair()
+    await a.planner.settings.update('settings', { name: 'Probno', accountBaseCents: 800 })
+    await a.planner.moneyPlaces.put({ id: 'account', baseCents: 800, updatedAt: 1 })
+    await settle(a)
+    return a
+  }
+  const base = async (d: Device) => (await d.planner.moneyPlaces.get('account'))?.baseCents
+  const receive = async (d: Device) => { await d.exchange(); await d.engine.round() }
+
+  it('promijenjeno ondje vrijedi i ovdje, bez sukoba, i s njim stiže novo ime', async () => {
+    const a = await upgraded()
+    await old(a, 900, 'Novo')
+    await receive(a)
+    expect([await base(a), (await a.planner.settings.get('settings'))!.name, await a.cloud.conflicts.count()]).toEqual([900, 'Novo', 0])
+    await old(a, undefined)
+    await receive(a)
+    expect(await base(a)).toBeUndefined()
+  })
+
+  it('nepromijenjeno ne vraća ovdašnju izmjenu', async () => {
+    const a = await upgraded()
+    await a.planner.moneyPlaces.update('account', { baseCents: 700 })
+    pass(MINUTE)
+    await old(a, 800, 'Novo')
+    await receive(a)
+    expect([await base(a), await a.cloud.conflicts.count()]).toEqual([700, 0])
+  })
+
+  it.each([['ranija', 0], ['kasnija', 2 * MINUTE]])('promijenjeno na oba: %s izmjena ondje, a druga ostaje sačuvana', async (which, later) => {
+    const a = await upgraded()
+    pass(MINUTE)
+    await a.planner.moneyPlaces.update('account', { baseCents: 700, updatedAt: Date.now() })
+    pass(later - MINUTE)
+    await old(a, 900)
+    await receive(a)
+    const [mine, theirs] = which === 'ranija' ? [700, 900] : [900, 700]
+    expect(await base(a)).toBe(mine)
+    const [saved] = await a.cloud.conflicts.toArray()
+    expect(saved).toMatchObject({ table: 'moneyPlaces', record: { baseCents: theirs } })
+    await a.engine.restore(saved.id)
+    expect(await base(a)).toBe(theirs)
+  })
+
+  it.each([[false, 0, 1], [false, 1, 0], [true, 0, 1], [true, 1, 0]])('izmjena prije ažuriranja jača je od starog stanja, bez sukoba (poslana: %s, redoslijed %i, %i)', async (sent, ...order) => {
+    const devices = await pair()
+    const vault = await openVault(key)
+    const id = await vault.label('settings', ['settings'])
+    // Oba su na shemi 8 uskladila stanje 800; drugi ga je zatim promijenio, a prvi kasnije samo temu.
+    for (const [i, d] of devices.entries()) {
+      await d.engine.stop()
+      const hash = await (d.engine as unknown as { hash: (r: object) => Promise<string> }).hash({ id: 'settings', accountBaseCents: 800, updatedAt: 1 })
+      await d.cloud.links.update(id, { hash })
+      const [baseCents, updatedAt] = i ? [900, Date.now()] : [800, Date.now() + MINUTE]
+      await d.planner.settings.update('settings', { accountBaseCents: baseCents, updatedAt })
+      await d.planner.moneyPlaces.put({ id: 'account', baseCents, updatedAt })
+    }
+    if (sent) {
+      // Drugi je novo stanje poslao još sa shemom 8.
+      const { planner, cloud, engine } = devices[1]
+      await planner.settings.update('settings', { name: 'Probno' })
+      await old(devices[1], 900)
+      const row = server.get(id)!
+      const { head } = await vault.open(row) as unknown as { head: { v: Record<string, number>; at: number } }
+      const hash = await (engine as unknown as { hash: (r: object) => Promise<string> }).hash({ id: 'settings', name: 'Probno', accountBaseCents: 900, updatedAt: 1 })
+      await cloud.z.put(row)
+      await cloud.links.update(id, { hash, v: head.v, at: head.at, i: row.i })
+    }
+    pass(2 * MINUTE)
+    for (const i of order) {
+      await devices[i].exchange()
+      devices[i].engine = new SyncEngine(devices[i].planner, devices[i].cloud, { device: devices[i].name })
+      await devices[i].engine.resume()
+      await devices[i].exchange()
+    }
+    await settle()
+    for (const d of devices) expect([await base(d), await d.cloud.conflicts.count()]).toEqual([900, 0])
+  })
+
+  it('novi uređaj preuzima ga i kad prvi još nije ažuriran', async () => {
+    const [a] = await pair()
+    await old(a, 900)
+    const c = new Device('iPhone')
+    await c.exchange()
+    await c.engine.adopt(key)
+    expect([await base(c), (await c.planner.settings.get('settings'))!.name]).toEqual([900, 'Probno'])
+    await settle(c)
+    expect(await base(c)).toBe(900)
+  })
+
+  it('uklonjeno ne oživi na novom uređaju iz starih postavki', async () => {
+    const a = await upgraded()
+    await old(a, 900)
+    await receive(a)
+    await a.planner.moneyPlaces.delete('account')
+    await settle(a)
+    const c = new Device('iPhone')
+    await c.exchange()
+    await c.engine.adopt(key)
+    expect(await base(c)).toBeUndefined()
+  })
+})
+
 describe('usporedba riječima', () => {
   const conflict = (table: Conflict['table'], record: object) => ({ table, record } as Conflict)
   const names = new Map([['c', 'Faks'], ['k', 'Starac i more']])
@@ -541,6 +683,8 @@ describe('usporedba riječima', () => {
     expect(subject(conflict('tasks', { title: 'Ispit', categoryId: 'c', date: DAY }), names)).toBe('Obaveza „Ispit”')
     expect(subject(conflict('covers', { bookId: 'k' }), names)).toBe('Naslovnica „Starac i more”')
     expect(subject(conflict('moneyEntries', { categoryId: 'c', date: DAY }), names)).toBe('Unos u Novcu, 14. ožujka 2027.')
+    expect(subject(conflict('moneyPlaces', { id: 'wallet' }), names)).toBe('Stanje novca „Novčanik”')
+    expect(subject(conflict('debts', { person: 'Lana', date: DAY }), names)).toBe('Dug „Lana”')
   })
 
   it('pokazuju se samo polja koja se razlikuju, čitljivo', () => {

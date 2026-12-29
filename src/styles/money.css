@@ -1,7 +1,7 @@
 @layer components {
   .money {
     display: grid;
-    grid-template: "overview overview" "spending entries" / minmax(0, 5fr) minmax(0, 6fr);
+    grid-template: "overview overview" auto "month year" auto "spending entries" auto "debts entries" 1fr / minmax(0, 5fr) minmax(0, 6fr);
     align-items: start;
     gap: 14px;
   }
@@ -19,6 +19,81 @@
   .money-entries {
     grid-area: entries;
     padding: 10px 16px 6px;
+  }
+
+  .money-month, .money-year {
+    align-self: stretch;
+    padding: 6px 16px 12px;
+  }
+
+  .money-month {
+    grid-area: month;
+  }
+
+  .money-year {
+    grid-area: year;
+  }
+
+  .money-debts {
+    grid-area: debts;
+    padding: 10px 12px;
+  }
+
+  .chart {
+    position: relative;
+    /* Pri okretanju uređaja graf je na trenutak širi od kartice. */
+    overflow-x: clip;
+  }
+
+  .chart > svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .chart text {
+    color: var(--ink);
+    fill: currentColor;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chart .is-soft {
+    color: var(--muted);
+  }
+
+  /* Prihod je pun, a trošak blijed s rubom, u svim grafovima. */
+  .chart-bar {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+  }
+
+  .chart-bar.is-income {
+    fill: var(--accent);
+  }
+
+  .chart-bar.is-expense {
+    fill: color-mix(in srgb, var(--accent) 20%, transparent);
+  }
+
+  .chart-bar.is-picked {
+    stroke: var(--ink);
+    stroke-width: 3.5;
+  }
+
+  .chart-average {
+    stroke: var(--muted);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+  }
+
+  .chart-hit {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 8px;
+  }
+
+  .chart-hit:active {
+    background: var(--active);
   }
 
   .money-totals {
@@ -184,7 +259,7 @@
       gap: 12px;
     }
 
-    .money-spending, .money-entries {
+    .money-spending, .money-entries, .money-month, .money-year {
       padding-inline: 12px;
     }
 
@@ -194,20 +269,6 @@
 
     .money-totals > :first-child dd {
       font-size: 35px;
-    }
-  }
-
-  @media (orientation: landscape) {
-    .money {
-      grid-template: "overview entries" "spending entries" 1fr / minmax(0, 1fr) minmax(0, 1fr);
-    }
-
-    .money-totals {
-      grid-template-columns: 1fr 1fr;
-    }
-
-    .money-totals > :first-child {
-      grid-column: 1 / -1;
     }
   }
 }

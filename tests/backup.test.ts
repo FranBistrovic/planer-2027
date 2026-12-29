@@ -8,7 +8,8 @@ import { saveWatched } from '../src/data/cinema'
 import { db } from '../src/data/db'
 import { addDrink } from '../src/data/drinks'
 import { markDose, recordAsNeeded, saveMedication, setMedicationState } from '../src/data/medications'
-import { addMoneyCategory, saveAccount, saveEntry } from '../src/data/money'
+import { saveDeal, setDealDone } from '../src/data/deals'
+import { addMoneyCategory, addRepayment, saveBalance, saveDebt, saveEntry, saveTransfer } from '../src/data/money'
 import { setMood, setMoodText } from '../src/data/moods'
 import { saveSteps } from '../src/data/steps'
 import { pendingNote, saveNote } from '../src/data/notes'
@@ -91,7 +92,17 @@ async function fillAll() {
     const category = (await db.moneyCategories.toArray()).filter((c) => c.kind === kind).at(-1)!
     await saveEntry(undefined, { kind, amountCents: 123_456, date: DAY, categoryId: category.id, note: kind === 'income' ? 'prvi "redak"' : undefined })
   }
-  await saveAccount(-4210, DAY)
+  await saveBalance('account', -4210, DAY)
+  await saveBalance('other', 0, DAY)
+  await saveTransfer(undefined, { from: 'account', to: 'wallet', amountCents: 2000, date: DAY, note: 'Bankomat' }, DAY)
+  for (const direction of ['owe', 'lent'] as const) await saveDebt(undefined, { direction, person: 'Đurđa', amountCents: 5000, date: DAY, ...(direction === 'owe' && { dueDate: '2027-02-01', note: 'x', place: 'wallet' }) })
+  for (const debt of await db.debts.toArray()) {
+    const category = (await db.moneyCategories.toArray()).find((c) => c.kind === 'expense')!
+    await addRepayment(debt.id, debt.direction === 'owe' ? { amountCents: 1000, date: DAY, place: 'account', categoryId: category.id } : { amountCents: 5000, date: DAY })
+  }
+  await saveDeal(undefined, { kind: 'both', title: 'Samo naslov' })
+  await saveDeal(undefined, { kind: 'mine', title: 'Sve čćđšž', person: 'Vito', dueDate: DAY, note: 'prvi\ndrugi' })
+  await setDealDone((await db.deals.toArray()).find((d) => d.person)!.id, DAY)
   const scheduled = await saveMedication({
     name: 'Lijek A', note: 'uz doručak', kind: 'scheduled', amount: '1 tableta',
     slots: [{ part: 'morning', time: '08:00' }, { part: 'evening' }], days: [0, 3], start: '2026-12-01', end: '2027-12-31',
@@ -238,6 +249,12 @@ describe('neispravna datoteka', () => {
     ['oštećen plakat', (r) => { r.data.posters[0].data = '***' }],
     ['dvostruki ključ', (r) => { r.data.drinks.push(r.data.drinks[0]) }],
     ['dvostruki složeni ključ', (r) => { r.data.medicationPlans.push(r.data.medicationPlans[0]) }],
+    ['nepoznato mjesto', (r) => { r.data.moneyPlaces[0].id = 'x' }],
+    ['necijelo stanje mjesta', (r) => { r.data.moneyPlaces[0].baseCents = 0.5 }],
+    ['premještanje na isto mjesto', (r) => { r.data.moneyTransfers[0].to = 'account' }],
+    ['dug bez osobe', (r) => { delete r.data.debts[0].person }],
+    ['povrat nula', (r) => { r.data.repayments[0].amountCents = 0 }],
+    ['nepoznata vrsta dogovora', (r) => { r.data.deals[0].kind = 'x' }],
     ['necijelo stanje računa', (r) => { r.data.settings[0].accountBaseCents = 0.5 }],
     ['bez postavki', (r) => { r.data.settings = [] }],
   ])('%s', (_, change) => {
@@ -295,7 +312,7 @@ describe('stanje prije uvoza', () => {
     const { settings: [settings], categories } = await dump()
     // Prije sheme 4 kategorija Faks nije imala oznaku.
     const unmarked = categories.map((c) => { const { isStudy: _, ...rest } = c as Record<string, unknown>; return rest })
-    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals', 'bookPages', 'wishes', 'wishImages', 'moneyEntries', 'moneyCategories', 'watched', 'posters']
+    const newer = ['medications', 'medicationPlans', 'medicationIntakes', 'steps', 'moods', 'goals', 'bookPages', 'wishes', 'wishImages', 'moneyEntries', 'moneyCategories', 'watched', 'posters', 'moneyPlaces', 'moneyTransfers', 'debts', 'repayments', 'deals']
     const data = Object.fromEntries(BACKUP_TABLES.filter((t) => !newer.includes(t)).map((t) => [t, []])) as TableData
     Object.assign(data, {
       settings: [{ ...settings, sleepGoalMin: 450, waterGoalMl: 1800 }], categories: unmarked, dayNotes: [{ date: DAY, text: 'staro', updatedAt: 1 }],
@@ -308,6 +325,7 @@ describe('stanje prije uvoza', () => {
       categories,
       settings: [settings],
       medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], wishImages: [], moneyEntries: [], watched: [], posters: [],
+      moneyPlaces: [], moneyTransfers: [], debts: [], repayments: [], deals: [],
       moneyCategories: expect.objectContaining({ length: 12 }),
       goals: [{ from: '0001-01-01', sleepGoalMin: 450, waterGoalMl: 1800, stepGoal: 10_000, updatedAt: expect.any(Number) }],
     })
@@ -330,7 +348,7 @@ describe('stanje prije uvoza', () => {
   })
 })
 
-it.each([1, 2, 3, 4, 5, 6, 7])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
+it.each([1, 2, 3, 4, 5, 6, 7, 8])('kopija sheme %i uvozi se bez gubitka', async (schemaVersion) => {
   // Doslovne datoteke objavljenih verzija; ne smiju se mijenjati zajedno s kodom.
   const stamp = { createdAt: 1, updatedAt: 1 }
   const data = {
@@ -351,7 +369,9 @@ it.each([1, 2, 3, 4, 5, 6, 7])('kopija sheme %i uvozi se bez gubitka', async (sc
     medicationIntakes: [{ id: 'i', medicationId: 'm', date: DAY, part: 'morning', time: '08:00', ...stamp }],
   }
   if (schemaVersion >= 2) Object.assign(data, medications)
-  const { sleepGoalMin, waterGoalMl, ...settings } = data.settings[0]
+  const { sleepGoalMin, waterGoalMl, ...own8 } = data.settings[0]
+  // Od 0.8.0 u shemi 7 moglo je biti upisano i stanje računa.
+  const settings = { ...own8, ...(schemaVersion >= 7 && { accountBaseCents: 123_457 }) }
   const goals = [{ from: '0001-01-01', sleepGoalMin, waterGoalMl, stepGoal: 10_000, updatedAt: 1 }]
   const selfCare = { steps: [{ date: DAY, count: 9000, updatedAt: 1 }], moods: [{ date: DAY, score: 4, text: 'r', updatedAt: 1 }] }
   if (schemaVersion >= 3) Object.assign(data, selfCare, { goals, settings: [settings] })
@@ -370,6 +390,7 @@ it.each([1, 2, 3, 4, 5, 6, 7])('kopija sheme %i uvozi se bez gubitka', async (sc
   if (schemaVersion >= 7) {
     Object.assign(data, { moneyEntries: [{ id: 'n', kind: 'expense', amountCents: 1250, date: DAY, categoryId: 'nk', ...stamp }], moneyCategories: money })
   }
+  if (schemaVersion >= 8) Object.assign(data, { watched: [{ id: 'g', kind: 'film', title: 'g', shade: 1, ...stamp }], posters: [] })
   await fillAll()
   await importBackup(parsed(JSON.stringify({ app: 'planer-2027', schemaVersion, exportedAt: 1, data })))
   const { categories, moneyCategories, ...rest } = await dump()
@@ -383,7 +404,10 @@ it.each([1, 2, 3, 4, 5, 6, 7])('kopija sheme %i uvozi se bez gubitka', async (sc
   const { categories: _, moneyCategories: __, ...others } = data as typeof data & { moneyCategories?: unknown }
   expect(rest).toEqual({
     medications: [], medicationPlans: [], medicationIntakes: [], steps: [], moods: [], bookPages: [], wishes: [], moneyEntries: [], watched: [], posters: [],
+    moneyPlaces: [], moneyTransfers: [], debts: [], repayments: [], deals: [],
     ...others,
+    // Stanje računa postaje stanje mjesta Račun, a unosi bez mjesta mu već pripadaju.
+    ...(schemaVersion >= 7 && { moneyPlaces: [{ id: 'account', baseCents: 123_457, updatedAt: 1 }] }),
     wishImages: schemaVersion >= 6 ? [{ wishId: 'z', data: new Uint8Array([4, 5]).buffer, mime: 'image/jpeg', updatedAt: 1 }] : [],
     // Prije sheme 5 sve su knjige bile na polici.
     books: schemaVersion >= 5 ? books : [{ ...data.books[0], status: 'read' }],

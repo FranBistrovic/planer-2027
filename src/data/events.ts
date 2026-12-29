@@ -2,6 +2,7 @@ import { addDays, type DateStr } from '../domain/dates'
 import type { EventFields } from '../domain/events'
 import { hasOccurrence, movesSeries, occurrences } from '../domain/recurrence'
 import { movedPosition } from '../domain/week'
+import { openDeals } from '../domain/deals'
 import { tripsOf } from '../domain/wishes'
 import { listCategories } from './categories'
 import { db } from './db'
@@ -169,10 +170,12 @@ export function moveOccurrence(id: string, start: DateStr, days: number, minutes
 }
 
 async function loadAgenda() {
-  const [categories, events, tasks, wishes] = await Promise.all([listCategories(), db.events.toArray(), db.tasks.toArray(), db.wishes.toArray()])
-  return { categories, events, tasks, trips: tripsOf(wishes) }
+  const [categories, events, tasks, wishes, deals] = await Promise.all([
+    listCategories(), db.events.toArray(), db.tasks.toArray(), db.wishes.toArray(), db.deals.toArray(),
+  ])
+  return { categories, events, tasks, trips: tripsOf(wishes), deals: openDeals(deals) }
 }
 export type Agenda = Awaited<ReturnType<typeof loadAgenda>>
 
-/** Svi događaji, obaveze i uplaćena putovanja za Kalendar i Faks. Jedan ključ, pa listanje ne čeka bazu. */
+/** Svi događaji, obaveze, uplaćena putovanja i neispunjeni dogovori za Kalendar i Faks. Jedan ključ, pa listanje ne čeka bazu. */
 export const useAgenda = () => useLive('kalendar', loadAgenda)

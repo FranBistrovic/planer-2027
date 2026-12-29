@@ -1,15 +1,14 @@
 import { useRef, useState } from 'react'
 import { deleteEntry, saveEntry } from '../../data/money'
-import type { MoneyCategory, MoneyEntry, MoneyKind } from '../../data/types'
+import type { MoneyCategory, MoneyEntry, MoneyKind, PlaceId } from '../../data/types'
 import type { DateStr } from '../../domain/dates'
-import { formatMoney, formatSigned, parseCents } from '../../domain/money'
+import { formatSigned, parseCents } from '../../domain/money'
 import { Choices } from '../../ui/Choices'
 import { Dialog } from '../../ui/Dialog'
 import { DialogActions } from '../../ui/DialogActions'
-import { Field, inputClass } from '../../ui/Field'
-import { openPicker } from '../../ui/openPicker'
 import { withUndo } from '../../ui/toast'
 import { CategoryTiles } from '../../ui/CategoryTiles'
+import { AMOUNT_ERROR, AmountField, DateField, NoteField, PlaceChoice, Problem, typedAmount } from './fields'
 import { kindNames, KINDS } from './kinds'
 
 /** Postojeći unos ili vrsta novog. */
@@ -18,6 +17,9 @@ export type EntryTarget = MoneyEntry | Pick<MoneyEntry, 'kind'>
 interface Props {
   target: EntryTarget | undefined
   categories: MoneyCategory[]
+  places: PlaceId[]
+  /** Ponuđeno za novi unos. */
+  lastPlace: PlaceId
   today: DateStr
   onClose: () => void
   /** Javlja datum spremljenog unosa. */
@@ -43,10 +45,11 @@ interface FormProps extends Props {
   onKind: (kind: MoneyKind) => void
 }
 
-function EntryForm({ target, categories, today, kind, onKind, onClose, onSaved }: FormProps) {
+function EntryForm({ target, categories, places, lastPlace, today, kind, onKind, onClose, onSaved }: FormProps) {
   const entry = 'id' in target ? target : undefined
-  const [amount, setAmount] = useState(entry ? formatMoney(entry.amountCents).slice(0, -2) : '')
+  const [amount, setAmount] = useState(entry ? typedAmount(entry.amountCents) : '')
   const [categoryId, setCategoryId] = useState(entry?.categoryId)
+  const [place, setPlace] = useState<PlaceId>(entry ? entry.place ?? 'account' : lastPlace)
   const [date, setDate] = useState(entry?.date ?? today)
   const [note, setNote] = useState(entry?.note ?? '')
   const [error, setError] = useState<{ field: 'amount' | 'category'; text: string }>()
@@ -59,12 +62,12 @@ function EntryForm({ target, categories, today, kind, onKind, onClose, onSaved }
     const amountCents = parseCents(amount)
     if (!amountCents) {
       amountInput.current!.focus()
-      return setError({ field: 'amount', text: 'Upiši iznos veći od nule, s najviše dvije decimale.' })
+      return setError({ field: 'amount', text: AMOUNT_ERROR })
     }
     // Nakon promjene vrste stara kategorija više nije među ponuđenima.
     if (!categoryId || !offered.some((c) => c.id === categoryId)) return setError({ field: 'category', text: 'Odaberi kategoriju.' })
     setBusy(true)
-    const work = saveEntry(entry?.id, { kind, amountCents, date, categoryId, note: note.trim() || undefined })
+    const work = saveEntry(entry?.id, { kind, amountCents, date, categoryId, place, note: note.trim() || undefined })
     const message = entry ? 'Promjena je spremljena' : `${one} je spremljen: ${formatSigned(kind === 'income' ? amountCents : -amountCents)}`
     if (!(await withUndo(work, (undo) => undo, () => message))) return setBusy(false)
     onClose()
@@ -84,21 +87,10 @@ function EntryForm({ target, categories, today, kind, onKind, onClose, onSaved }
         value={kind}
         onChange={(next) => { onKind(next); setError(undefined) }}
       />
-      <div className="money-amount">
-        <span aria-hidden="true">{kind === 'income' ? '+' : '−'}</span>
-        <input
-          ref={amountInput}
-          data-autofocus={entry ? undefined : true}
-          aria-label="Iznos u eurima"
-          aria-invalid={error?.field === 'amount'}
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0,00"
-          value={amount}
-          onChange={(e) => { setAmount(e.target.value); setError(undefined) }}
-        />
-        <span aria-hidden="true">€</span>
-      </div>
+      <AmountField
+        input={amountInput} label="Iznos u eurima" sign={kind === 'income' ? '+' : '−'} value={amount} invalid={error?.field === 'amount'} focused={!entry}
+        onChange={(value) => { setAmount(value); setError(undefined) }}
+      />
       <CategoryTiles
         legend="Kategorija"
         categories={offered}
@@ -110,15 +102,12 @@ function EntryForm({ target, categories, today, kind, onKind, onClose, onSaved }
           amountInput.current!.blur()
         }}
       />
+      <PlaceChoice legend="Mjesto" places={places} value={place} onChange={setPlace} />
       <div className="grid grid-cols-2 gap-2.5">
-        <Field label="Datum">
-          {(id) => <input id={id} type="date" required className={inputClass} value={date} onClick={openPicker} onChange={(e) => setDate(e.target.value)} />}
-        </Field>
-        <Field label="Bilješka (neobavezno)">
-          {(id) => <input id={id} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} autoComplete="off" />}
-        </Field>
+        <DateField value={date} onChange={setDate} />
+        <NoteField value={note} onChange={setNote} />
       </div>
-      {error && <p role="alert" className="font-medium">{error.text}</p>}
+      <Problem>{error?.text}</Problem>
       <DialogActions submit="Spremi" onCancel={onClose} undoable onDelete={entry && (() => void remove())} />
     </form>
   )

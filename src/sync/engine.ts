@@ -2,7 +2,8 @@ import Dexie, { type Table, type UpdateSpec } from 'dexie'
 import { replaceWith } from '../data/backup'
 import { BACKUP_TABLES, BACKUP_VERSION, keyFields, type TableData } from '../data/backupFormat'
 import type { PlannerDb } from '../data/db'
-import type { Settings, Timestamp, Workout } from '../data/types'
+import { accountPlace } from '../data/defaults'
+import type { MoneyPlace, Settings, Timestamp, Workout } from '../data/types'
 import { codeToKey, digest, digestText, keyToCode, openVault, type SealedRow, type Vault } from './crypto'
 
 /**
@@ -72,19 +73,24 @@ const CONFLICT = '#sukob'
 export const KEEP_MS = 30 * 864e5
 /** Toliko se satovi uređaja smiju razlikovati prije upozorenja. */
 const CLOCK_MS = 5 * 60_000
+/** Stanje računa koje nakon prijelaza na shemu 9 nije mijenjano nosi vrijeme u sekundama, pa je manje od svakog u milisekundama. */
+const MIGRATED_BEFORE = 1e11
 const RECEIVE_DELAY = 50
 const HELD_DELAY = 1000
 /** Promjene se šalju skupno: toliko nakon zadnje, a najkasnije toliko nakon prve. */
 export const SEND_DELAY = 3000
 export const SEND_LIMIT = 15_000
 
-/** Iz postavki putuju samo ime i stanje računa; ostalo pripada uređaju. */
-const SHARED_SETTINGS = ['name', 'accountBaseCents'] as const
+/** Iz postavki putuje samo ime; ostalo pripada uređaju. */
+const SHARED_SETTINGS = ['name'] as const
+/** Do ove sheme s postavkama je putovalo i stanje računa. Sada je to zaseban zapis u `moneyPlaces`. */
+const ACCOUNT_IN_SETTINGS = 8
 
 /** Zapisi koji bez nadređenoga nemaju smisla. */
 const CHILDREN: Partial<Record<TableName, [table: TableName, field: string][]>> = {
   categories: [['tasks', 'categoryId'], ['events', 'categoryId']],
-  moneyCategories: [['moneyEntries', 'categoryId']],
+  moneyCategories: [['moneyEntries', 'categoryId'], ['repayments', 'categoryId']],
+  debts: [['repayments', 'debtId']],
   books: [['bookPages', 'bookId'], ['covers', 'bookId']],
   medications: [['medicationPlans', 'medicationId'], ['medicationIntakes', 'medicationId']],
   wishes: [['wishImages', 'wishId']],
@@ -194,7 +200,7 @@ export class SyncEngine {
     const others = BACKUP_TABLES.filter((t) => t !== 'settings' && !initial.includes(t))
     if ((await Promise.all(others.map((t) => this.planner.table(t).count()))).some(Boolean)) return false
     const settings = await this.planner.settings.get('settings')
-    if (!settings || settings.name || settings.accountBaseCents !== undefined) return false
+    if (!settings || settings.name) return false
     const records: { updatedAt: Timestamp }[] = (await Promise.all(initial.map((t) => this.planner.table(t).toArray()))).flat()
     return records.every((r) => r.updatedAt === settings.firstUsedAt)
   }
@@ -209,12 +215,14 @@ export class SyncEngine {
     const keepBefore = !(await this.isPlannerEmpty())
     const settings = await this.planner.settings.get('settings')
     const { name: _, accountBaseCents: __, ...own } = settings!
+    let old: Head | undefined
     const data: TableData = Object.fromEntries(BACKUP_TABLES.map((t) => [t, []]))
     data.settings = [own]
     const links: Link[] = []
     const conflicts: Conflict[] = []
     await this.eachRow(vault, ({ row, head, image }) => {
       if (this.isRecord(head)) {
+        if (head.t === 'settings' && head.s <= ACCOUNT_IN_SETTINGS) old = head
         if (head.t === 'settings') data.settings = [{ ...own, ...this.shared(head.r!), updatedAt: head.r!.updatedAt }]
         else if (head.r) data[head.t].push(image ? { ...head.r, data: image } : head.r)
         links.push({ id: row.id, t: head.t, k: head.k, hash: null, v: head.v, at: head.at, device: head.n, i: row.i })
@@ -224,6 +232,12 @@ export class SyncEngine {
         links.push(this.conflictLink(row))
       }
     }, progress, signal)
+    // Prvi uređaj još nije ažuriran, pa stanje računa stoji u postavkama. Novi zapis odavde ide i njemu. Uklonjeno se ne vraća.
+    const base = old?.r?.accountBaseCents as number | undefined
+    if (base !== undefined && !links.some((l) => l.t === 'moneyPlaces' && l.k[0] === 'account')) {
+      data.settings = [{ ...data.settings[0], accountBaseCents: base }]
+      data.moneyPlaces.push(...accountPlace(data.settings[0] as Settings))
+    }
     const hashes = await Promise.all(links.map(async (link) => {
       if (link.t === CONFLICT) return ''
       const record = data[link.t].find((r) => JSON.stringify(keyOf(link.t as TableName, r)) === JSON.stringify(link.k))
@@ -258,9 +272,31 @@ export class SyncEngine {
   private async run(key: Uint8Array<ArrayBuffer>, id: string) {
     this.vault = await openVault(key)
     this.id = id
+    await this.settleAccount()
     this.running = true
     Dexie.on('storagemutated', this.changed)
     await this.round()
+  }
+
+  /**
+   * Nakon prijelaza na shemu 9 stanje računa nosi vrijeme zadnje promjene bilo koje postavke.
+   * Ako je bilo već usklađeno, dobiva vrijeme tog usklađivanja u sekundama. Tako ne nadjača stvarnu
+   * izmjenu s drugog uređaja, a između dva takva stanja i dalje vrijedi kasnije.
+   */
+  private async settleAccount() {
+    const { settings, moneyPlaces } = this.planner
+    const { links } = this.cloud
+    const saved = await settings.get('settings')
+    const sent = await links.get(await this.vault.label('settings', ['settings']))
+    if (!saved || !sent || saved.accountBaseCents === undefined) return
+    const now = { ...this.shared(saved as unknown as Plain), id: 'settings', updatedAt: 0 }
+    if (sent.hash !== await this.hash({ ...now, accountBaseCents: saved.accountBaseCents })) return
+    const place = await moneyPlaces.get('account')
+    if (place?.baseCents === saved.accountBaseCents && !(await links.get(await this.vault.label('moneyPlaces', ['account'])))) {
+      await moneyPlaces.update('account', { updatedAt: sent.at / 1000 })
+    }
+    // Bez stanja računa postavke su iste kao i prije, a ne ovdašnja izmjena.
+    await links.update(sent.id, { hash: await this.hash(now) })
   }
 
   private changed = (parts: object) => {
@@ -359,10 +395,39 @@ export class SyncEngine {
     const order = ({ head }: { head: Head }) => (head.r ? 0 : head.t in CHILDREN ? 2 : 1)
     news.sort((a, b) => order(a) - order(b))
     for (const item of news) {
+      if (item.head.t === 'settings' && item.head.r && item.head.s <= ACCOUNT_IN_SETTINGS) await this.receiveOldAccount(item.head)
       if (this.isRecord(item.head)) await this.receiveRecord(item.row, item.head, item.image, known.get(item.row.id))
       else await this.receiveConflict(item.row, item.head, item.image)
     }
     if (news.some(({ head }) => head.t === 'workouts')) await this.mergeWorkouts()
+  }
+
+  /**
+   * Stanje računa s uređaja koji je u trenutku slanja imao shemu 8. Je li se ondje
+   * promijenilo, vidi se prema vrijednosti pri prijelazu, koja je ostala u postavkama.
+   */
+  private async receiveOldAccount(head: Head) {
+    const { accountBaseCents: base, ...rest } = head.r as Plain & { accountBaseCents?: number }
+    head.r = rest as Plain
+    const { settings, moneyPlaces } = this.planner
+    const lost = await this.planner.transaction('rw', settings, moneyPlaces, async () => {
+      const known = (await settings.get('settings'))?.accountBaseCents
+      if (known === base) return undefined
+      await settings.update('settings', { accountBaseCents: base })
+      const place = await moneyPlaces.get('account')
+      if (place?.baseCents === base) return undefined
+      const theirs: MoneyPlace | undefined = base === undefined ? undefined : { id: 'account', baseCents: base, updatedAt: head.at }
+      // Bez vlastite izmjene nakon ažuriranja vrijedi tuđa; inače izmjena je jača od uklanjanja, a zatim vrijedi kasnija.
+      const changed = place?.baseCents !== known
+      const accept = !changed || (!!theirs && (!place || theirs.updatedAt > place.updatedAt))
+      if (accept) await (theirs ? moneyPlaces.put(theirs) : moneyPlaces.delete('account'))
+      if (!changed) return undefined
+      return accept ? place && { place, device: this.options.device } : theirs && { place: theirs, device: head.n }
+    })
+    if (!lost) return
+    await this.keep({
+      table: 'moneyPlaces', key: ['account'], record: lost.place as unknown as Plain, at: lost.place.updatedAt, device: lost.device, since: Date.now(),
+    }, { ...head.v, stanje: 1 })
   }
 
   private async receiveRecord(row: SealedRow, head: Head, image: ArrayBuffer | undefined, link: Link | undefined) {
@@ -384,7 +449,8 @@ export class SyncEngine {
           ? { record: local, image: localImage, at: oursAt, device: waiting ? this.options.device : link!.device }
           : { record: r ?? undefined, image, at, device: head.n }
         const { record } = lost
-        if (record) await this.keep({ ...lost, record, table: t, key: k, since: Date.now() }, accept ? ours : v)
+        const migrated = t === 'moneyPlaces' && lost.at < MIGRATED_BEFORE
+        if (record && !migrated) await this.keep({ ...lost, record, table: t, key: k, since: Date.now() }, accept ? ours : v)
       }
     }
     // Drugi je uređaj obrisao nadređeni zapis, a ovdje mu je u međuvremenu nešto dodano.
@@ -561,10 +627,13 @@ export class SyncEngine {
   }
 
   /** Zapis kakav sada vrijedi, uz uređaj i vrijeme zadnje izmjene. */
-  async currentOf({ table, key }: Conflict): Promise<{ record?: Plain; image?: ArrayBuffer; at: Timestamp; device: string }> {
+  async currentOf({ table, key, record: saved }: Conflict): Promise<{ record?: Plain; image?: ArrayBuffer; at: Timestamp; device: string }> {
     const [record, image] = await this.local(table, key)
     const link = await this.cloud.links.get(await this.vault.label(table, key))
     const mine = !link || link.hash !== await this.hash(record, image)
+    // Verzija postavki sačuvana prije sheme 9 ima u sebi i stanje računa.
+    const place = saved.accountBaseCents !== undefined && await this.planner.moneyPlaces.get('account')
+    if (record && place) record.accountBaseCents = place.baseCents
     return { record, image, at: mine ? record?.updatedAt ?? Date.now() : link.at, device: mine ? this.options.device : link.device }
   }
 
@@ -582,7 +651,7 @@ export class SyncEngine {
         // Ovo nije nov sukob, nego vlastiti izbor.
         this.found = []
       }
-      await this.planner.transaction('rw', this.planner.table(table), () => this.write({ t: table, k: key, r: { ...record, updatedAt: now } }, image))
+      await this.planner.transaction('rw', [this.planner.table(table), this.planner.moneyPlaces], () => this.write({ t: table, k: key, r: { ...record, updatedAt: now } }, image))
       await this.dismiss(id)
       return true
     })
@@ -591,7 +660,7 @@ export class SyncEngine {
   private async hasParent(table: TableName, record: Plain) {
     for (const [parent, children] of Object.entries(CHILDREN)) {
       const field = children.find(([t]) => t === table)?.[1]
-      if (field && !(await this.planner.table(parent).get(record[field] as string))) return false
+      if (field && record[field] !== undefined && !(await this.planner.table(parent).get(record[field] as string))) return false
     }
     return true
   }
@@ -648,6 +717,7 @@ export class SyncEngine {
     if (!r) return table.delete(k.length > 1 ? k : k[0])
     if (t !== 'settings') return table.put(image ? { ...r, data: image } : r)
     // Samo zajednička polja; polje kojeg u zapisu nema ondje je uklonjeno.
+    if (r.accountBaseCents !== undefined) await this.planner.moneyPlaces.put({ id: 'account', baseCents: r.accountBaseCents as number, updatedAt: r.updatedAt })
     const changes = Object.fromEntries(SHARED_SETTINGS.map((f) => [f, r[f]]))
     return this.planner.settings.update('settings', { ...changes, updatedAt: r.updatedAt } as UpdateSpec<Settings>)
   }

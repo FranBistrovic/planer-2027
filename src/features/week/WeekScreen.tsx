@@ -4,7 +4,7 @@ import { moveEvent, moveOccurrence, useAgenda, type Agenda } from '../../data/ev
 import { useLatest } from '../../data/live'
 import { updateTask } from '../../data/tasks'
 import { useWeek } from '../../data/week'
-import { categoryLooks, itemsByDay, monthOfWeek } from '../../domain/calendar'
+import { categoryLooks, itemsByDay, monthOfWeek, type CalendarItem } from '../../domain/calendar'
 import { addDays, diffDays, formatDay, formatWeek, isDateStr, startOfWeek, type DateStr } from '../../domain/dates'
 import { eventError } from '../../domain/events'
 import { holidayOn } from '../../domain/holidays'
@@ -63,7 +63,7 @@ export function WeekScreen() {
   )
 }
 
-function Week({ today, records, categories, events, tasks, trips }: Agenda & { today: DateStr; records: WeekRecords }) {
+function Week({ today, records, categories, events, tasks, trips, deals }: Agenda & { today: DateStr; records: WeekRecords }) {
   const { monday } = records
   const navigate = useNavigate()
   const [target, setTarget] = useState<ItemTarget>()
@@ -72,7 +72,7 @@ function Week({ today, records, categories, events, tasks, trips }: Agenda & { t
   const [moving, setMoving] = useState<Move>()
   const byId = useMemo(() => categoryLooks(categories), [categories])
   const slots = useMemo(() => weekSlots(events, tasks, monday), [events, tasks, monday])
-  const items = useMemo(() => itemsByDay(events, tasks, trips, monday, addDays(monday, 6)), [events, tasks, trips, monday])
+  const items = useMemo(() => itemsByDay(events, tasks, trips, monday, addDays(monday, 6), deals), [events, tasks, trips, deals, monday])
   const days = useMemo(() => summarizeDays(records, today), [records, today])
   const { ref, columns, compact } = useColumns(slots)
 
@@ -81,8 +81,9 @@ function Week({ today, records, categories, events, tasks, trips }: Agenda & { t
     return { event: events.find((e) => e.id === id), start }
   }
 
-  function open({ key, kind }: Pick<Slot, 'key' | 'kind'>) {
+  function open({ key, kind }: Pick<CalendarItem, 'key' | 'kind'>) {
     if (kind === 'trip') return void navigate(`/zelje/${key}`)
+    if (kind === 'deal') return void navigate(`/zelje?dogovor=${key}`)
     if (kind === 'task') {
       const task = tasks.find((t) => t.id === key)
       return setTarget(task && { task })

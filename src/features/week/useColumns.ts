@@ -31,9 +31,18 @@ export function useColumns(slots: Slot[][]) {
     }
     measure()
     // Odmah, prije iscrtavanja, da se pri okretanju ne vidi stari raspored.
-    const observer = new ResizeObserver(() => flushSync(measure))
+    let last = element.clientWidth
+    let frame = 0
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === last) return
+      last = element.clientWidth
+      // Novi stupci mijenjaju i visinu, a to je zasebna promjena, za sljedeći okvir.
+      observer.unobserve(element)
+      flushSync(measure)
+      frame = requestAnimationFrame(() => observer.observe(element))
+    })
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => { cancelAnimationFrame(frame); observer.disconnect() }
   }, [])
   const compact = !wide && width < COMPACT - 38
   const weights = slots.map((day) => (!wide && day.some((s) => s.lanes > 1) ? (compact ? 1.3 : 1.4) : 1))

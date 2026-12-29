@@ -1,12 +1,13 @@
-import type { Category, PlannerEvent, StudyKind, Task } from '../data/types'
+import type { Category, Deal, PlannerEvent, StudyKind, Task } from '../data/types'
 import { addDays, startOfWeek, type DateStr } from './dates'
 import { occurrenceKey, occurrences } from './recurrence'
+import { DEAL_KINDS } from './deals'
 import type { Trip } from './wishes'
 
 export interface CalendarItem {
-  /** Za putovanje je to ID želje. */
+  /** Za putovanje je to ID želje, a za dogovor njegov ID. */
   key: string
-  kind: 'event' | 'task' | 'trip'
+  kind: 'event' | 'task' | 'trip' | 'deal'
   title: string
   categoryId: string
   time?: string
@@ -19,15 +20,20 @@ export type CategoryLook = Pick<Category, 'name' | 'icon' | 'shade'>
 /** Putovanja nemaju kategoriju korisnika, ali se u kalendaru prikazuju kao da je imaju. */
 export const TRIP_LOOK: CategoryLook = { name: 'Putovanje', icon: 'plane', shade: 2 }
 const TRIP_CATEGORY = 'putovanje'
+const dealCategory = (kind: Deal['kind']) => `dogovor-${kind}`
 
 /** Izgled po `categoryId` stavke kalendara. */
 export const categoryLooks = (categories: Category[]) =>
-  new Map<string, CategoryLook>([[TRIP_CATEGORY, TRIP_LOOK], ...categories.map((c) => [c.id, c] as const)])
+  new Map<string, CategoryLook>([
+    [TRIP_CATEGORY, TRIP_LOOK],
+    ...DEAL_KINDS.map(({ kind, name, icon, shade }) => [dealCategory(kind), { name: `Dogovor, ${name.toLowerCase()}`, icon, shade }] as const),
+    ...categories.map((c) => [c.id, c] as const),
+  ])
 
 const rank = (i: CalendarItem) => (i.done ? 3 : i.time ? 1 : i.kind === 'task' ? 2 : 0)
 
-/** Stavke po danima: putovanja, cjelodnevni događaji, pa po vremenu, pa obaveze bez vremena, a gotove zadnje. */
-export function itemsByDay(events: PlannerEvent[], tasks: Task[], trips: Trip[], from: DateStr, to: DateStr): Map<DateStr, CalendarItem[]> {
+/** Stavke po danima: putovanja, dogovori kojima je rok taj dan, cjelodnevni događaji, pa po vremenu, pa obaveze bez vremena, a gotove zadnje. */
+export function itemsByDay(events: PlannerEvent[], tasks: Task[], trips: Trip[], from: DateStr, to: DateStr, deals: Deal[] = []): Map<DateStr, CalendarItem[]> {
   const days = new Map<DateStr, CalendarItem[]>()
   const put = (date: DateStr, item: CalendarItem) => {
     const list = days.get(date)
@@ -39,6 +45,9 @@ export function itemsByDay(events: PlannerEvent[], tasks: Task[], trips: Trip[],
   }
   for (const { wishId, title, start, end } of trips) {
     putAll(start, end, { key: wishId, kind: 'trip', title, categoryId: TRIP_CATEGORY, done: false })
+  }
+  for (const { id, kind, title, dueDate } of deals) {
+    if (dueDate) putAll(dueDate, dueDate, { key: id, kind: 'deal', title, categoryId: dealCategory(kind), done: false })
   }
   for (const event of events) {
     for (const o of occurrences(event, from, to)) {

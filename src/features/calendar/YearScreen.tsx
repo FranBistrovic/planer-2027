@@ -49,8 +49,8 @@ interface MonthsProps extends Agenda {
   today: DateStr
 }
 
-function Months({ year, month, today, categories, events, tasks, trips }: MonthsProps) {
-  const days = useMemo(() => itemsByDay(events, tasks, trips, `${year}-01-01`, `${year}-12-31`), [events, tasks, trips, year])
+function Months({ year, month, today, categories, events, tasks, trips, deals }: MonthsProps) {
+  const days = useMemo(() => itemsByDay(events, tasks, trips, `${year}-01-01`, `${year}-12-31`, deals), [events, tasks, trips, deals, year])
   const byId = useMemo(() => categoryLooks(categories), [categories])
   const months = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
 
