@@ -40,10 +40,10 @@
   }
 
   .sky-heart {
-    width: 10px;
-    height: 10px;
+    width: 13px;
+    height: 13px;
     fill: var(--sky-star);
-    opacity: .4;
+    opacity: .6;
   }
 
   .sky-heart[data-found] {

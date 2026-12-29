@@ -38,7 +38,7 @@ export function DayHero({ date, today, name, nav }: { date: DateStr; today: Date
           <PeriodControls nav={nav} />
           {isToday && <StreakBadge today={today} />}
         </div>
-        {isToday && <SkyHeart now={now} open={open} onOpen={() => setOpen(true)} />}
+        {isToday && <SkyHeart now={now} today={today} open={open} onOpen={() => setOpen(true)} />}
       </header>
       {/* Izvan kartice, da ne naslijedi boje neba. */}
       {isToday && <SkyHeartDialog open={open} today={today} onClose={() => setOpen(false)} />}

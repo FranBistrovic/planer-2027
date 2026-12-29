@@ -63,32 +63,65 @@ test('zvjezdice: četiri dodira, stanka od 5 sekundi i peti dodir', async ({ pag
   await expect(heart(page)).toHaveCount(0)
 })
 
-test('srce zasvijetli otprilike svakih 20 sekundi, bez stalne animacije', async ({ page }) => {
+const running = (page: Page, selector: string) => page.locator(selector).evaluate((e) => e.getAnimations().length)
+
+/** Zaustavljen sat: vrijeme teče samo kad ga test pomakne. */
+async function stopped(page: Page, first: string) {
   await openDay(page, TODAY, 'Četvrtak, 14. siječnja')
-  const running = () => heart(page).evaluate((e) => e.getAnimations().length)
+  await recall(page, { first })
+  await page.clock.pauseAt(new Date('2027-01-14T10:05:00+01:00'))
+  await page.reload()
   await expect(heart(page)).toBeVisible()
-  expect(await running()).toBe(0)
-  await page.clock.fastForward(20_500)
-  expect(await running()).toBe(1)
-  await expect.poll(running, { timeout: 8000 }).toBe(0)
+}
+
+test('srce zasvijetli nakon 3 sekunde, zatim svakih 8, a prvi dan bez njihanja', async ({ page }) => {
+  await stopped(page, '2027-01-14')
+  await page.clock.runFor(2800)
+  expect(await running(page, '.sky-heart')).toBe(0)
+  await page.clock.runFor(400)
+  expect(await running(page, '.sky-heart')).toBe(1)
+  expect(await running(page, '.hero-orb')).toBe(0)
+  await expect.poll(() => running(page, '.sky-heart')).toBe(0)
+  await page.clock.runFor(7600)
+  expect(await running(page, '.sky-heart')).toBe(0)
+  await page.clock.runFor(400)
+  expect(await running(page, '.sky-heart')).toBe(1)
 })
 
-test('rečenica uz pozdrav: treći dan od 19 sati, do otkrivanja', async ({ page }) => {
+test('od drugog dana uz srce se povremeno zanjiše, a uz smanjeno kretanje samo svijetli', async ({ page }) => {
+  await stopped(page, '2027-01-13')
+  const swayed: number[] = []
+  for (const ms of [3100, 8000, 8000, 8000]) {
+    await page.clock.runFor(ms)
+    swayed.push(await running(page, '.hero-orb'))
+    await expect.poll(() => running(page, '.sky-heart')).toBe(0)
+  }
+  expect(swayed).toEqual([1, 0, 0, 1])
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload()
+  await expect(heart(page)).toBeVisible()
+  await page.clock.runFor(3100)
+  expect(await running(page, '.hero-orb')).toBe(0)
+  const lights = () => heart(page).evaluate((e) => e.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes().flatMap((k) => Object.keys(k))).filter((k) => ['filter', 'transform', 'opacity'].includes(k)))
+  expect(new Set(await lights())).toEqual(new Set(['opacity']))
+})
+
+test('rečenica uz pozdrav: nakon dva dana od 18 sati, do otkrivanja', async ({ page }) => {
   await openDay(page, TODAY, 'Četvrtak, 14. siječnja')
   await expect.poll(async () => (await memory(page)).first).toBe('2027-01-14')
   const height = () => page.locator('.hero').evaluate((e) => e.getBoundingClientRect().height)
-  await at(page, '2027-01-16T21:00')
-  await page.goto('#/dan/2027-01-16')
+  await at(page, '2027-01-15T21:00')
+  await page.goto('#/dan/2027-01-15')
   await page.reload()
   await expect(orb(page)).toHaveAccessibleName('Mjesec')
   await expect(page.getByText(HINT)).toHaveCount(0)
-  await at(page, '2027-01-17T18:58')
-  await page.goto('#/dan/2027-01-17')
+  await at(page, '2027-01-16T17:58')
+  await page.goto('#/dan/2027-01-16')
   await page.reload()
   await expect(orb(page)).toBeVisible()
   await expect(page.getByText(HINT)).toHaveCount(0)
   const before = await height()
-  await at(page, '2027-01-17T19:00')
+  await at(page, '2027-01-16T18:00')
   await page.reload()
   await expect(page.getByText(HINT)).toBeVisible()
   // Trag ne povećava karticu.
@@ -220,7 +253,7 @@ test('smanjeno kretanje: samo se pale zvjezdice i srce', async ({ page }) => {
   await seed(page, {})
   await tapOrb(page, 3)
   await expect(lit(page)).toHaveCount(3)
-  expect(await page.locator('.hero').evaluate((e) => e.getAnimations({ subtree: true }).length)).toBe(0)
+  expect(await running(page, '.hero-orb')).toBe(0)
   await tapOrb(page, 2)
   await dialog(page).getByLabel('Odgovor').fill(WORD)
   await dialog(page).getByLabel('Odgovor').press('Enter')

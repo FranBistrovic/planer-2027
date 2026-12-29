@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { remember, useSkyMemory } from '../../data/skyHeart'
-import type { DateStr } from '../../domain/dates'
+import { diffDays, type DateStr } from '../../domain/dates'
 import { skyAt, skyPoint } from '../../domain/daylight'
 import { TAP_PAUSE, TAPS } from '../../domain/skyHeart'
 import { HEART, SPARK } from './skyArt'
 
-const GLOW_EVERY = 20_000
+const FIRST_GLOW = 3000
+const GLOW_EVERY = 8000
+/** Svaki koji bljesak prati i njihanje. */
+const SWAY_EVERY = 3
 const TOUCH = 44
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -36,9 +39,18 @@ function freeShift(hero: Element, x: number, y: number): [number, number] {
   return best
 }
 
+/** Kratko njihanje sunca ili mjeseca, osim uz smanjeno kretanje. */
+function sway(hero: Element, size: number, duration: number) {
+  if (still.matches) return
+  hero.querySelector('.hero-orb')?.animate(
+    { transform: ['none', ...[-4, 3, -2].map((x) => `translateX(${x * size}px) rotate(${x * size * 2.5}deg)`), 'none'] },
+    { duration, easing: 'ease-in-out' },
+  )
+}
+
 /** Srce i zvjezdice uz sunce ili mjesec na Početnoj. */
-export function SkyHeart({ now, open, onOpen }: { now: Date; open: boolean; onOpen: () => void }) {
-  const { found, heartOff } = useSkyMemory()
+export function SkyHeart({ now, today, open, onOpen }: { now: Date; today: DateStr; open: boolean; onOpen: () => void }) {
+  const { first, found, heartOff } = useSkyMemory()
   const [lit, setLit] = useState(0)
   const spot = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
@@ -56,11 +68,19 @@ export function SkyHeart({ now, open, onOpen }: { now: Date; open: boolean; onOp
 
   useEffect(() => {
     if (found || heartOff) return
-    const id = setInterval(() => {
-      if (!document.hidden) heart.current?.animate({ opacity: [.4, 1, 1, .4] }, { duration: 2600, easing: 'ease-in-out' })
-    }, GLOW_EVERY)
-    return () => clearInterval(id)
-  }, [found, heartOff])
+    let count = 0
+    let id = 0
+    const glow = () => {
+      id = window.setTimeout(glow, GLOW_EVERY)
+      if (document.hidden) return
+      const lights = still.matches ? { opacity: [.6, 1, .6] }
+        : { opacity: [.6, 1, 1, .6], filter: ['none', 'drop-shadow(0 0 4px var(--sky-star))', 'drop-shadow(0 0 4px var(--sky-star))', 'none'] }
+      heart.current?.animate(lights, { duration: 1500, easing: 'ease-in-out' })
+      if (first && diffDays(first, today) >= 1 && count++ % SWAY_EVERY === 0) sway(spot.current!.closest('.hero')!, .6, 1500)
+    }
+    id = window.setTimeout(glow, FIRST_GLOW)
+    return () => clearTimeout(id)
+  }, [first, today, found, heartOff])
 
   // Nakon svakog iscrtavanja: mjesto ovisi o minuti, imenu, nizu i širini.
   useLayoutEffect(() => {
@@ -79,12 +99,7 @@ export function SkyHeart({ now, open, onOpen }: { now: Date; open: boolean; onOp
     if (open || lit >= TAPS) return
     const count = lit + 1
     setLit(count)
-    if (!still.matches) {
-      spot.current!.closest('.hero')!.querySelector('.hero-orb')?.animate(
-        { transform: ['none', 'translateX(-4px) rotate(-10deg)', 'translateX(3px) rotate(8deg)', 'translateX(-2px) rotate(-4deg)', 'none'] },
-        { duration: 700, easing: 'ease-in-out' },
-      )
-    }
+    sway(spot.current!.closest('.hero')!, 1, 700)
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => { setLit(0); if (count === TAPS) onOpen() }, count === TAPS ? 600 : TAP_PAUSE)
   }

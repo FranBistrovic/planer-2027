@@ -39,6 +39,6 @@ export function nextMessage({ day, index }: Shown, today: DateStr, count: number
   return { index: index === undefined ? 0 : (index + 1) % count, again: false }
 }
 
-/** Rečenica uz pozdrav: tri dana nakon prvog otvaranja, od 19 sati, dok se iznenađenje ne nađe. */
+/** Rečenica uz pozdrav: dva dana nakon prvog otvaranja, od 18 sati, dok se iznenađenje ne nađe. */
 export const isHintDue = (first: DateStr | undefined, today: DateStr, hour: number) =>
-  !!first && diffDays(first, today) >= 3 && hour >= 19
+  !!first && diffDays(first, today) >= 2 && hour >= 18

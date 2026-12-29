@@ -38,10 +38,10 @@ it('poruke idu redom, jedna dnevno, i ponavljaju se tek kad se prikažu sve', ()
   expect(seen).toEqual([0, 1, 2, 0])
 })
 
-it('rečenica uz pozdrav dolazi treći dan, od 19 sati', () => {
-  expect(isHintDue('2027-01-11', '2027-01-14', 18)).toBe(false)
-  expect(isHintDue('2027-01-11', '2027-01-14', 19)).toBe(true)
-  expect(isHintDue('2027-01-12', '2027-01-14', 23)).toBe(false)
+it('rečenica uz pozdrav dolazi nakon dva dana, od 18 sati', () => {
+  expect(isHintDue('2027-01-12', '2027-01-14', 17)).toBe(false)
+  expect(isHintDue('2027-01-12', '2027-01-14', 18)).toBe(true)
+  expect(isHintDue('2027-01-13', '2027-01-14', 23)).toBe(false)
   expect(isHintDue('2026-12-30', '2027-01-14', 19)).toBe(true)
   expect(isHintDue(undefined, '2027-01-14', 20)).toBe(false)
 })
